@@ -187,6 +187,14 @@
     </mat-form-field>
     }
 
+    @if (permitePagoMixto) {
+    <!-- Pago mixto: otros medios; la forma de pago de arriba cubre el resto. -->
+    <div class="mk-form__full">
+      <app-pagos-adicionales-fields [pagos]="f.pagosAdicionales" [total]="+(f.monto.value ?? 0)" [esEgreso]="false"
+        [moneda]="moneda" />
+    </div>
+    }
+
     <mat-form-field appearance="outline" class="mk-form__full">
       <mat-label>Cobrador (opcional)</mat-label>
       <input matInput formControlName="cobrador" [matAutocomplete]="autoCobrador"

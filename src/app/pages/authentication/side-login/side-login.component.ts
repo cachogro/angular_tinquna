@@ -7,6 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
+import { MarcaLogoComponent } from 'src/app/shared/components/marca-logo/marca-logo.component';
 
 @Component({
   selector: 'app-side-login',
@@ -16,6 +17,7 @@ import { AuthService } from 'src/app/core/auth/services/auth.service';
     FormsModule,
     ReactiveFormsModule,
     CommonModule,
+    MarcaLogoComponent,
   ],
   templateUrl: './side-login.component.html',
   styleUrl: './side-login.component.scss',
@@ -24,6 +26,9 @@ export class AppSideLoginComponent {
   loading = false;
   errorMessage: string | null = null;
   hidePassword = true;
+  readonly anio = new Date().getFullYear();
+  /** Escalas de las curvas de nivel del panel de marca. */
+  readonly curvas = [0.35, 0.6, 0.85, 1.1, 1.35, 1.6, 1.85, 2.1, 2.4, 2.7, 3];
 
   constructor(
     private router: Router,

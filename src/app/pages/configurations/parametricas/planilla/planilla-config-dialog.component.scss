@@ -1,0 +1,39 @@
+.pc-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 32px; color: rgb(var(--tk-ink, 0 0 0) / .55); }
+.pc-nota { font-size: 12px; color: rgb(var(--tk-ink, 0 0 0) / .55); margin: 10px 0; }
+h3 { font-size: 13px; font-weight: 600; color: rgb(var(--tk-ink, 0 0 0) / .65); margin: 10px 0 6px; }
+h3 small { font-weight: 400; }
+.pc-tabla { width: 100%; border-collapse: collapse; font-size: 12px; }
+.pc-tabla th { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-size: 10.5px; font-weight: 600; padding: 5px 8px; text-align: left; }
+.pc-tabla td { padding: 3px 8px; border-bottom: 1px solid rgb(var(--tk-ink, 0 0 0) / .08); height: 32px; }
+.pc-num { text-align: right !important; }
+.pc-col-valor { width: 140px; }
+.pc-codigo { font-family: monospace; font-size: 10.5px; color: rgb(var(--tk-ink, 0 0 0) / .5); margin-left: 6px; }
+td.pc-codigo { margin-left: 0; }
+.pc-ayuda { font-size: 16px; width: 16px; height: 16px; vertical-align: middle; margin-left: 4px; cursor: help; color: rgb(var(--tk-ink, 0 0 0) / .55); }
+// El tooltip se dibuja fuera del componente: sin ::ng-deep no toma el estilo.
+::ng-deep .pc-tooltip-ayuda { white-space: pre-line; max-width: 380px !important; }
+.pc-input { width: 100%; max-width: 130px; padding: 4px 6px; border: 1px solid rgb(var(--tk-ink, 0 0 0) / .25); border-radius: 6px; font-size: 12px; text-align: right; background: transparent; color: inherit; }
+.pc-acciones { display: flex; justify-content: flex-end; gap: 8px; margin: 10px 0; }
+.pc-acc { white-space: nowrap; width: 90px; }
+.pc-inactivo { opacity: .5; }
+.pc-form { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 12px; }
+.pc-form mat-form-field { width: 100%; }
+.pc-form--empleador { grid-template-columns: repeat(3, 1fr); }
+.pc-form__ancho { grid-column: span 2; }
+.pc-span2 { grid-column: span 2; }
+.pc-escalas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.pc-horario-cab { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pc-temporada { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0 12px; }
+.pc-temporada mat-form-field { width: 100%; }
+.pc-hora { padding: 4px 6px; border: 1px solid rgb(var(--tk-ink, 0 0 0) / .25); border-radius: 6px; font-size: 12px; background: transparent; color: inherit; }
+.pc-hora:disabled { opacity: .4; }
+.pc-dias td { height: 38px; }
+.pc-desc { width: 100%; max-width: 420px; }
+.pc-checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 12px; }
+.pc-conceptos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.pc-pct { font-size: 11px; color: rgb(var(--tk-ink, 0 0 0) / .5); }
+@media (max-width: 800px) {
+  .pc-form, .pc-escalas, .pc-checks, .pc-conceptos { grid-template-columns: 1fr; }
+  .pc-form__ancho { grid-column: auto; }
+  .pc-span2 { grid-column: auto; }
+}

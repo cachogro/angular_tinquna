@@ -7,6 +7,7 @@ export enum TipoEventoBitacora {
   LOGIN_BLOQUEADO = 'LOGIN_BLOQUEADO',
   CUENTA_BLOQUEADA = 'CUENTA_BLOQUEADA',
   LOGOUT = 'LOGOUT',
+  CAMBIO_CONTRASENA = 'CAMBIO_CONTRASENA',
 }
 
 export interface OpcionTipoEvento {
@@ -22,6 +23,7 @@ export const OPCIONES_TIPO_EVENTO: OpcionTipoEvento[] = [
   { value: TipoEventoBitacora.LOGIN_BLOQUEADO, label: 'Intento con cuenta bloqueada', tono: 'peligro' },
   { value: TipoEventoBitacora.CUENTA_BLOQUEADA, label: 'Cuenta recién bloqueada', tono: 'peligro' },
   { value: TipoEventoBitacora.LOGOUT, label: 'Cierre de sesión', tono: 'neutro' },
+  { value: TipoEventoBitacora.CAMBIO_CONTRASENA, label: 'Cambio de contraseña', tono: 'neutro' },
 ];
 
 /** Mapa rápido tipoEvento -> opción, para no recorrer el array en cada fila de la tabla. */

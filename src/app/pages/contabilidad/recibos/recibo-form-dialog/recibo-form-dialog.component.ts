@@ -65,6 +65,8 @@ import {
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { PersonaService } from '../../../configurations/services/persona.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import {
   ContraparteReciboRequest,
   DestinoDetalleRecibo,
@@ -181,6 +183,7 @@ export class ReciboFormDialogComponent implements OnInit {
   private readonly kardexService = inject(KardexService);
   private readonly parametricasService = inject(ParametricasService);
   private readonly personaService = inject(PersonaService);
+  private readonly authService = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly cargandoCatalogos = signal(true);
@@ -465,6 +468,11 @@ export class ReciboFormDialogComponent implements OnInit {
         this.cargandoCatalogos.set(false);
         if (this.data.recibo) this.prefillDesdeBorrador(this.data.recibo);
         else if (this.data.prefill) this.aplicarPrefill(this.data.prefill);
+        precargarAutorizoUsuario(
+          this.form.controls.idPersonaAutorizo,
+          this.personasAutorizadas(),
+          this.authService.user(),
+        );
         this.sincronizarCamposBanco();
         this.sincronizarTipoCambio();
       },
@@ -1085,8 +1093,16 @@ export class ReciboFormDialogComponent implements OnInit {
           : {}),
       },
       this.f.pagosAdicionales,
-      this.montoTotal(),
+      this.montoConDinero(),
     );
+  }
+
+  /** Lo que efectivamente se paga o cobra (lo que cubren los medios de pago).
+   *  En un EGRESO con reparto (pago con descuento) el reparto se descuenta de
+   *  la deuda sin mover dinero: solo se entrega el resto en efectivo. */
+  montoConDinero(): number {
+    if (!this.esIngreso && this.pideDetalles && this.filas.length > 0) return this.montoEfectivo();
+    return this.montoTotal();
   }
 
   /** Filas de reparto + fila EFECTIVO por el resto (si > 0). El destino del
@@ -1147,7 +1163,7 @@ export class ReciboFormDialogComponent implements OnInit {
         return;
       }
     }
-    const errorMixto = errorPagosMixtos(this.f.pagosAdicionales, this.montoTotal());
+    const errorMixto = errorPagosMixtos(this.f.pagosAdicionales, this.montoConDinero());
     if (errorMixto) {
       this.snackBar.open(errorMixto, 'Cerrar', { duration: 5000 });
       return;

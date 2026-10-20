@@ -43,6 +43,8 @@ import {
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { PersonaService } from '../../../configurations/services/persona.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import { EntregarFondoRendirRequest } from '../../models/fondo-rendir.models';
 import { FondoRendirService } from '../../services/fondo-rendir.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
@@ -97,6 +99,7 @@ export class FondoRendirFormDialogComponent implements OnInit {
   private readonly fondoRendirService = inject(FondoRendirService);
   private readonly parametricasService = inject(ParametricasService);
   private readonly personaService = inject(PersonaService);
+  private readonly authService = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly cargandoCatalogos = signal(true);
@@ -281,6 +284,11 @@ export class FondoRendirFormDialogComponent implements OnInit {
           (personasAutorizadas ?? []).filter(
             (p) => p.autorizado !== false && p.activo !== false,
           ),
+        );
+        precargarAutorizoUsuario(
+          this.form.controls.idPersonaAutorizo,
+          this.personasAutorizadas(),
+          this.authService.user(),
         );
         this.cargandoCatalogos.set(false);
       },

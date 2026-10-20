@@ -50,18 +50,13 @@ export class PersonaTipoFormDialogComponent implements OnInit {
 
   readonly guardando = signal(false);
 
+  // Solo el nombre: el backend no pide código ni descripción.
   readonly form = new FormGroup({
-    codigo: new FormControl('', [
-      Validators.required,
-      Validators.minLength(2),
-      Validators.maxLength(20),
-    ]),
     nombre: new FormControl('', [
       Validators.required,
       Validators.minLength(3),
       Validators.maxLength(50),
     ]),
-    descripcion: new FormControl('', [Validators.maxLength(150)]),
   });
 
   get f() {
@@ -69,25 +64,13 @@ export class PersonaTipoFormDialogComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // El backend guarda en mayúsculas: lo reflejamos en vivo. El código además
-    // no lleva espacios.
-    this.form.controls.codigo.valueChanges.subscribe((v) => {
+    // El backend guarda en mayúsculas: lo reflejamos en vivo.
+    const nombre = this.form.controls.nombre;
+    nombre.valueChanges.subscribe((v) => {
       if (typeof v !== 'string') return;
-      const limpio = v.toUpperCase().replace(/\s+/g, '');
-      if (limpio !== v) {
-        this.form.controls.codigo.setValue(limpio, { emitEvent: false });
-      }
+      const limpio = v.toUpperCase();
+      if (limpio !== v) nombre.setValue(limpio, { emitEvent: false });
     });
-    for (const control of [
-      this.form.controls.nombre,
-      this.form.controls.descripcion,
-    ]) {
-      control.valueChanges.subscribe((v) => {
-        if (typeof v !== 'string') return;
-        const limpio = v.toUpperCase();
-        if (limpio !== v) control.setValue(limpio, { emitEvent: false });
-      });
-    }
   }
 
   cancelar(): void {
@@ -95,19 +78,16 @@ export class PersonaTipoFormDialogComponent implements OnInit {
   }
 
   guardar(): void {
+    if (this.guardando()) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       return;
     }
 
     this.guardando.set(true);
-    const v = this.form.getRawValue();
     const request: GuardarPersonaTipoRequest = {
-      codigo: v.codigo!.trim(),
-      nombre: v.nombre!.trim(),
+      nombre: this.form.getRawValue().nombre!.trim(),
     };
-    const descripcion = v.descripcion?.trim();
-    if (descripcion) request.descripcion = descripcion;
 
     this.personaService.guardarPersonaTipo(request).subscribe({
       next: (creado: PersonaTipoCatalogo) => {

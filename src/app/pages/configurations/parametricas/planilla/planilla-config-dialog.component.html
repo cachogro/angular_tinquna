@@ -1,0 +1,398 @@
+<div class="blue_theme tema-configuracion">
+  <app-parametrica-dialog-shell [titulo]="'Sueldos y planillas'">
+    @if (cargando() && !config()) {
+    <div class="pc-loading"><mat-spinner diameter="28"></mat-spinner><span>Cargando configuración...</span></div>
+    } @else if (config(); as c) {
+    <mat-tab-group animationDuration="150ms" mat-stretch-tabs="false">
+
+      <!-- ==================== PARÁMETROS ==================== -->
+      <mat-tab label="Parámetros">
+        <p class="pc-nota">Valores que usa el cálculo de sueldos. Un cambio rige para las boletas que se emitan desde ahora.</p>
+        <table class="pc-tabla">
+          <thead><tr><th>Parámetro</th><th class="pc-col-valor">Valor</th><th>Unidad</th></tr></thead>
+          <tbody>
+            @for (p of c.parametros; track p.codigo) {
+            <tr>
+              <td>
+                {{ p.descripcion }} <span class="pc-codigo">{{ p.codigo }}</span>
+                @if (ayudaParametros[p.codigo]; as ayuda) {
+                <mat-icon class="pc-ayuda" [matTooltip]="ayuda" matTooltipClass="pc-tooltip-ayuda" matTooltipPosition="right">help_outline</mat-icon>
+                }
+              </td>
+              <td><input class="pc-input" type="number" min="0" [(ngModel)]="valores[p.codigo]" /></td>
+              <td>{{ p.unidad }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+        <div class="pc-acciones">
+          <button mat-flat-button color="primary" (click)="guardarParametros()" [disabled]="guardando()">Guardar parámetros</button>
+        </div>
+      </mat-tab>
+
+      <!-- ==================== DESCUENTOS Y APORTES ==================== -->
+      <mat-tab label="Descuentos y aportes">
+        <p class="pc-nota">monto = (total ganado − "desde") × % / 100. "Desde" en 0 = sobre todo el total ganado; mayor a 0 = solo sobre lo que excede (Aporte Nacional Solidario).</p>
+        <form [formGroup]="conceptoForm" class="pc-form">
+          <mat-form-field appearance="outline">
+            <mat-label>Código</mat-label>
+            <input matInput formControlName="codigo" maxlength="40" placeholder="GESTORA_VEJEZ" />
+            @if (conceptoForm.controls.codigo.hasError('pattern')) { <mat-error>Mayúsculas, números y _</mat-error> }
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="pc-span2">
+            <mat-label>Nombre</mat-label>
+            <input matInput formControlName="nombre" maxlength="120" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Tipo</mat-label>
+            <mat-select formControlName="tipo">
+              <mat-option value="DESCUENTO_LABORAL">Descuento al trabajador</mat-option>
+              <mat-option value="APORTE_PATRONAL">Aporte de la empresa</mat-option>
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Entidad (a quién se paga)</mat-label>
+            <input matInput formControlName="entidad" maxlength="30" placeholder="GESTORA, CNS..." />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Porcentaje %</mat-label>
+            <input matInput type="number" step="0.01" formControlName="porcentaje" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Desde (Bs)</mat-label>
+            <input matInput type="number" formControlName="montoDesde" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Orden</mat-label>
+            <input matInput type="number" formControlName="orden" />
+          </mat-form-field>
+        </form>
+        <div class="pc-acciones">
+          <button mat-stroked-button (click)="limpiarConcepto()" [disabled]="guardando()">{{ conceptoEditando ? 'Cancelar edición' : 'Limpiar' }}</button>
+          <button mat-flat-button color="primary" (click)="guardarConcepto()" [disabled]="guardando()">{{ conceptoEditando ? 'Actualizar' : 'Agregar' }}</button>
+        </div>
+        <table class="pc-tabla">
+          <thead><tr><th>Tipo</th><th>Código</th><th>Nombre</th><th>Entidad</th><th class="pc-num">%</th><th class="pc-num">Desde</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            @for (x of c.conceptos; track x.id) {
+            <tr [class.pc-inactivo]="x.activo === false">
+              <td>{{ x.tipo === 'DESCUENTO_LABORAL' ? 'Trabajador' : 'Empresa' }}</td>
+              <td class="pc-codigo">{{ x.codigo }}</td>
+              <td>{{ x.nombre }}</td>
+              <td>{{ x.entidad }}</td>
+              <td class="pc-num">{{ +x.porcentaje }}</td>
+              <td class="pc-num">{{ +x.montoDesde | number: '1.0-2' }}</td>
+              <td>{{ x.activo === false ? 'Inactivo' : 'Activo' }}</td>
+              <td class="pc-acc">
+                <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarConcepto(x)"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button [color]="x.activo !== false ? 'warn' : 'primary'" [matTooltip]="x.activo !== false ? 'Desactivar' : 'Activar'" (click)="cambiarEstadoConcepto(x)">
+                  <mat-icon>{{ x.activo !== false ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                </button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </mat-tab>
+
+      <!-- ==================== BENEFICIOS ==================== -->
+      <mat-tab label="Beneficios">
+        <p class="pc-nota">Bonos extra que se pagan en la boleta de sueldo durante varios meses (lactancia, natalidad u otros).
+          El importe mensual es un porcentaje del salario mensual de la persona, o un monto fijo si no se usa porcentaje.
+          Se asignan a cada persona en Contabilidad › Boletas de pago › Personal; estos son los valores por defecto.</p>
+        <form [formGroup]="beneficioForm" class="pc-form">
+          <mat-form-field appearance="outline" class="pc-span2">
+            <mat-label>Nombre</mat-label>
+            <input matInput formControlName="nombre" maxlength="80" placeholder="SUBSIDIO DE LACTANCIA" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Se calcula por</mat-label>
+            <mat-select formControlName="tipoValor">
+              <mat-option value="PORCENTAJE">Porcentaje</mat-option>
+              <mat-option value="MONTO">Monto fijo</mat-option>
+            </mat-select>
+          </mat-form-field>
+          @if (beneficioForm.controls.tipoValor.value === 'PORCENTAJE') {
+          <mat-form-field appearance="outline">
+            <mat-label>Porcentaje % del salario</mat-label>
+            <input matInput type="number" step="0.01" min="0" formControlName="porcentaje" />
+            <mat-hint>Sobre el salario mensual de la persona</mat-hint>
+          </mat-form-field>
+          } @else {
+          <mat-form-field appearance="outline">
+            <mat-label>Monto mensual (Bs)</mat-label>
+            <input matInput type="number" step="0.01" min="0" formControlName="monto" />
+          </mat-form-field>
+          }
+          <mat-form-field appearance="outline">
+            <mat-label>Meses que se paga</mat-label>
+            <input matInput type="number" min="1" max="120" formControlName="meses" />
+          </mat-form-field>
+          <mat-checkbox formControlName="cotiza"
+            matTooltip="Marcado: el bono entra en la base de los descuentos y aportes (AFP, CNS). Los subsidios normalmente no cotizan.">
+            Cotiza (AFP / CNS)
+          </mat-checkbox>
+          <mat-form-field appearance="outline" class="pc-span2">
+            <mat-label>Descripción (opcional)</mat-label>
+            <input matInput formControlName="descripcion" maxlength="255" />
+          </mat-form-field>
+        </form>
+        <div class="pc-acciones">
+          <button mat-stroked-button (click)="limpiarBeneficio()" [disabled]="guardando()">{{ beneficioEditando ? 'Cancelar edición' : 'Limpiar' }}</button>
+          <button mat-flat-button color="primary" (click)="guardarBeneficio()" [disabled]="guardando()">{{ beneficioEditando ? 'Actualizar' : 'Agregar' }}</button>
+        </div>
+        <table class="pc-tabla">
+          <thead><tr><th>Beneficio</th><th>Importe mensual</th><th class="pc-num">Meses</th><th>Cotiza</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            @for (b of c.beneficios ?? []; track b.id) {
+            <tr [class.pc-inactivo]="b.activo === false">
+              <td><strong>{{ b.nombre }}</strong>@if (b.descripcion) {<br /><small>{{ b.descripcion }}</small>}</td>
+              <td>{{ importeBeneficio(b) }}</td>
+              <td class="pc-num">{{ b.meses }}</td>
+              <td>{{ b.cotiza ? 'Sí' : 'No' }}</td>
+              <td>{{ b.activo === false ? 'Inactivo' : 'Activo' }}</td>
+              <td class="pc-acc">
+                <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarBeneficio(b)"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button [color]="b.activo !== false ? 'warn' : 'primary'" [matTooltip]="b.activo !== false ? 'Desactivar' : 'Activar'" (click)="cambiarEstadoBeneficio(b)">
+                  <mat-icon>{{ b.activo !== false ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                </button>
+              </td>
+            </tr>
+            } @empty {
+            <tr><td colspan="6" class="pc-nota">Sin beneficios registrados.</td></tr>
+            }
+          </tbody>
+        </table>
+      </mat-tab>
+
+      <!-- ==================== ESCALAS ==================== -->
+      <mat-tab label="Escalas por antigüedad">
+        <p class="pc-nota">Años cumplidos, ambos extremos inclusive. "Hasta" vacío = en adelante.</p>
+        <div class="pc-escalas">
+          @for (e of escalas; track e.tipo) {
+          <div>
+            <h3>{{ e.titulo }} <small>({{ e.unidad }})</small></h3>
+            <table class="pc-tabla">
+              <thead><tr><th>Desde ({{ e.rango }})</th><th>Hasta ({{ e.rango }})</th><th>Valor</th><th></th></tr></thead>
+              <tbody>
+                @for (t of e.lista; track $index; let i = $index) {
+                <tr>
+                  <td><input class="pc-input" type="number" min="0" [(ngModel)]="t.aniosDesde" /></td>
+                  <td><input class="pc-input" type="number" min="0" [(ngModel)]="t.aniosHasta" placeholder="en adelante" /></td>
+                  <td><input class="pc-input" type="number" min="0" step="0.5" [(ngModel)]="t.valor" /></td>
+                  <td><button mat-icon-button color="warn" matTooltip="Quitar tramo" (click)="quitarTramo(e.tipo, i)"><mat-icon>delete</mat-icon></button></td>
+                </tr>
+                }
+              </tbody>
+            </table>
+            <div class="pc-acciones">
+              <button mat-button color="primary" (click)="agregarTramo(e.tipo)"><mat-icon>add</mat-icon> Tramo</button>
+              <button mat-flat-button color="primary" (click)="guardarEscala(e.tipo)" [disabled]="guardando()">Guardar</button>
+            </div>
+          </div>
+          }
+        </div>
+        <p class="pc-nota">Bono de antigüedad = % × (BASE_BONO_ANTIGUEDAD_SMN × SALARIO_MINIMO_NACIONAL) de la pestaña Parámetros.
+          La escala de atrasos solo se usa con MODO_DESCUENTO_ATRASO = 2.</p>
+      </mat-tab>
+
+      <!-- ==================== HORARIOS ==================== -->
+      <mat-tab label="Horarios de trabajo">
+        <p class="pc-nota">Horas de ingreso, salida y retorno de almuerzo y salida por día. Un día sin almuerzo es horario continuo.
+          Un horario de temporada (invierno) reemplaza a un horario base entre dos fechas, para todas las personas que lo tienen.
+          La tolerancia y la forma de descontar los atrasos están en la pestaña Parámetros.</p>
+        <div class="pc-horario-cab">
+          <mat-form-field appearance="outline" class="pc-desc">
+            <mat-label>Descripción</mat-label>
+            <input matInput [(ngModel)]="horario.descripcion" maxlength="80" placeholder="OFICINA DISCONTINUO" />
+          </mat-form-field>
+          <mat-checkbox [(ngModel)]="horario.temporada">Horario de temporada (invierno)</mat-checkbox>
+        </div>
+        @if (horario.temporada) {
+        <div class="pc-temporada">
+          <mat-form-field appearance="outline">
+            <mat-label>Reemplaza al horario</mat-label>
+            <mat-select [(ngModel)]="horario.idHorarioReemplaza">
+              @for (b of horariosBase; track b.id) { <mat-option [value]="b.id">{{ b.descripcion }}</mat-option> }
+            </mat-select>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Vigencia desde</mat-label>
+            <input matInput type="date" [(ngModel)]="horario.vigenciaDesde" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Vigencia hasta</mat-label>
+            <input matInput type="date" [(ngModel)]="horario.vigenciaHasta" />
+          </mat-form-field>
+        </div>
+        }
+        <table class="pc-tabla pc-dias">
+          <thead><tr><th>Día</th><th>Laborable</th><th>Continuo</th><th>Ingreso</th><th>Salida almuerzo</th><th>Retorno almuerzo</th><th>Salida</th><th></th></tr></thead>
+          <tbody>
+            @for (d of horario.dias; track d.diaSemana) {
+            <tr [class.pc-inactivo]="!d.laborable">
+              <td>{{ nombresDia[d.diaSemana] }}</td>
+              <td><mat-checkbox [(ngModel)]="d.laborable"></mat-checkbox></td>
+              <td><mat-checkbox [(ngModel)]="d.continuo" [disabled]="!d.laborable"></mat-checkbox></td>
+              <td><input class="pc-hora" type="time" [(ngModel)]="d.horaIngreso" [disabled]="!d.laborable" /></td>
+              <td><input class="pc-hora" type="time" [(ngModel)]="d.horaSalidaAlmuerzo" [disabled]="!d.laborable || d.continuo" /></td>
+              <td><input class="pc-hora" type="time" [(ngModel)]="d.horaRetornoAlmuerzo" [disabled]="!d.laborable || d.continuo" /></td>
+              <td><input class="pc-hora" type="time" [(ngModel)]="d.horaSalida" [disabled]="!d.laborable" /></td>
+              <td>
+                @if (d.laborable) {
+                <button mat-icon-button
+                  [matTooltip]="d.diaSemana <= 5 ? 'Copiar estas horas a los demás días de lunes a viernes' : 'Copiar estas horas a los demás días laborables'"
+                  (click)="copiarDia(d)"><mat-icon>content_copy</mat-icon></button>
+                }
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+        <div class="pc-acciones">
+          <button mat-stroked-button (click)="limpiarHorario()" [disabled]="guardando()">{{ horarioEditando ? 'Cancelar edición' : 'Limpiar' }}</button>
+          <button mat-flat-button color="primary" (click)="guardarHorario()" [disabled]="guardando()">{{ horarioEditando ? 'Actualizar' : 'Agregar' }}</button>
+        </div>
+        <table class="pc-tabla">
+          <thead><tr><th>Horario</th><th>Días y horas</th><th>Temporada</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            @for (h of c.horarios; track h.id) {
+            <tr [class.pc-inactivo]="h.activo === false">
+              <td><strong>{{ h.descripcion }}</strong></td>
+              <td>{{ resumenHorario(h) }}</td>
+              <td>
+                @if (h.idHorarioReemplaza) {
+                reemplaza a {{ h.horarioReemplaza?.descripcion }} del {{ h.vigenciaDesde | date: 'dd/MM/yyyy' }} al {{ h.vigenciaHasta | date: 'dd/MM/yyyy' }}
+                } @else { — }
+              </td>
+              <td>{{ h.activo === false ? 'Inactivo' : 'Activo' }}</td>
+              <td class="pc-acc">
+                <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarHorario(h)"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button [color]="h.activo !== false ? 'warn' : 'primary'" [matTooltip]="h.activo !== false ? 'Desactivar' : 'Activar'" (click)="cambiarEstadoHorario(h)">
+                  <mat-icon>{{ h.activo !== false ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                </button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </mat-tab>
+
+      <!-- ==================== TIPOS DE CONTRATO ==================== -->
+      <mat-tab label="Tipos de contrato">
+        <p class="pc-nota">Lo que le corresponde por defecto a quien tenga el contrato. Se copia al asignarlo a una persona; después cada persona se puede ajustar. Cambiar un contrato no modifica a las personas ya configuradas.</p>
+        <form [formGroup]="tipoForm">
+          <mat-form-field appearance="outline" class="pc-desc">
+            <mat-label>Descripción</mat-label>
+            <input matInput formControlName="descripcion" maxlength="80" placeholder="PLAZO INDEFINIDO" />
+          </mat-form-field>
+          <div class="pc-checks">
+            @for (ch of checks; track ch.clave) {
+            <mat-checkbox [formControlName]="ch.clave" [matTooltip]="ch.ayuda">{{ ch.etiqueta }}</mat-checkbox>
+            }
+          </div>
+        </form>
+        <h3>Descuentos y aportes por defecto</h3>
+        <div class="pc-conceptos">
+          @for (x of conceptosActivos(); track x.id) {
+          <mat-checkbox [checked]="conceptosTipo.has(x.id)" (change)="alternarConceptoTipo(x.id, $event.checked)">
+            {{ x.nombre }} <span class="pc-pct">{{ +x.porcentaje }}% · {{ x.tipo === 'DESCUENTO_LABORAL' ? 'trabajador' : 'empresa' }}</span>
+          </mat-checkbox>
+          }
+        </div>
+        <div class="pc-acciones">
+          <button mat-stroked-button (click)="limpiarTipo()" [disabled]="guardando()">{{ tipoEditando ? 'Cancelar edición' : 'Limpiar' }}</button>
+          <button mat-flat-button color="primary" (click)="guardarTipo()" [disabled]="guardando()">{{ tipoEditando ? 'Actualizar' : 'Agregar' }}</button>
+        </div>
+        <table class="pc-tabla">
+          <thead><tr><th>Contrato</th><th>Le corresponde</th><th class="pc-num">Desc./aportes</th><th>Estado</th><th></th></tr></thead>
+          <tbody>
+            @for (t of c.tiposContrato; track t.id) {
+            <tr [class.pc-inactivo]="t.activo === false">
+              <td><strong>{{ t.descripcion }}</strong></td>
+              <td>{{ resumenChecks(t) }}</td>
+              <td class="pc-num">{{ t.conceptos?.length ?? 0 }}</td>
+              <td>{{ t.activo === false ? 'Inactivo' : 'Activo' }}</td>
+              <td class="pc-acc">
+                <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarTipo(t)"><mat-icon>edit</mat-icon></button>
+                <button mat-icon-button [color]="t.activo !== false ? 'warn' : 'primary'" [matTooltip]="t.activo !== false ? 'Desactivar' : 'Activar'" (click)="cambiarEstadoTipo(t)">
+                  <mat-icon>{{ t.activo !== false ? 'toggle_on' : 'toggle_off' }}</mat-icon>
+                </button>
+              </td>
+            </tr>
+            }
+          </tbody>
+        </table>
+      </mat-tab>
+
+      <!-- ==================== EMPLEADOR ==================== -->
+      <mat-tab label="Empleador">
+        <p class="pc-nota">Datos de la empresa: salen en el encabezado de todos los reportes (Excel y PDF), en los recibos y boletas (NIT) y en la planilla de sueldos para firmas.</p>
+        <form [formGroup]="empleadorForm" class="pc-form pc-form--empleador">
+          <mat-form-field appearance="outline" class="pc-form__ancho">
+            <mat-label>Nombre o razón social</mat-label>
+            <input matInput formControlName="razonSocial" maxlength="150" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>N° de NIT</mat-label>
+            <input matInput formControlName="nit" maxlength="30" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>RUEX</mat-label>
+            <input matInput formControlName="ruex" maxlength="30" />
+            <mat-hint>Registro Único de Exportadores</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>NIM</mat-label>
+            <input matInput formControlName="nim" maxlength="30" />
+            <mat-hint>Número de Identificación Minera</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Sucursal</mat-label>
+            <input matInput formControlName="sucursal" maxlength="60" placeholder="CASA MATRIZ" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>N° punto de venta</mat-label>
+            <input matInput formControlName="puntoVenta" maxlength="10" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Ciudad</mat-label>
+            <input matInput formControlName="ciudad" maxlength="60" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="pc-form__ancho">
+            <mat-label>Dirección</mat-label>
+            <input matInput formControlName="direccion" maxlength="200" placeholder="ZONA: ..., CALLE: ..., NRO.: ..." />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Teléfono</mat-label>
+            <input matInput formControlName="telefono" maxlength="30" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>N° empleador Ministerio de Trabajo</mat-label>
+            <input matInput formControlName="numeroEmpleadorMteps" maxlength="40" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>N° empleador Caja de Salud (CNS)</mat-label>
+            <input matInput formControlName="numeroEmpleadorCns" maxlength="40" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" class="pc-form__ancho">
+            <mat-label>Representante legal</mat-label>
+            <input matInput formControlName="representanteLegal" maxlength="150" />
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>CI del representante legal</mat-label>
+            <input matInput formControlName="ciRepresentanteLegal" maxlength="30" />
+          </mat-form-field>
+        </form>
+        <div class="pc-acciones">
+          <button mat-flat-button color="primary" (click)="guardarEmpleador()" [disabled]="guardando()">Guardar datos del empleador</button>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+    }
+
+    <ng-container dialog-actions>
+      <button mat-flat-button color="primary" mat-dialog-close>Cerrar</button>
+    </ng-container>
+  </app-parametrica-dialog-shell>
+</div>

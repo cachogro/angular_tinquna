@@ -132,6 +132,9 @@ export class PersonaFormDialogComponent implements OnInit {
     direccion: new FormControl(''),
     // Salario mensual (Bs): base de la boleta de pago del personal.
     salarioMensual: new FormControl<number | string | null>(null),
+    // Opcionales (personal interno): salen en la planilla de sueldos.
+    nacionalidad: new FormControl('', [Validators.maxLength(40)]),
+    sexo: new FormControl<'F' | 'M' | null>(null),
   });
 
   /** Lista filtrada que se muestra en el autocomplete: al enfocar (valor vacío) muestra todo el catálogo */
@@ -200,6 +203,8 @@ export class PersonaFormDialogComponent implements OnInit {
       fechaInicioLaboral.reset(null, { emitEvent: false });
       direccion.reset('', { emitEvent: false });
       salarioMensual.reset(null, { emitEvent: false });
+      this.form.controls.nacionalidad.reset('', { emitEvent: false });
+      this.form.controls.sexo.reset(null, { emitEvent: false });
     }
 
     fechaNacimiento.updateValueAndValidity({ emitEvent: false });
@@ -353,6 +358,9 @@ export class PersonaFormDialogComponent implements OnInit {
     this.registrarSaneador(this.form.controls.direccion, (v) =>
       this.saneaDireccion(v),
     );
+    this.registrarSaneador(this.form.controls.nacionalidad, (v) =>
+      this.saneaSoloLetras(v),
+    );
 
     // El actor productivo minero define si se pide el registro completo de
     // personal (fecha de nacimiento, inicio laboral y dirección).
@@ -397,6 +405,8 @@ export class PersonaFormDialogComponent implements OnInit {
           p.salarioMensual != null && p.salarioMensual !== ''
             ? Number(p.salarioMensual)
             : null,
+        nacionalidad: p.nacionalidad ?? '',
+        sexo: p.sexo ?? null,
       });
       // Si el actor patcheado es la propia empresa, activa ya sus validadores
       // (el valueChanges de patchValue lo dispara, pero lo forzamos por si
@@ -484,6 +494,8 @@ export class PersonaFormDialogComponent implements OnInit {
       request.fechaInicioLaboral = this.formatFecha(v.fechaInicioLaboral!);
       request.direccion = (v.direccion ?? '').trim();
       request.salarioMensual = Number(v.salarioMensual);
+      request.nacionalidad = (v.nacionalidad ?? '').trim() || null;
+      request.sexo = v.sexo ?? null;
     }
 
     this.personaService.guardarPersona(request).subscribe({

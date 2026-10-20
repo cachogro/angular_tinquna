@@ -7,18 +7,14 @@ export interface TipoDocumentoCatalogo {
 
 export interface PersonaTipoCatalogo {
   id: number;
-  codigo: string;
   nombre: string;
-  descripcion: string;
 }
 
 /** POST /parametricas/persona-tipo — sin `id` crea, con `id` actualiza.
- *  El backend guarda todo en mayúsculas. `descripcion` "" se guarda como null. */
+ *  Solo el nombre (único); el backend lo guarda en mayúsculas. */
 export interface GuardarPersonaTipoRequest {
   id?: number;
-  codigo: string;
   nombre: string;
-  descripcion?: string;
 }
 
 export interface TipoActorProductivoMineroCatalogo {
@@ -61,10 +57,17 @@ export interface PersonaCI {
    *  Formato "YYYY-MM-DD". */
   fechaNacimiento?: string | null;
   fechaInicioLaboral?: string | null;
+  /** Retiro (despido, renuncia...): último día trabajado y motivo. */
+  fechaFinLabores?: string | null;
+  motivoRetiro?: string | null;
+  observacionRetiro?: string | null;
   direccion?: string | null;
   /** Salario mensual vigente en Bs (base de su boleta de pago). Solo personal
    *  de la empresa. El back lo devuelve como número o string decimal. */
   salarioMensual?: number | string | null;
+  /** Opcionales, solo personal interno (salen en la planilla de sueldos). */
+  nacionalidad?: string | null;
+  sexo?: 'F' | 'M' | null;
   /** true si puede figurar como "autorizó" en un recibo (ver
    *  `GET /comercio_interno/persona_ci/autorizadas`). */
   autorizado?: boolean;
@@ -88,6 +91,9 @@ export interface GuardarPersonaRequest {
   direccion?: string;
   /** Obligatorio para personal de la empresa (> 0, hasta 2 decimales). */
   salarioMensual?: number;
+  /** Opcionales, solo personal de la empresa; null para limpiarlos. */
+  nacionalidad?: string | null;
+  sexo?: 'F' | 'M' | null;
 }
 
 export interface FiltrosPersona {

@@ -1,0 +1,25 @@
+<mat-card class="cardWithShadow theme-card">
+  <mat-card-header>
+    <div>
+      <mat-card-title class="m-b-0">Préstamos y Boletas</mat-card-title>
+      <mat-card-subtitle class="m-b-0">Contabilidad · boletas de pago (sueldos, aguinaldo, finiquito y retroactivo) y préstamos al personal interno, que se descuentan en la boleta</mat-card-subtitle>
+    </div>
+  </mat-card-header>
+
+  <mat-card-content class="b-t-1">
+    <mat-tab-group class="pp-tabs" animationDuration="0ms" mat-stretch-tabs="false" preserveContent
+      [selectedIndex]="pestanaIndex()" (selectedIndexChange)="onPestanaChange($event)">
+      @for (p of pestanas(); track p.clave) {
+      <mat-tab [label]="p.label">
+        <ng-template matTabContent>
+          @if (p.clave === 'boletas') {
+          <app-boleta-list [embebido]="true" />
+          } @else {
+          <app-prestamo-list [embebido]="true" />
+          }
+        </ng-template>
+      </mat-tab>
+      }
+    </mat-tab-group>
+  </mat-card-content>
+</mat-card>

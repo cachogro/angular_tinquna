@@ -1,0 +1,64 @@
+<h2 mat-dialog-title>{{ yaRetirado ? 'Retiro registrado' : 'Registrar retiro' }}</h2>
+
+<mat-dialog-content class="rt-content">
+  <p class="rt-persona"><strong>{{ data.nombre }}</strong>
+    @if (data.fechaIngreso) { <span class="rt-nota"> · ingreso {{ fechaFmt(data.fechaIngreso) }}</span> }
+  </p>
+
+  @if (avisos().length) {
+  <div class="rt-aviso">
+    <mat-icon>warning_amber</mat-icon>
+    <div>
+      <strong>El retiro quedó registrado, pero revisa:</strong>
+      @for (a of avisos(); track a) { <p>{{ a }}</p> }
+    </div>
+  </div>
+  } @else {
+  <p class="rt-nota">
+    La persona sigue activa para pagarle: su boleta de sueldo cuenta los días solo hasta esta fecha (o los que escribas a mano)
+    y la planilla para firmas también. Después corresponde emitir su finiquito. Puedes poner una fecha pasada si la baja se
+    acordó después.
+  </p>
+
+  <form [formGroup]="form" class="rt-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Último día trabajado</mat-label>
+      <input matInput [matDatepicker]="pickerRetiro" [min]="minFecha" formControlName="fechaRetiro" />
+      <mat-datepicker-toggle matSuffix [for]="pickerRetiro"></mat-datepicker-toggle>
+      <mat-datepicker #pickerRetiro></mat-datepicker>
+      @if (form.controls.fechaRetiro.hasError('required')) { <mat-error>Obligatorio</mat-error> }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Motivo</mat-label>
+      <mat-select formControlName="motivoRetiro">
+        @for (m of motivos; track m) { <mat-option [value]="m">{{ m }}</mat-option> }
+        @if (data.motivoRetiro && !motivos.includes(data.motivoRetiro)) {
+        <mat-option [value]="data.motivoRetiro">{{ data.motivoRetiro }}</mat-option>
+        }
+      </mat-select>
+      @if (form.controls.motivoRetiro.hasError('required')) { <mat-error>Obligatorio</mat-error> }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="rt-full">
+      <mat-label>Observación (opcional)</mat-label>
+      <input matInput formControlName="observacion" maxlength="255" placeholder="Ej: ACORDADO EN REUNIÓN DEL 31/10" />
+    </mat-form-field>
+  </form>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions class="rt-acciones">
+  @if (yaRetirado && !avisos().length) {
+  <button mat-button color="warn" type="button" (click)="anular()" [disabled]="guardando()">
+    <mat-icon>undo</mat-icon> Anular retiro
+  </button>
+  }
+  <span class="rt-espacio"></span>
+  <button mat-button type="button" (click)="cerrar()">{{ avisos().length ? 'Entendido' : 'Cancelar' }}</button>
+  @if (!avisos().length) {
+  <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+    {{ yaRetirado ? 'Actualizar retiro' : 'Registrar retiro' }}
+  </button>
+  }
+</mat-dialog-actions>

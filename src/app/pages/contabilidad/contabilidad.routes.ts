@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { permisoGuard } from 'src/app/core/auth/guards/permiso.guard';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
@@ -72,22 +73,28 @@ export const ContabilidadRoutes: Routes = [
           ),
       },
       {
-        path: 'prestamos',
+        // Boletas de pago y préstamos al personal en pestañas (?tab=boletas|prestamos).
+        path: 'personal-pagos',
         canActivate: [permisoGuard],
-        data: { permisos: [PERMISO.PRESTAMOS] },
+        data: { permisos: [PERMISO.BOLETAS_PAGO, PERMISO.PRESTAMOS] },
         loadComponent: () =>
-          import('./prestamos/prestamo-list.component').then(
-            (m) => m.PrestamoListComponent,
+          import('./personal-pagos/personal-pagos.component').then(
+            (m) => m.PersonalPagosComponent,
           ),
       },
       {
+        path: 'prestamos',
+        redirectTo: () =>
+          inject(Router).createUrlTree(['/contabilidad/personal-pagos'], {
+            queryParams: { tab: 'prestamos' },
+          }),
+      },
+      {
         path: 'boletas-pago',
-        canActivate: [permisoGuard],
-        data: { permisos: [PERMISO.BOLETAS_PAGO] },
-        loadComponent: () =>
-          import('./boletas-pago/boleta-list.component').then(
-            (m) => m.BoletaListComponent,
-          ),
+        redirectTo: () =>
+          inject(Router).createUrlTree(['/contabilidad/personal-pagos'], {
+            queryParams: { tab: 'boletas' },
+          }),
       },
       {
         path: 'reportes/plan-cuentas',

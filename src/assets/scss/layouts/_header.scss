@@ -15,6 +15,24 @@ html .topbar {
   min-width: 200px !important;
 }
 
+.profile-btn-dd.mat-mdc-icon-button {
+  width: 44px;
+  height: 44px;
+  padding: 4px;
+}
+
+.topbar-avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #ffa86f, #f07a2f);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
 .text-hover-primary:hover {
   .hover-text {
     color: $primary;

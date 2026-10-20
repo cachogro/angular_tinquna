@@ -28,6 +28,8 @@ import {
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { PersonaService } from '../../../configurations/services/persona.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import { DatosPagoRequest } from '../../models/prestamo-personal.models';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { ChequeHintComponent } from '../cheque-hint/cheque-hint.component';
@@ -148,6 +150,7 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
 
   private readonly parametricasService = inject(ParametricasService);
   private readonly personaService = inject(PersonaService);
+  private readonly authService = inject(AuthService);
   private sub?: Subscription;
 
   readonly formasPago = signal<FormaPago[]>([]);
@@ -231,6 +234,11 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
         this.cuentas.set(opciones);
         this.personasAutorizadas.set(
           (autorizadas ?? []).filter((p) => p.autorizado !== false && p.activo !== false),
+        );
+        precargarAutorizoUsuario(
+          this.form.controls.idPersonaAutorizo,
+          this.personasAutorizadas(),
+          this.authService.user(),
         );
         this.sincronizarBanco();
       },

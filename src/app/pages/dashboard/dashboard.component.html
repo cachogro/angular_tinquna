@@ -571,7 +571,7 @@
             </div>
             <strong>{{ bs(d.cobranzas.fondosRendir.porRendirBs) }}</strong>
           </a>
-          <a class="db-afuera__item" routerLink="/contabilidad/prestamos">
+          <a class="db-afuera__item" routerLink="/contabilidad/personal-pagos" [queryParams]="{ tab: 'prestamos' }">
             <mat-icon>handshake</mat-icon>
             <div>
               <span>Préstamos al personal</span>

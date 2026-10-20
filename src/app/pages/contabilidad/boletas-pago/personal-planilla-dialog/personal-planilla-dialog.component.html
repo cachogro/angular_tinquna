@@ -1,0 +1,396 @@
+<h2 mat-dialog-title>Personal: configuración de sueldo y vacaciones</h2>
+
+<mat-dialog-content class="pp-content">
+  <div class="pp-layout" [class.pp-layout--solo]="soloPersona">
+    <!-- ==================== LISTA ==================== -->
+    @if (!soloPersona) {
+    <aside class="pp-lista">
+      @if (cargandoLista()) {
+      <div class="pp-loading"><mat-spinner diameter="24"></mat-spinner></div>
+      }
+      @for (p of personal(); track p.id) {
+      <button type="button" class="pp-item" [class.pp-item--activo]="seleccionado() === p.id" (click)="seleccionar(p.id)">
+        <span class="pp-item__nombre">{{ p.nombre }}</span>
+        <span class="pp-item__sub">
+          @if (p.configuracion) {
+          <mat-icon class="pp-ok">check_circle</mat-icon> {{ p.configuracion.tipoContrato ?? 'Configurado' }}
+          } @else {
+          <mat-icon class="pp-falta">error_outline</mat-icon> Sin configurar
+          }
+        </span>
+      </button>
+      } @empty {
+      @if (!cargandoLista()) { <p class="pp-nota">No hay personal interno activo.</p> }
+      }
+    </aside>
+    }
+
+    <!-- ==================== DETALLE ==================== -->
+    <section class="pp-detalle">
+      @if (cargandoDetalle()) {
+      <div class="pp-loading"><mat-spinner diameter="28"></mat-spinner><span>Cargando...</span></div>
+      } @else if (detalle(); as d) {
+      <div class="pp-cabecera">
+        <div>
+          <strong>{{ d.persona.nombre }}</strong>
+          <span class="pp-nota"> · CI {{ d.persona.numeroDocumento ?? '—' }} · ingreso {{ fechaFmt(d.persona.fechaInicioLaboral) }}
+            · salario Bs {{ d.persona.salarioMensual != null ? (d.persona.salarioMensual | number: '1.2-2') : '—' }}</span>
+        </div>
+        @if (!d.configurado) { <span class="pp-badge">Sin configurar</span> }
+      </div>
+
+      <mat-tab-group animationDuration="150ms" mat-stretch-tabs="false">
+        <!-- ---------- Configuración ---------- -->
+        <mat-tab label="Configuración de sueldo">
+          <form [formGroup]="form" class="pp-form">
+            <div class="pp-grid">
+              <mat-form-field appearance="outline">
+                <mat-label>Tipo de contrato</mat-label>
+                <mat-select formControlName="idTipoContrato">
+                  <mat-option [value]="null">Sin tipo</mat-option>
+                  @for (t of tiposActivos(); track t.id) { <mat-option [value]="t.id">{{ t.descripcion }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+              <div class="pp-copiar">
+                <button mat-stroked-button type="button" (click)="copiarDelContrato()" [disabled]="!form.controls.idTipoContrato.value"
+                  matTooltip="Marca los checks y descuentos/aportes que el contrato tiene por defecto">
+                  <mat-icon>content_copy</mat-icon> Usar valores del contrato
+                </button>
+              </div>
+              <mat-form-field appearance="outline">
+                <mat-label>Cargo</mat-label>
+                <input matInput formControlName="cargo" maxlength="100" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>NUA / CUA (Gestora)</mat-label>
+                <input matInput formControlName="nuaCua" maxlength="30" />
+              </mat-form-field>
+              <mat-form-field appearance="outline">
+                <mat-label>Matrícula CNS</mat-label>
+                <input matInput formControlName="matriculaCns" maxlength="30" />
+              </mat-form-field>
+            </div>
+
+            <h3>Control de asistencia</h3>
+            <div class="pp-asist-config">
+              <mat-checkbox formControlName="controlaAsistencia"
+                matTooltip="Marca ingreso, salida y retorno de almuerzo y salida; se le pueden descontar atrasos. Desmarcado para el personal de ruta o sin horario fijo.">
+                Marca asistencia (se le controlan atrasos)
+              </mat-checkbox>
+              @if (form.controls.controlaAsistencia.value) {
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Horario de trabajo</mat-label>
+                <mat-select formControlName="idHorarioTrabajo">
+                  @for (h of horariosBase(); track h.id) { <mat-option [value]="h.id">{{ h.descripcion }}</mat-option> }
+                </mat-select>
+              </mat-form-field>
+              }
+            </div>
+            @if (form.controls.controlaAsistencia.value) {
+            <p class="pp-nota">Los horarios de temporada (invierno) se aplican solos en sus fechas. Horarios, tolerancia y forma de descuento: Paramétricas › Sueldos y planillas.</p>
+            }
+
+            <h3>Le corresponde</h3>
+            <div class="pp-checks">
+              @for (ch of checks; track ch.clave) {
+              <mat-checkbox [formControlName]="ch.clave" [matTooltip]="ch.ayuda">{{ ch.etiqueta }}</mat-checkbox>
+              }
+            </div>
+            <h3>Descuentos a mano en la boleta</h3>
+            <div class="pp-checks">
+              <mat-checkbox formControlName="aplicaRcIva" matTooltip="La boleta pide el RC-IVA a descontar. La empresa no es agente de retención: solo si corresponde.">RC-IVA</mat-checkbox>
+              <mat-checkbox formControlName="aplicaOtrosDescuentosLey" matTooltip="La boleta pide otros descuentos de ley (a mano).">Otros descuentos de ley</mat-checkbox>
+            </div>
+
+            @if (form.controls.aplicaBonoAntiguedad.value) {
+            <p class="pp-nota">Antigüedad: {{ d.antiguedad.aniosCumplidos }} años → {{ d.antiguedad.porcentajeBono }}% de Bs {{ d.antiguedad.baseBono | number: '1.2-2' }}
+              = <strong>Bs {{ (d.antiguedad.baseBono * d.antiguedad.porcentajeBono / 100) | number: '1.2-2' }}</strong> al mes.</p>
+            }
+
+            <div class="pp-conceptos">
+              <div>
+                <div class="pp-conceptos__titulo">
+                  <h3>Descuentos al trabajador</h3>
+                  <span>
+                    <button mat-button type="button" (click)="marcarTodos('DESCUENTO_LABORAL', true)">Todos</button>
+                    <button mat-button type="button" (click)="marcarTodos('DESCUENTO_LABORAL', false)">Ninguno</button>
+                  </span>
+                </div>
+                @for (c of laborales(); track c.id) {
+                <mat-checkbox [checked]="marcado(c.id)" (change)="alternarConcepto(c.id, $event.checked)">
+                  {{ c.nombre }} <span class="pp-pct">{{ c.porcentaje }}%{{ c.montoDesde > 0 ? ' sobre Bs ' + (c.montoDesde | number: '1.0-0') : '' }}</span>
+                </mat-checkbox>
+                }
+              </div>
+              <div>
+                <div class="pp-conceptos__titulo">
+                  <h3>Aportes de la empresa</h3>
+                  <span>
+                    <button mat-button type="button" (click)="marcarTodos('APORTE_PATRONAL', true)">Todos</button>
+                    <button mat-button type="button" (click)="marcarTodos('APORTE_PATRONAL', false)">Ninguno</button>
+                  </span>
+                </div>
+                @for (c of patronales(); track c.id) {
+                <mat-checkbox [checked]="marcado(c.id)" (change)="alternarConcepto(c.id, $event.checked)">
+                  {{ c.nombre }} <span class="pp-pct">{{ c.porcentaje }}%</span>
+                </mat-checkbox>
+                }
+              </div>
+            </div>
+            <p class="pp-nota">Un consultor normalmente no lleva ninguno. Los porcentajes se cambian en Paramétricas › Sueldos y planillas.</p>
+
+            <mat-form-field appearance="outline" class="pp-full">
+              <mat-label>Observaciones</mat-label>
+              <input matInput formControlName="observaciones" maxlength="500" />
+            </mat-form-field>
+
+            <div class="pp-acciones">
+              <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+                @if (guardando()) { <mat-spinner diameter="16" class="pp-spinner"></mat-spinner> } Guardar configuración
+              </button>
+            </div>
+          </form>
+        </mat-tab>
+
+        <!-- ---------- Asistencia ---------- -->
+        <mat-tab label="Asistencia">
+          @if (!d.configuracion.controlaAsistencia) {
+          <p class="pp-aviso"><mat-icon>info</mat-icon> Esta persona no marca asistencia (por ejemplo, personal de ruta). Actívalo en "Configuración de sueldo" si corresponde.</p>
+          } @else {
+          <div class="pp-asist-toolbar">
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Mes</mat-label>
+              <input matInput type="month" [(ngModel)]="mesAsistencia" (change)="cargarAsistencia()" />
+            </mat-form-field>
+            @if (asistencia(); as a) {
+            <div class="pp-asist-resumen">
+              <span><strong>{{ a.resumen.minutosAtraso }}</strong> min atraso</span>
+              <span><strong>{{ a.resumen.minutosSalidaAnticipada }}</strong> min salida antes</span>
+              <span><strong>{{ a.resumen.faltas }}</strong> faltas</span>
+              <span><strong>{{ a.resumen.justificados }}</strong> justificados</span>
+              <span class="pp-nota">tolerancia {{ a.tolerancias.atraso }} min</span>
+            </div>
+            }
+            <span class="pp-espacio"></span>
+            <button mat-flat-button color="primary" (click)="guardarAsistencia()" [disabled]="guardandoAsistencia() || !hayCambiosAsistencia">
+              {{ guardandoAsistencia() ? 'Guardando...' : 'Guardar cambios' }}
+            </button>
+          </div>
+          @if (cargandoAsistencia()) {
+          <div class="pp-loading"><mat-spinner diameter="24"></mat-spinner></div>
+          } @else {
+          <div class="pp-asist-scroll">
+            <table class="pp-tabla pp-asist">
+              <thead>
+                <tr>
+                  <th>Fecha</th><th>Horario</th><th>Ingreso</th><th>Sal. almuerzo</th><th>Ret. almuerzo</th><th>Salida</th>
+                  <th>Faltó</th><th>Justif.</th><th>Justificativo</th><th class="pp-num">Atraso</th><th class="pp-num">Salida antes</th><th></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (f of filasAsistencia; track f.dia.fecha) {
+                <tr [class.pp-no-laborable]="!f.dia.horario" [class.pp-editado]="f.editado">
+                  <td class="pp-fecha">{{ f.dia.nombreDia.slice(0, 3) }} {{ fechaFmt(f.dia.fecha) }}</td>
+                  <td class="pp-horario">
+                    @if (f.dia.horario; as h) {
+                    {{ h.horaIngreso }}{{ h.horaSalidaAlmuerzo ? '–' + h.horaSalidaAlmuerzo + ' / ' + h.horaRetornoAlmuerzo : '' }}–{{ h.horaSalida }}
+                    @if (h.temporada) { <span class="pp-temporada" [matTooltip]="h.descripcion">temporada</span> }
+                    } @else { No laborable }
+                  </td>
+                  <td><input class="pp-hora" type="time" [(ngModel)]="f.horaIngreso" (ngModelChange)="marcarEditado(f)" [disabled]="f.falta" /></td>
+                  <td><input class="pp-hora" type="time" [(ngModel)]="f.horaSalidaAlmuerzo" (ngModelChange)="marcarEditado(f)" [disabled]="f.falta || !f.dia.horario?.horaSalidaAlmuerzo" /></td>
+                  <td><input class="pp-hora" type="time" [(ngModel)]="f.horaRetornoAlmuerzo" (ngModelChange)="marcarEditado(f)" [disabled]="f.falta || !f.dia.horario?.horaRetornoAlmuerzo" /></td>
+                  <td><input class="pp-hora" type="time" [(ngModel)]="f.horaSalida" (ngModelChange)="marcarEditado(f)" [disabled]="f.falta" /></td>
+                  <td><mat-checkbox [(ngModel)]="f.falta" (ngModelChange)="marcarEditado(f)"></mat-checkbox></td>
+                  <td><mat-checkbox [(ngModel)]="f.justificado" (ngModelChange)="marcarEditado(f)"></mat-checkbox></td>
+                  <td><input class="pp-texto" [(ngModel)]="f.justificacion" (ngModelChange)="marcarEditado(f)" [disabled]="!f.justificado" maxlength="255" placeholder="certificado, permiso..." /></td>
+                  <td class="pp-num" [class.pp-rojo]="f.dia.minutosAtraso > 0 && f.dia.descontable">{{ f.dia.minutosAtraso || '' }}</td>
+                  <td class="pp-num" [class.pp-rojo]="f.dia.minutosSalidaAnticipada > 0 && f.dia.descontable">{{ f.dia.minutosSalidaAnticipada || '' }}</td>
+                  <td>
+                    @if (f.dia.horario && !f.falta) {
+                    <button mat-icon-button matTooltip="Marcó puntual (llenar con el horario)" (click)="puntual(f)"><mat-icon>schedule</mat-icon></button>
+                    }
+                    @if (f.dia.marcasFaltantes.length && f.dia.registro && !f.dia.registro.falta) {
+                    <mat-icon class="pp-alerta" [matTooltip]="'Falta marcar: ' + f.dia.marcasFaltantes.join(', ')">warning</mat-icon>
+                    }
+                  </td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="pp-nota">Los minutos se recalculan al guardar. Atraso = ingreso o retorno de almuerzo pasada la tolerancia; los días justificados no se descuentan.
+            En la boleta de sueldo se elige si se descuentan.</p>
+          }
+          }
+        </mat-tab>
+
+        <!-- ---------- Beneficios ---------- -->
+        <mat-tab label="Beneficios">
+          <p class="pp-nota">Lactancia, natalidad u otros: se paga una cuota completa en cada boleta de sueldo del mes de inicio en adelante,
+            durante los meses indicados. Los valores salen del catálogo (Paramétricas › Sueldos y planillas › Beneficios) y se pueden cambiar para esta persona.</p>
+          <form [formGroup]="beneficioForm" class="pp-ben-form">
+            <mat-form-field appearance="outline">
+              <mat-label>Beneficio</mat-label>
+              <mat-select formControlName="idBeneficioPlanilla" (selectionChange)="copiarDelCatalogo()">
+                @for (b of beneficiosCatalogo(); track b.id) { <mat-option [value]="b.id">{{ b.nombre }}</mat-option> }
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Desde el mes</mat-label>
+              <input matInput type="month" formControlName="mesInicio" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Meses</mat-label>
+              <input matInput type="number" min="1" max="120" formControlName="meses" />
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Se calcula por</mat-label>
+              <mat-select formControlName="tipoValor">
+                <mat-option value="PORCENTAJE">Porcentaje</mat-option>
+                <mat-option value="MONTO">Monto fijo</mat-option>
+              </mat-select>
+            </mat-form-field>
+            @if (beneficioForm.controls.tipoValor.value === 'PORCENTAJE') {
+            <mat-form-field appearance="outline">
+              <mat-label>% de su salario</mat-label>
+              <input matInput type="number" step="0.01" min="0" formControlName="porcentaje" />
+            </mat-form-field>
+            } @else {
+            <mat-form-field appearance="outline">
+              <mat-label>Monto mensual (Bs)</mat-label>
+              <input matInput type="number" step="0.01" min="0" formControlName="monto" />
+            </mat-form-field>
+            }
+            <mat-checkbox formControlName="cotiza" matTooltip="Entra en la base de AFP y CNS">Cotiza</mat-checkbox>
+            <mat-form-field appearance="outline" class="pp-ben-form__obs">
+              <mat-label>Observaciones</mat-label>
+              <input matInput formControlName="observaciones" maxlength="255" placeholder="HIJA NACIDA EL 28/10/2026" />
+            </mat-form-field>
+            <div class="pp-ben-form__acciones">
+              @if (beneficioEditando) {
+              <button mat-stroked-button type="button" (click)="limpiarBeneficio()" [disabled]="guardandoBeneficio()">Cancelar</button>
+              }
+              <button mat-flat-button color="primary" type="button" (click)="guardarBeneficio()" [disabled]="guardandoBeneficio()">
+                {{ beneficioEditando ? 'Actualizar' : 'Asignar' }}
+              </button>
+            </div>
+          </form>
+
+          <table class="pp-tabla">
+            <thead><tr><th>Beneficio</th><th>Meses</th><th>Importe mensual</th><th class="pp-num">Cuotas pagadas</th><th class="pp-num">Total pagado</th><th>Estado</th><th></th></tr></thead>
+            <tbody>
+              @for (b of beneficios(); track b.id) {
+              <tr [class.pp-no-laborable]="!b.activo">
+                <td>
+                  <strong>{{ b.nombre }}</strong>
+                  @if (b.observaciones) { <br /><small>{{ b.observaciones }}</small> }
+                </td>
+                <td>{{ mesFmt(b.fechaInicio) }} a {{ mesFmt(b.fechaFin) }} ({{ b.meses }})</td>
+                <td>
+                  Bs {{ b.importeMensual | number: '1.2-2' }}
+                  <small class="pp-pct">{{ b.porcentaje != null ? b.porcentaje + '% del salario' : 'monto fijo' }}{{ b.cotiza ? ' · cotiza' : '' }}</small>
+                </td>
+                <td class="pp-num" [matTooltip]="pagosTexto(b)">{{ b.cuotasPagadas }} / {{ b.meses }}</td>
+                <td class="pp-num">{{ b.totalPagado | number: '1.2-2' }}</td>
+                <td><span class="pp-estado" [attr.data-estado]="b.estado">{{ etiquetaEstado[b.estado] }}</span></td>
+                <td>
+                  @if (b.activo) {
+                  <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarBeneficio(b)"><mat-icon>edit</mat-icon></button>
+                  <button mat-icon-button color="warn" matTooltip="Anular (deja de pagarse)" (click)="anularBeneficio(b)"><mat-icon>block</mat-icon></button>
+                  }
+                </td>
+              </tr>
+              } @empty {
+              <tr><td colspan="7" class="pp-nota">Sin beneficios asignados.</td></tr>
+              }
+            </tbody>
+          </table>
+        </mat-tab>
+
+        <!-- ---------- Vacaciones ---------- -->
+        <mat-tab label="Vacaciones">
+          @if (!d.configuracion.aplicaVacaciones) {
+          <p class="pp-aviso"><mat-icon>info</mat-icon> A esta persona no le corresponden vacaciones (marca el check en la configuración para registrarlas).</p>
+          }
+          @if (vacaciones(); as v) {
+          <div class="pp-tiles">
+            <div><small>Años cumplidos</small><strong>{{ v.aniosCumplidos }}</strong></div>
+            <div><small>Días ganados</small><strong>{{ v.ganados }}</strong></div>
+            <div><small>Ajustes</small><strong>{{ v.ajustes }}</strong></div>
+            <div><small>Tomadas</small><strong>{{ v.tomadas }}</strong></div>
+            <div><small>Pagadas</small><strong>{{ v.pagadas }}</strong></div>
+            <div class="pp-tiles__saldo"><small>Saldo</small><strong>{{ v.saldo }} días</strong></div>
+          </div>
+          <p class="pp-nota">Si ya tomó vacaciones antes de usar el sistema, regístralo como AJUSTE negativo (saldo inicial).</p>
+
+          @if (d.configuracion.aplicaVacaciones) {
+          <form [formGroup]="vacacionForm" class="pp-vac-form">
+            <mat-form-field appearance="outline">
+              <mat-label>Tipo</mat-label>
+              <mat-select formControlName="tipo">
+                <mat-option value="TOMADA">Tomada</mat-option>
+                <mat-option value="AJUSTE">Ajuste (+/−)</mat-option>
+              </mat-select>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Desde</mat-label>
+              <input matInput [matDatepicker]="vDesde" formControlName="fechaDesde" />
+              <mat-datepicker-toggle matSuffix [for]="vDesde"></mat-datepicker-toggle>
+              <mat-datepicker #vDesde></mat-datepicker>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Hasta (opcional)</mat-label>
+              <input matInput [matDatepicker]="vHasta" formControlName="fechaHasta" />
+              <mat-datepicker-toggle matSuffix [for]="vHasta"></mat-datepicker-toggle>
+              <mat-datepicker #vHasta></mat-datepicker>
+            </mat-form-field>
+            <mat-form-field appearance="outline">
+              <mat-label>Días hábiles</mat-label>
+              <input matInput type="number" step="0.5" formControlName="dias" />
+              @if (vacacionForm.controls.tipo.value === 'AJUSTE') { <mat-hint>Negativo para restar</mat-hint> }
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="pp-vac-form__obs">
+              <mat-label>Observaciones</mat-label>
+              <input matInput formControlName="observaciones" maxlength="500" />
+            </mat-form-field>
+            <button mat-flat-button color="primary" type="button" (click)="registrarVacacion()" [disabled]="registrandoVacacion()">Registrar</button>
+          </form>
+          }
+
+          <table class="pp-tabla">
+            <thead><tr><th>Tipo</th><th>Desde</th><th>Hasta</th><th class="pp-num">Días</th><th>Observaciones</th><th></th></tr></thead>
+            <tbody>
+              @for (m of v.movimientos; track m.id) {
+              <tr>
+                <td>{{ m.tipo }}</td>
+                <td>{{ fechaFmt(m.fechaDesde) }}</td>
+                <td>{{ fechaFmt(m.fechaHasta) }}</td>
+                <td class="pp-num">{{ num(m.dias) }}</td>
+                <td>{{ m.observaciones }}</td>
+                <td>
+                  @if (m.tipo !== 'PAGADA') {
+                  <button mat-icon-button color="warn" matTooltip="Anular" (click)="anularVacacion(m)"><mat-icon>delete</mat-icon></button>
+                  }
+                </td>
+              </tr>
+              } @empty {
+              <tr><td colspan="6" class="pp-nota">Sin registros de vacación.</td></tr>
+              }
+            </tbody>
+          </table>
+          } @else {
+          <div class="pp-loading"><mat-spinner diameter="24"></mat-spinner></div>
+          }
+        </mat-tab>
+      </mat-tab-group>
+      } @else if (!cargandoLista()) {
+      <p class="pp-nota">Elige una persona de la lista.</p>
+      }
+    </section>
+  </div>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-flat-button color="primary" (click)="cerrar()">Cerrar</button>
+</mat-dialog-actions>

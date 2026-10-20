@@ -1,85 +1,132 @@
-<mat-card class="cardWithShadow theme-card">
-  <mat-card-header>
+<div class="roles-pagina">
+  <header class="cabecera">
+    <span class="tile tile--violeta"><span class="iconify" data-icon="solar:shield-keyhole-line-duotone"></span></span>
     <div>
-      <mat-card-title class="m-b-0">Roles y permisos</mat-card-title>
-      <mat-card-subtitle class="m-t-0">Qué pantallas ve y puede usar cada rol</mat-card-subtitle>
+      <h1>Roles y permisos</h1>
+      <p>Defina qué pantallas ve y puede usar cada rol</p>
     </div>
-  </mat-card-header>
-  <mat-card-content class="b-t-1">
-    <div class="permisos-page">
-      @if (loading()) {
-      <div class="permisos-estado">
-        <mat-spinner diameter="36"></mat-spinner>
-      </div>
-      } @else if (matriz(); as matriz) {
-      <div class="permisos-toolbar">
-        <span class="permisos-toolbar__aviso">
-          @if (hayCambios()) {
-          <mat-icon>edit_note</mat-icon>
-          Cambios sin guardar en:
-          @for (rol of rolesModificados(); track rol.id; let ultimo = $last) {
-          <strong>{{ rol.nombre }}</strong>{{ ultimo ? '' : ', ' }}
-          }
-          } @else {
-          <mat-icon>info</mat-icon>
-          Marca las pantallas de cada rol y guarda. El dashboard lo ven todos.
-          }
+  </header>
+
+  @if (loading()) {
+  <div class="estado">
+    <mat-spinner diameter="36"></mat-spinner>
+  </div>
+  } @else if (matriz(); as matriz) {
+  <div class="disposicion">
+    <!-- Lista de roles -->
+    <div class="roles">
+      @for (rol of matriz.roles; track rol.id; let i = $index) {
+      <button type="button" class="rol tarjeta aparecer" [style.animation-delay.ms]="i * 40"
+        [class.rol--activo]="rol.id === idRolSeleccionado()" (click)="elegir(rol)">
+        <span class="tile" [class]="'tile--' + estilo(rol).color">
+          <span class="iconify" [attr.data-icon]="estilo(rol).icono"></span>
         </span>
-
-        <button mat-button [disabled]="!hayCambios() || guardando()" (click)="descartar()">
-          Descartar
-        </button>
-        <button mat-flat-button color="primary" [disabled]="!hayCambios() || guardando()" (click)="guardar()">
-          <mat-icon>save</mat-icon>
-          {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
-        </button>
-      </div>
-
-      <div class="permisos-tabla-wrapper">
-        <table class="permisos-tabla">
-          <thead>
-            <tr>
-              <th class="permisos-tabla__pantalla">Pantalla</th>
-              @for (rol of matriz.roles; track rol.id) {
-              <th class="permisos-tabla__rol">{{ rol.nombre }}</th>
-              }
-            </tr>
-          </thead>
-          <tbody>
-            @for (modulo of matriz.modulos; track modulo.modulo) {
-            <tr class="permisos-tabla__modulo">
-              <td [attr.colspan]="matriz.roles.length + 1">{{ modulo.modulo }}</td>
-            </tr>
-            @for (permiso of modulo.permisos; track permiso.codigo) {
-            <tr>
-              <td class="permisos-tabla__pantalla">
-                <span class="permiso-nombre">{{ permiso.nombre }}</span>
-                @if (permiso.descripcion) {
-                <span class="permiso-descripcion">{{ permiso.descripcion }}</span>
-                }
-              </td>
-              @for (rol of matriz.roles; track rol.id) {
-              <td class="permisos-tabla__rol" [matTooltip]="ayuda(rol, permiso)">
-                <mat-checkbox color="primary" [checked]="marcado(rol, permiso)"
-                  [disabled]="rol.esAdministrador || !permitido(rol, permiso) || guardando()"
-                  [attr.aria-label]="permiso.nombre + ' para ' + rol.nombre"
-                  (change)="alternar(rol, permiso, $event.checked)">
-                </mat-checkbox>
-              </td>
-              }
-            </tr>
+        <span class="rol__texto">
+          <span class="rol__titulo">
+            <strong>{{ rol.nombre }}</strong>
+            @if (modificado(rol)) {
+            <span class="chip chip--ambar">Sin guardar</span>
             }
-            }
-          </tbody>
-        </table>
-      </div>
-      } @else {
-      <div class="permisos-estado">
-        <mat-icon>error_outline</mat-icon>
-        <span>No se pudo cargar la matriz de permisos.</span>
-        <button mat-button (click)="cargar()">Reintentar</button>
-      </div>
+          </span>
+          <small>{{ rol.esAdministrador ? 'Acceso total al sistema' : rol.codigo }}</small>
+          <span class="rol__conteos">
+            <span><mat-icon>key</mat-icon> {{ cantidadMarcados(rol) }} de {{ totalPermisos() }} pantallas</span>
+          </span>
+        </span>
+        <mat-icon class="rol__flecha">chevron_right</mat-icon>
+      </button>
       }
     </div>
-  </mat-card-content>
-</mat-card>
+
+    <!-- Permisos del rol elegido -->
+    @if (rolSeleccionado(); as rol) {
+    <section class="detalle tarjeta">
+      <header class="detalle__cabecera">
+        <div>
+          <span class="etiqueta">Permisos del rol</span>
+          <h2>{{ rol.nombre }} <code>{{ rol.codigo }}</code></h2>
+        </div>
+      </header>
+
+      @if (rol.esAdministrador) {
+      <div class="aviso">
+        <span class="iconify" data-icon="solar:crown-line-duotone"></span>
+        El administrador siempre tiene todos los permisos.
+      </div>
+      }
+
+      <div class="grupos">
+        @for (modulo of matriz.modulos; track modulo.modulo) {
+        <section class="grupo">
+          <header class="grupo__cabecera">
+            <span class="etiqueta">{{ modulo.modulo }}</span>
+            @if (!rol.esAdministrador) {
+            <div class="grupo__todo">
+              <button mat-button type="button" [disabled]="guardando()"
+                (click)="alternarModulo(rol, modulo.permisos, true)">Todos</button>
+              <button mat-button type="button" class="boton-tenue" [disabled]="guardando()"
+                (click)="alternarModulo(rol, modulo.permisos, false)">Ninguno</button>
+            </div>
+            }
+          </header>
+
+          @for (permiso of modulo.permisos; track permiso.codigo) {
+          <div class="permiso" [class.permiso--activo]="marcado(rol, permiso)"
+            [class.permiso--bloqueado]="!rol.esAdministrador && !permitido(rol, permiso)"
+            [matTooltip]="ayuda(rol, permiso)">
+            <span class="permiso__texto">
+              <strong>{{ permiso.nombre }}</strong>
+              @if (permiso.descripcion) {
+              <small>{{ permiso.descripcion }}</small>
+              }
+            </span>
+            @if (rol.esAdministrador) {
+            <mat-icon class="permiso__fijo">check_circle</mat-icon>
+            } @else {
+            <mat-slide-toggle [checked]="marcado(rol, permiso)"
+              [disabled]="!permitido(rol, permiso) || guardando()"
+              [attr.aria-label]="permiso.nombre + ' para ' + rol.nombre"
+              (change)="alternar(rol, permiso, $event.checked)">
+            </mat-slide-toggle>
+            }
+          </div>
+          }
+        </section>
+        }
+      </div>
+
+      @if (!rol.esAdministrador) {
+      <footer class="detalle__pie">
+        <span class="suave">
+          @if (hayCambios()) {
+          Sin guardar:
+          @for (r of rolesModificados(); track r.id; let ultimo = $last) {
+          <strong>{{ r.nombre }}</strong>{{ ultimo ? '' : ', ' }}
+          }
+          } @else {
+          {{ cantidadMarcados(rol) }} de {{ totalPermisos() }} pantallas · el dashboard lo ven todos
+          }
+        </span>
+        <div class="detalle__acciones">
+          <button mat-button type="button" [disabled]="!hayCambios() || guardando()" (click)="descartar()">
+            Descartar
+          </button>
+          <button mat-flat-button color="primary" type="button" [disabled]="!hayCambios() || guardando()"
+            (click)="guardar()">
+            <mat-icon>check</mat-icon>
+            {{ guardando() ? 'Guardando…' : 'Guardar permisos' }}
+          </button>
+        </div>
+      </footer>
+      }
+    </section>
+    }
+  </div>
+  } @else {
+  <div class="estado">
+    <mat-icon>error_outline</mat-icon>
+    <span>No se pudo cargar la matriz de permisos.</span>
+    <button mat-button (click)="cargar()">Reintentar</button>
+  </div>
+  }
+</div>

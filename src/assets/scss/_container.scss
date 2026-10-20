@@ -38,29 +38,56 @@ body {
   }
 }
 
+// Fondo de las bandejas con el mismo motivo del panel del login: halos
+// difusos (teñidos con el color del módulo) y una cuadrícula de puntos que
+// se desvanece hacia abajo. Los halos van en px desde arriba para que no se
+// estiren en bandejas largas. Tokens --tk-bandeja-* en theme-variables.
 .body-wrapper {
-  border-radius: 20px;
-  background-color: $layout-bg;
-  margin-bottom: 30px;
+  position: relative;
+  isolation: isolate;
+  border-radius: 0px;
+  margin-bottom: 0px;
   min-height: calc(100% - 102px);
+  background-color: var(--tk-bandeja-base, #{$layout-bg});
+  background-image:
+    radial-gradient(
+      circle 590px at calc(100% + 80px) -100px,
+      color-mix(in srgb, var(--mat-sys-primary) var(--tk-bandeja-halo, 30%), transparent),
+      transparent 70%
+    ),
+    radial-gradient(circle 380px at -100px 560px, var(--tk-bandeja-halo-calido, transparent), transparent 70%);
+  background-repeat: no-repeat;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: radial-gradient(var(--tk-bandeja-puntos, transparent) 1.8px, transparent 1.8px);
+    background-size: 22px 22px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 0.4) 700px, rgb(0 0 0 / 0.25) 100%);
+    mask-image: linear-gradient(to bottom, #000 0, rgb(0 0 0 / 0.4) 700px, rgb(0 0 0 / 0.25) 100%);
+  }
 }
 
 @media (min-width: 1024px) {
   .body-wrapper {
-    margin-right: 15px;
+    margin-right: 0px;
   }
 
   .sidebarNav-mini {
     .body-wrapper {
-      margin-left: 15px;
+      margin-left: 0px;
     }
   }
 }
 
 @media (max-width: 1023px) {
   .body-wrapper {
-    margin-left: 15px;
-    margin-right: 15px;
+    margin-left: 0px;
+    margin-right: 0px;
   }
 
   .sidebarNav-horizontal {

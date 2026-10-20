@@ -1,0 +1,109 @@
+<h2 mat-dialog-title>Planilla de sueldos para firmas</h2>
+
+<mat-dialog-content class="pf-content">
+  <div class="pf-toolbar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-mes">
+      <mat-label>Mes</mat-label>
+      <mat-select [(ngModel)]="mes" (ngModelChange)="cargar()">
+        @for (m of meses; track m; let i = $index) { <mat-option [value]="i + 1">{{ m }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-gestion">
+      <mat-label>Gestión</mat-label>
+      <input matInput type="number" [(ngModel)]="gestion" (change)="cargar()" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-contrato">
+      <mat-label>Tipo de contrato</mat-label>
+      <mat-select [(ngModel)]="idTipoContrato" (ngModelChange)="cargar()" placeholder="Todo el personal">
+        <mat-option [value]="null">Todo el personal</mat-option>
+        @for (t of tiposContrato(); track t.id) { <mat-option [value]="t.id">{{ t.descripcion }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <span class="pf-espacio"></span>
+    @if (puedeDescargar()) {
+    <button mat-flat-button color="primary" [matMenuTriggerFor]="menuDescarga" [disabled]="descargando() || !planilla()?.filas?.length">
+      <mat-icon>print</mat-icon> {{ descargando() ? 'Generando...' : 'Descargar para imprimir' }}
+    </button>
+    <mat-menu #menuDescarga="matMenu">
+      <button mat-menu-item (click)="descargar('EXCEL')"><mat-icon>grid_on</mat-icon> Excel</button>
+      <button mat-menu-item (click)="descargar('PDF')"><mat-icon>picture_as_pdf</mat-icon> PDF (hoja horizontal)</button>
+    </mat-menu>
+    }
+  </div>
+  <p class="pf-nota">
+    Todo el personal activo del mes con su salario establecido. Se imprime antes de pagar y cada uno firma al recoger
+    su pago y su boleta. Horas extra, dominicales e incrementos van en la boleta de cada uno. Los datos del empleador
+    (NIT, N° de empleador, representante legal) se configuran en Paramétricas › Sueldos y planillas › Empleador.
+  </p>
+
+  @if (cargando()) {
+  <div class="pf-loading"><mat-spinner diameter="28"></mat-spinner><span>Cargando planilla...</span></div>
+  } @else if (planilla(); as p) {
+  @if (p.filas.length === 0) {
+  <div class="pf-vacio"><mat-icon>groups</mat-icon><p>No hay personal activo en {{ meses[p.mes - 1] }} {{ p.gestion }}{{ p.tipoContrato ? ' con contrato ' + p.tipoContrato : '' }}.</p></div>
+  } @else {
+  @if (incompletos().length) {
+  <p class="pf-aviso">
+    <mat-icon>warning_amber</mat-icon>
+    {{ incompletos().length }} persona(s) con datos incompletos para la planilla (pasa el mouse sobre <mat-icon inline>error_outline</mat-icon>).
+    Complétalos en Personal interno.
+  </p>
+  }
+  <div class="pf-scroll">
+    <table class="pf-tabla">
+      <thead>
+        <tr>
+          <th>Nº</th><th>CI</th><th>Apellidos y nombre</th><th>Ocupación</th><th>Contrato</th><th>Días</th>
+          <th>Haber básico</th><th>Bono antig.</th><th>Total ganado</th>
+          @for (c of p.columnasDescuento; track c.codigo) { <th>{{ c.codigo === 'AFP' ? 'AFP' : c.nombre }} {{ c.porcentaje }}%</th> }
+          <th>Anticipos</th><th>Líquido pagable</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of p.filas; track f.idPersona; let i = $index) {
+        <tr>
+          <td class="pf-centro">{{ i + 1 }}</td>
+          <td>{{ f.numeroDocumento }}</td>
+          <td class="pf-col-nombre">
+            {{ f.nombre }}
+            @if (faltantes(f).length) {
+            <mat-icon class="pf-falta" [matTooltip]="'Falta: ' + faltantes(f).join(', ')">error_outline</mat-icon>
+            }
+            @if (f.fechaRetiro) {
+            <span class="pf-retiro" [matTooltip]="'Sus días se cuentan hasta el ' + f.fechaRetiro.slice(0, 10).split('-').reverse().join('/')">
+              Retiro {{ f.fechaRetiro.slice(8, 10) }}/{{ f.fechaRetiro.slice(5, 7) }}{{ f.motivoRetiro ? ' · ' + f.motivoRetiro : '' }}
+            </span>
+            }
+          </td>
+          <td>{{ f.ocupacion ?? '—' }}</td>
+          <td>{{ f.tipoContrato ?? 'Sin configurar' }}</td>
+          <td class="pf-centro">{{ f.diasPagados }}</td>
+          <td class="pf-num">{{ f.haberBasico | number: '1.2-2' }}</td>
+          <td class="pf-num">{{ f.bonoAntiguedad | number: '1.2-2' }}</td>
+          <td class="pf-num pf-fuerte">{{ f.totalGanado | number: '1.2-2' }}</td>
+          @for (c of p.columnasDescuento; track c.codigo) { <td class="pf-num">{{ (f.descuentos[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
+          <td class="pf-num">{{ f.anticipos | number: '1.2-2' }}</td>
+          <td class="pf-num pf-fuerte">{{ f.liquidoPagable | number: '1.2-2' }}</td>
+        </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6" class="pf-centro">TOTAL</td>
+          <td class="pf-num">{{ p.totales.haberBasico | number: '1.2-2' }}</td>
+          <td class="pf-num">{{ p.totales.bonoAntiguedad | number: '1.2-2' }}</td>
+          <td class="pf-num">{{ p.totales.totalGanado | number: '1.2-2' }}</td>
+          @for (c of p.columnasDescuento; track c.codigo) { <td class="pf-num">{{ (p.totales.porDescuento[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
+          <td class="pf-num">{{ p.totales.anticipos | number: '1.2-2' }}</td>
+          <td class="pf-num">{{ p.totales.liquidoPagable | number: '1.2-2' }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  }
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cerrar()">Cerrar</button>
+</mat-dialog-actions>

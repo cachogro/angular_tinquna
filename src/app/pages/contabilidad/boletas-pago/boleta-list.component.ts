@@ -1,7 +1,7 @@
 // src/app/pages/contabilidad/boletas-pago/boleta-list.component.ts
 // Bandeja de boletas de pago del personal interno (/contabilidad/boletas-pago).
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -39,6 +39,14 @@ import {
   BoletaDetalleDialogData,
 } from './boleta-detalle-dialog/boleta-detalle-dialog.component';
 import { abrirPdfBoleta } from './boleta-pdf.util';
+import {
+  BoletaEspecialDialogComponent,
+  BoletaEspecialDialogData,
+  TipoBoletaEspecial,
+} from './boleta-especial-dialog/boleta-especial-dialog.component';
+import { PlanillaMensualDialogComponent } from './planilla-mensual-dialog/planilla-mensual-dialog.component';
+import { PlanillaFirmasDialogComponent } from './planilla-firmas-dialog/planilla-firmas-dialog.component';
+import { ETIQUETA_TIPO_BOLETA, TipoBoletaPago } from '../models/planilla.models';
 import { MatMenuModule } from '@angular/material/menu';
 
 @Component({
@@ -66,19 +74,25 @@ import { MatMenuModule } from '@angular/material/menu';
   styleUrl: './boleta-list.component.scss',
 })
 export class BoletaListComponent implements OnInit {
+  /** true cuando se muestra como pestaña dentro de Préstamos y Boletas (sin tarjeta ni título propios). */
+  readonly embebido = input(false);
+
   private readonly boletaService = inject(BoletaPagoService);
   private readonly reciboService = inject(ReciboService);
   private readonly personaService = inject(PersonaService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly columnas = ['fechaPago', 'numero', 'persona', 'periodo', 'totalGanado', 'descPrestamos', 'montoPagado', 'estado', 'acciones'];
+  readonly columnas = ['fechaPago', 'numero', 'tipo', 'persona', 'periodo', 'totalGanado', 'descPrestamos', 'montoPagado', 'estado', 'acciones'];
 
   readonly cargando = signal(true);
   readonly registros = signal<BoletaPago[]>([]);
   readonly total = signal(0);
   readonly personal = signal<PersonaCI[]>([]);
   readonly personaFiltro = signal<string | null>(null);
+  readonly tipoFiltro = signal<TipoBoletaPago | null>(null);
+  readonly tipos: TipoBoletaPago[] = ['SUELDO', 'AGUINALDO', 'FINIQUITO', 'RETROACTIVO'];
+  readonly etiquetaTipo = ETIQUETA_TIPO_BOLETA;
   readonly fechaDesdeControl = new FormControl<Date | null>(null);
   readonly fechaHastaControl = new FormControl<Date | null>(null);
   readonly descargandoPdf = signal<string | null>(null);
@@ -110,6 +124,7 @@ export class BoletaListComponent implements OnInit {
         page: this.pageIndex + 1,
         limit: this.pageSize,
         idPersona: this.personaFiltro() ?? undefined,
+        tipo: this.tipoFiltro() ?? undefined,
         fechaDesde: desde ? formatFechaIso(desde) : undefined,
         fechaHasta: hasta ? formatFechaIso(hasta) : undefined,
       })
@@ -140,8 +155,18 @@ export class BoletaListComponent implements OnInit {
     this.reiniciar();
   }
 
+  etiqueta(tipo: string | null | undefined): string {
+    return ETIQUETA_TIPO_BOLETA[(tipo ?? 'SUELDO') as TipoBoletaPago] ?? tipo ?? '';
+  }
+
+  onTipo(tipo: TipoBoletaPago | null): void {
+    this.tipoFiltro.set(tipo);
+    this.reiniciar();
+  }
+
   limpiar(): void {
     this.personaFiltro.set(null);
+    this.tipoFiltro.set(null);
     this.fechaDesdeControl.setValue(null, { emitEvent: false });
     this.fechaHastaControl.setValue(null, { emitEvent: false });
     this.reiniciar();
@@ -164,6 +189,25 @@ export class BoletaListComponent implements OnInit {
         this.reiniciar();
         this.cargarResumen();
       });
+  }
+
+  /** Aguinaldo, finiquito o retroactivo (calcular y luego pagar). */
+  nuevaEspecial(tipo: TipoBoletaEspecial): void {
+    const data: BoletaEspecialDialogData = { tipo, idPersona: this.personaFiltro() };
+    this.dialog
+      .open(BoletaEspecialDialogComponent, { data, width: '900px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .subscribe((r) => {
+        if (r) this.reiniciar();
+      });
+  }
+
+  abrirPlanilla(): void {
+    this.dialog.open(PlanillaMensualDialogComponent, { width: '1200px', maxWidth: '96vw', autoFocus: false });
+  }
+
+  abrirPlanillaFirmas(): void {
+    this.dialog.open(PlanillaFirmasDialogComponent, { width: '1200px', maxWidth: '96vw', autoFocus: false });
   }
 
   // ---------- Resumen del mes ----------

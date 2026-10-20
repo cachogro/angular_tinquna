@@ -21,7 +21,14 @@
   --mat-stepper-header-hover-state-layer-color: #f6f9fc;
   --mat-dialog-supporting-text-color: var(--mat-sys-on-background);
   --mat-expansion-header-hover-state-layer-color: #f6f9fc;
-  //FONDO  DEL CARD 
+  //FONDO  DEL CARD
   --mat-sys-background: #b6bec8;
   --mat-sys-surface: #ffffff;
+
+  // ---- Fondo de las bandejas (como el panel del login) ----
+  --tk-bandeja-base: #b6bec8;
+  --mat-sidenav-content-background-color: #ffffff; // marco blanco alrededor de la bandeja
+  --tk-bandeja-puntos: rgba(25, 18, 14, 0.12);
+  --tk-bandeja-halo: 30%; // intensidad del color del módulo en los halos
+  --tk-bandeja-halo-calido: rgb(255 196 143 / 0.38);
 }

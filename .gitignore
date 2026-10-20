@@ -25,3 +25,6 @@ Thumbs.db
 *.pdf
 *.docx
 *.sql
+
+# Notas y archivos de texto sueltos en la raiz
+/*.txt

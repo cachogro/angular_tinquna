@@ -1,0 +1,12 @@
+<div class="reloj" [class.reloj--local]="!sincronizado()" [matTooltip]="ayuda()">
+  <span class="reloj__fecha">
+    <span class="iconify" data-icon="solar:calendar-line-duotone"></span>
+    <span class="reloj__fecha-larga">{{ fecha() }}</span>
+    <span class="reloj__fecha-corta">{{ fechaCorta() }}</span>
+  </span>
+  <span class="reloj__separador"></span>
+  <span class="reloj__hora">
+    <span class="iconify" data-icon="solar:clock-circle-line-duotone"></span>
+    <strong>{{ horaMinutos().h }}<span class="reloj__dos-puntos">:</span>{{ horaMinutos().m }}</strong>
+  </span>
+</div>

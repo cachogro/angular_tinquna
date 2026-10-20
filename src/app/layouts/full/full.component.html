@@ -1,6 +1,7 @@
 <div class="blue_theme" [class.tema-comercio]="temaModulo() === 'tema-comercio'"
   [class.tema-contabilidad]="temaModulo() === 'tema-contabilidad'"
-  [class.tema-configuracion]="temaModulo() === 'tema-configuracion'" [class.light-theme]="!isDarkMode()" [class.dark-theme]="isDarkMode()" dir="ltr">
+  [class.tema-configuracion]="temaModulo() === 'tema-configuracion'" [class.light-theme]="!isDarkMode()"
+  [class.dark-theme]="isDarkMode()" dir="ltr">
 
 
   <!-- <app-topstrip></app-topstrip> -->
@@ -13,6 +14,7 @@
       (openedChange)="onSidenavOpenedChange($event)" (closedStart)="onSidenavClosedStart()" class="sidebarNav">
       <div class="flex-layout">
         <app-sidebar (toggleMobileNav)="sidenav.toggle()" [showToggle]="isOver"></app-sidebar>
+        <app-sidebar-usuario (navegar)="cerrarSiSuperpuesto()"></app-sidebar-usuario>
         <ng-scrollbar class="position-relative sidebar-scroll">
           <mat-nav-list class="sidebar-list">
             @for(item of navItems | filterByPermiso; track item) {
@@ -48,11 +50,15 @@
           <!-- ============================================================== -->
           <router-outlet></router-outlet>
         </main>
+        
+        <div class="p-16 p-t-8 p-b-30 text-center">
+          Diseñado y desarrollado por: <a class="text-decoration-none text-primary f-w-600"
+            href="https://wa.me/59160453323" target="_blank" rel="noopener noreferrer"
+            title="WhatsApp +591 60453323">GLCC</a>
+        </div>
       </div>
 
-      <div class="p-16 p-t-8 p-b-30 text-center">
-        Diseñado y desarrollado por: <a class="text-decoration-none" target="_blank">GLCC</a>
-      </div>
+
     </mat-sidenav-content>
 
   </mat-sidenav-container>

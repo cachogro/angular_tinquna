@@ -1,89 +1,353 @@
-.permisos-page {
+// Roles como tarjetas a la izquierda y permisos del rol elegido a la
+// derecha con interruptores (como nueva-esperanza). Colores con tokens
+// --tk-* para modo claro y oscuro.
+
+:host {
+  display: block;
+}
+
+.roles-pagina {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1.5rem;
 }
 
-.permisos-toolbar {
+.cabecera {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 1rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0.2rem 0 0;
+    font-size: 0.92rem;
+    color: var(--tk-texto-tenue, #6f625a);
+  }
 }
 
-.permisos-toolbar__aviso {
-  flex: 1 1 260px;
-  display: flex;
+.tarjeta {
+  background: var(--mat-sys-surface, #fff);
+  border-radius: 20px;
+  border: 1px solid var(--tk-borde, #efe7e2);
+  box-shadow: 0 1px 2px rgb(40 25 15 / 0.05), 0 8px 24px -12px rgb(40 25 15 / 0.18);
+}
+
+.suave {
+  color: var(--tk-texto-tenue, #6f625a);
+}
+
+.etiqueta {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tk-texto-tenue, #9a8c84);
+}
+
+.chip {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  font-size: 13px;
-  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-.permisos-estado {
+.chip--ambar {
+  background: rgb(242 169 59 / 0.18);
+  color: var(--tk-ambar, #a2620a);
+}
+
+// ---- Íconos sobre cuadro de color ----
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+
+  .iconify {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.tile--naranja { background: rgb(255 145 76 / 0.16); color: var(--tk-naranja, #e8722b); }
+.tile--ambar { background: rgb(242 169 59 / 0.18); color: var(--tk-ambar, #c47a0c); }
+.tile--azul { background: rgb(47 128 237 / 0.14); color: var(--tk-azul, #1f6bd1); }
+.tile--verde { background: rgb(20 163 139 / 0.14); color: var(--tk-verde, #0e8a74); }
+.tile--violeta { background: rgb(122 90 248 / 0.14); color: var(--tk-violeta, #5b3fd6); }
+.tile--teal { background: rgb(0 121 107 / 0.14); color: var(--tk-teal, #00796b); }
+
+.estado {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
   padding: 56px 24px;
-  color: rgb(var(--tk-ink, 0 0 0) / 0.45);
+  color: var(--tk-texto-tenue, #9a8c84);
 }
 
-.permisos-tabla-wrapper {
-  overflow-x: auto;
+.disposicion {
+  display: grid;
+  gap: 1.25rem;
 }
 
-.permisos-tabla {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    padding: 4px 12px;
-    border-bottom: 1px solid rgb(var(--tk-ink, 0 0 0) / 0.08);
-  }
-
-  th {
-    padding-top: 10px;
-    padding-bottom: 10px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: rgb(var(--tk-ink, 0 0 0) / 0.6);
-  }
+// ---- Tarjetas de rol ----
+.roles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
 }
 
-.permisos-tabla__pantalla {
+.rol {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.1rem;
+  border: 2px solid transparent;
+  font: inherit;
   text-align: left;
-  min-width: 240px;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, transform 0.15s;
+
+  &:hover {
+    border-color: rgb(255 145 76 / 0.35);
+  }
+
+  &:active {
+    transform: scale(0.99);
+  }
 }
 
-.permisos-tabla__rol {
-  text-align: center;
-  width: 130px;
+.rol--activo,
+.rol--activo:hover {
+  border-color: var(--mat-sys-primary);
 }
 
-.permisos-tabla__modulo td {
-  padding-top: 14px;
-  padding-bottom: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: rgb(var(--tk-ink, 0 0 0) / 0.75);
-  background: rgb(var(--tk-ink, 0 0 0) / 0.04);
+.rol__texto {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+
+  small {
+    color: var(--tk-texto-tenue, #6f625a);
+    font-size: 0.78rem;
+  }
 }
 
-.permiso-nombre {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
+.rol__titulo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
 }
 
-.permiso-descripcion {
-  display: block;
-  font-size: 12px;
-  color: rgb(var(--tk-ink, 0 0 0) / 0.5);
+.rol__conteos {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.3rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--tk-texto-tenue, #9a8c84);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  mat-icon {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.rol__flecha {
+  color: var(--tk-texto-tenue, #9a8c84);
+}
+
+// ---- Panel de permisos ----
+.detalle {
+  padding: 1.5rem 1.5rem 0;
+}
+
+.detalle__cabecera {
+  margin-bottom: 1.25rem;
+
+  h2 {
+    margin: 0.2rem 0 0;
+    font-size: 1.35rem;
+    font-weight: 800;
+  }
+
+  code {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 0.2rem 0.5rem;
+    border-radius: 8px;
+    background: var(--tk-fondo-suave, #f8f5f3);
+    color: var(--mat-sys-primary);
+    vertical-align: middle;
+  }
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: rgb(242 169 59 / 0.14);
+  color: var(--tk-ambar, #a2620a);
+  font-weight: 600;
+  font-size: 0.88rem;
+
+  .iconify {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+.grupos {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.grupo__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+}
+
+.grupo__todo {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.boton-tenue {
+  color: var(--tk-texto-tenue, #6f625a);
+}
+
+.permiso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.8rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--tk-borde, #efe7e2);
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.permiso--activo {
+  background: rgb(20 163 139 / 0.07);
+  border-color: rgb(20 163 139 / 0.3);
+}
+
+.permiso--bloqueado {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.permiso__texto {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+
+  strong {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+
+  small {
+    font-size: 0.76rem;
+    color: var(--tk-texto-tenue, #9a8c84);
+  }
+}
+
+.permiso__fijo {
+  color: var(--tk-verde, #14a38b);
+}
+
+.detalle__pie {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1rem -1.5rem 0;
+  padding: 0.9rem 1.5rem;
+  border-top: 1px solid var(--tk-borde, #efe7e2);
+  border-radius: 0 0 20px 20px;
+  background: var(--mat-sys-surface, #fff);
+  font-size: 0.85rem;
+}
+
+.detalle__acciones {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.aparecer {
+  animation: aparecer 0.35s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aparecer {
+    animation: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .disposicion {
+    grid-template-columns: 340px 1fr;
+    align-items: start;
+  }
+
+  .rol__flecha {
+    display: none;
+  }
+
+  .roles {
+    position: sticky;
+    top: 90px;
+  }
 }

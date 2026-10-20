@@ -22,6 +22,7 @@ export class BoletaPagoService {
     if (filtros.page) params = params.set('page', filtros.page);
     if (filtros.limit) params = params.set('limit', filtros.limit);
     if (filtros.idPersona) params = params.set('idPersona', filtros.idPersona);
+    if (filtros.tipo) params = params.set('tipo', filtros.tipo);
     if (filtros.fechaDesde) params = params.set('fechaDesde', filtros.fechaDesde);
     if (filtros.fechaHasta) params = params.set('fechaHasta', filtros.fechaHasta);
     return this.http.get<BoletasPaginadas>(this.baseUrl, { params });

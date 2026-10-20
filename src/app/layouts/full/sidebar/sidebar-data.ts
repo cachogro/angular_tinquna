@@ -108,16 +108,10 @@ export const navItems: NavItem[] = [
     permisos: [PERMISO.CAJA_FLUJO],
   },
   {
-    displayName: 'Préstamos al Personal',
-    iconName: 'solar:hand-money-line-duotone',
-    route: '/contabilidad/prestamos',
-    permisos: [PERMISO.PRESTAMOS],
-  },
-  {
-    displayName: 'Boletas de Pago',
+    displayName: 'Préstamos y Boletas',
     iconName: 'solar:bill-check-line-duotone',
-    route: '/contabilidad/boletas-pago',
-    permisos: [PERMISO.BOLETAS_PAGO],
+    route: '/contabilidad/personal-pagos',
+    permisos: [PERMISO.BOLETAS_PAGO, PERMISO.PRESTAMOS],
   },
 
   {

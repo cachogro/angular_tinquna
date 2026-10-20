@@ -12,6 +12,7 @@ import { Router } from '@angular/router';
 import { Observable, catchError, tap, throwError } from 'rxjs';
 import { APP_CONFIG } from '../../../config';
 import {
+  CambiarContrasenaRequest,
   LoginRequest,
   LoginResponse,
   RefreshResponse,
@@ -144,6 +145,21 @@ export class AuthService {
       },
       error: () => undefined,
     });
+  }
+
+  /**
+   * El usuario cambia su propia contraseña. El back cierra sus sesiones en
+   * otros equipos y devuelve tokens nuevos para seguir en esta.
+   */
+  cambiarContrasena(datos: CambiarContrasenaRequest): Observable<RefreshResponse> {
+    return this.http
+      .post<RefreshResponse>(`${this.apiUrl}/cambiar_contrasena`, datos)
+      .pipe(
+        tap((response) => {
+          this.tokenStorage.setAccessToken(response.token);
+          this.tokenStorage.setRefreshToken(response.refreshToken);
+        }),
+      );
   }
 
   getAccessToken(): string | null {

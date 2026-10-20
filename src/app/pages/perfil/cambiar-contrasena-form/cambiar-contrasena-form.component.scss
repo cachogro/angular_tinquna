@@ -1,0 +1,63 @@
+.clave {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.clave__reglas {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: var(--tk-fondo-suave, #f8f5f3);
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--tk-texto-tenue, #9a8c84);
+
+  li {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    transition: color 0.2s;
+  }
+
+  mat-icon {
+    font-size: 17px;
+    width: 17px;
+    height: 17px;
+  }
+
+  li.ok {
+    color: var(--tk-verde, #1b8a5a);
+    font-weight: 600;
+  }
+}
+
+.clave__error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0.75rem;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgb(244 67 54 / 0.08);
+  color: var(--tk-rojo, #d32f2f);
+  font-size: 13px;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.clave__boton {
+  height: 44px;
+  border-radius: 14px;
+  padding: 0 1.25rem;
+
+  ::ng-deep .mat-mdc-progress-spinner circle {
+    stroke: currentColor;
+  }
+}

@@ -165,6 +165,21 @@
         }
       </mat-form-field>
 
+      <mat-form-field appearance="outline">
+        <mat-label>Nacionalidad (opcional)</mat-label>
+        <input matInput formControlName="nacionalidad" maxlength="40" placeholder="Ej: BOLIVIANA" />
+        <mat-hint>Sale en la planilla de sueldos</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Sexo (opcional)</mat-label>
+        <mat-select formControlName="sexo">
+          <mat-option [value]="null">Sin indicar</mat-option>
+          <mat-option value="F">Femenino (F)</mat-option>
+          <mat-option value="M">Masculino (M)</mat-option>
+        </mat-select>
+      </mat-form-field>
+
       <mat-form-field appearance="outline" class="persona-form__full">
         <mat-label>Dirección</mat-label>
         <input matInput formControlName="direccion" placeholder="Ej: Calle Sucre N° 120, Potosí" />

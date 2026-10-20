@@ -1,0 +1,53 @@
+@if (user(); as u) {
+<div class="perfil-pagina">
+  <header class="cabecera">
+    <span class="tile tile--naranja"><span class="iconify" data-icon="solar:user-circle-line-duotone"></span></span>
+    <div>
+      <h1>Mi perfil</h1>
+      <p>Sus datos y la seguridad de su cuenta</p>
+    </div>
+  </header>
+
+  <div class="perfil">
+    <section class="tarjeta tarjeta-perfil aparecer">
+      <div class="tarjeta-perfil__banda"></div>
+      <span class="tarjeta-perfil__avatar">{{ iniciales() }}</span>
+      <h2>{{ nombre() }}</h2>
+      <p class="suave">&#64;{{ u.usuario }}</p>
+      <div class="tarjeta-perfil__roles">
+        @for (r of u.roles; track r.codigo) {
+        <span class="chip">{{ r.nombre }}</span>
+        }
+      </div>
+
+      <ul class="datos">
+        @for (d of datos(); track d.etiqueta) {
+        <li>
+          <span class="tile tile--sm"><span class="iconify" [attr.data-icon]="d.icono"></span></span>
+          <div>
+            <span class="etiqueta">{{ d.etiqueta }}</span>
+            <strong>{{ d.valor || '—' }}</strong>
+          </div>
+        </li>
+        }
+      </ul>
+
+      <button mat-stroked-button color="warn" class="w-100 boton-salir" (click)="salir()">
+        <mat-icon>logout</mat-icon>
+        Cerrar sesión
+      </button>
+    </section>
+
+    <section class="tarjeta bloque aparecer" style="animation-delay: 80ms">
+      <div class="bloque__cabecera">
+        <span class="tile tile--ambar"><span class="iconify" data-icon="solar:lock-password-line-duotone"></span></span>
+        <div>
+          <h3>Cambiar contraseña</h3>
+          <p class="suave">Al cambiarla se cierran sus sesiones en otros equipos.</p>
+        </div>
+      </div>
+      <app-cambiar-contrasena-form></app-cambiar-contrasena-form>
+    </section>
+  </div>
+</div>
+}

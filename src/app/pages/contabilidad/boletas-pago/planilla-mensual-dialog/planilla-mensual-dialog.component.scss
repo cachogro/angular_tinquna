@@ -1,0 +1,28 @@
+.pm-content { min-width: 1000px; }
+.pm-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.pm-mes { width: 150px; }
+.pm-gestion { width: 110px; }
+.pm-tipos { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.pm-espacio { flex: 1; }
+.pm-nota { font-size: 12px; color: rgb(var(--tk-ink, 0 0 0) / .55); margin: 6px 0 10px; }
+.pm-loading, .pm-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px; color: rgb(var(--tk-ink, 0 0 0) / .5); }
+.pm-loading { flex-direction: row; justify-content: center; }
+.pm-entidades { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.pm-entidad { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 8px; background: rgb(var(--tk-ink, 0 0 0) / .04); }
+.pm-entidad small { font-size: 11px; color: rgb(var(--tk-ink, 0 0 0) / .55); }
+.pm-entidad strong { font-size: 16px; }
+.pm-entidad span { font-size: 11px; color: rgb(var(--tk-ink, 0 0 0) / .55); }
+.pm-entidad--costo { background: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent); }
+.pm-scroll { overflow-x: auto; max-height: 55vh; }
+.pm-tabla { border-collapse: collapse; font-size: 11.5px; white-space: nowrap; }
+.pm-tabla th { position: sticky; top: 0; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-size: 10.5px; font-weight: 600; padding: 4px 6px; text-align: center; border: 1px solid rgb(255 255 255 / .25); white-space: normal; min-width: 64px; }
+.pm-tabla thead tr:nth-child(2) th { top: 24px; }
+.pm-grupo { background: color-mix(in srgb, var(--mat-sys-primary) 80%, black) !important; }
+.pm-grupo--empresa, .pm-tabla th.pm-empresa { background: #5d6d7e !important; }
+.pm-tabla td { padding: 3px 6px; border: 1px solid rgb(var(--tk-ink, 0 0 0) / .08); }
+.pm-tabla tfoot td { font-weight: 700; background: rgb(var(--tk-ink, 0 0 0) / .06); }
+.pm-num { text-align: right; }
+.pm-fuerte { font-weight: 600; }
+td.pm-empresa { background: rgb(var(--tk-ink, 0 0 0) / .025); }
+.pm-col-nombre { max-width: 200px; overflow: hidden; text-overflow: ellipsis; text-align: left !important; }
+@media (max-width: 1040px) { .pm-content { min-width: 0; } }

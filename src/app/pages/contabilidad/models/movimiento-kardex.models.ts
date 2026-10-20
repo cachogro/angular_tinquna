@@ -9,6 +9,7 @@ import {
   MonedaCuenta,
 } from '../../configurations/parametricas/models/parametricas.models';
 import { Kardex } from './kardex.models';
+import { MedioPagoRequest } from './medio-pago.models';
 
 export type { PlanCuentas, FormaPago, KardexSubcuenta };
 
@@ -97,6 +98,8 @@ export interface GuardarMovimientoKardexRequest {
   idPlanCuentas?: number;
   idCobrador?: string;
   idValorizacion?: string;
+  /** Pago de deuda mixto (HABER nuevo): genera recibo de ingreso. */
+  pagos?: MedioPagoRequest[];
   tipo: TipoMovimientoKardexLinea;
   /** En la moneda de la línea: en USD va en dólares. */
   monto: number;

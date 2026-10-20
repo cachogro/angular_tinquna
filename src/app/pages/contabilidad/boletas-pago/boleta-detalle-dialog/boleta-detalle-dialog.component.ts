@@ -15,6 +15,7 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { BoletaPago } from '../../models/boleta-pago.models';
+import { ETIQUETA_TIPO_BOLETA, LineaDetalleBoleta } from '../../models/planilla.models';
 import { BoletaPagoService } from '../../services/boleta-pago.service';
 import { fechaFmt, nombrePersona, num } from '../../components/personal-interno.util';
 import { abrirPdfBoleta } from '../boleta-pdf.util';
@@ -45,6 +46,8 @@ export class BoletaDetalleDialogComponent implements OnInit {
   readonly descargandoPdf = signal(false);
   readonly boleta = signal<BoletaPago | null>(null);
 
+  readonly etiquetaTipo = ETIQUETA_TIPO_BOLETA;
+
   nombre = nombrePersona;
   fechaFmt = fechaFmt;
   num = num;
@@ -62,6 +65,16 @@ export class BoletaDetalleDialogComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Líneas de detalle de un tipo (rubros, descuentos laborales o aportes). */
+  lineas(b: BoletaPago, tipo: LineaDetalleBoleta['tipo']): LineaDetalleBoleta[] {
+    return (b.detalles ?? []).filter((d) => d.tipo === tipo).sort((x, y) => x.orden - y.orden);
+  }
+
+  /** Beneficios pagados en la boleta (lactancia, natalidad...). */
+  beneficios(b: BoletaPago): LineaDetalleBoleta[] {
+    return this.lineas(b, 'INGRESO').filter((d) => !!d.idPersonalBeneficio);
   }
 
   codigoRecibo(b: BoletaPago): string {

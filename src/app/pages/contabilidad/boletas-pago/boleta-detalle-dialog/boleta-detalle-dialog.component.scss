@@ -1,6 +1,6 @@
 .bd-content { min-width: 640px; }
 .bd-loading { display: flex; align-items: center; gap: 12px; padding: 32px; justify-content: center; color: rgb(var(--tk-ink, 0 0 0) / .5); }
-.bd-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 10px; }
+.bd-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 10px; }
 .bd-tile, .bd-resumen > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 8px; background: rgb(var(--tk-ink, 0 0 0) / .04); }
 .bd-tile small, .bd-resumen small { color: rgb(var(--tk-ink, 0 0 0) / .55); font-size: 11px; }
 .bd-anulada { color: var(--tk-rojo, #c62828); }
@@ -12,6 +12,7 @@ h3 { font-size: 13px; font-weight: 600; color: rgb(var(--tk-ink, 0 0 0) / .6); m
 .bd-tabla th { background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-size: 10.5px; padding: 4px 8px; text-align: left; }
 .bd-tabla td { padding: 4px 8px; border-bottom: 1px solid rgb(var(--tk-ink, 0 0 0) / .08); }
 .bd-total td { font-weight: 700; }
+.bd-sub td { font-size: 11px; color: rgb(var(--tk-ink, 0 0 0) / .55); padding-left: 16px; }
 .bd-num { text-align: right !important; }
 .bd-resumen { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
 .bd-resumen strong { text-align: right; }

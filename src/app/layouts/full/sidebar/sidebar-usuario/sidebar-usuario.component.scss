@@ -1,0 +1,181 @@
+// Va arriba, debajo del logo (como la tarjeta anterior), con el diseño nuevo.
+:host {
+  display: block;
+  flex-shrink: 0;
+  padding: 14px 14px 6px;
+}
+
+.cuenta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 18px;
+  background: rgb(255 255 255 / 0.09);
+  border: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.cuenta__fila {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cuenta__rol {
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgb(255 145 76 / 0.22);
+  color: #ffd2b0;
+}
+
+.cuenta__datos {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 4px 2px;
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+}
+
+.cuenta__linea {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 0.74rem;
+  color: rgb(255 255 255 / 0.68);
+
+  .iconify {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    color: rgb(255 255 255 / 0.5);
+  }
+
+  span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.cuenta__enlace {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px;
+  border-radius: 14px;
+  color: #fff;
+  text-decoration: none;
+  transition: background 0.15s;
+
+  &:hover {
+    background: rgb(255 255 255 / 0.06);
+  }
+}
+
+.cuenta__avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffa86f, #f07a2f);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  box-shadow: 0 6px 14px -6px rgb(255 145 76 / 0.8);
+}
+
+.cuenta__enlace--activo .cuenta__avatar {
+  outline: 2px solid #ff914c;
+  outline-offset: 2px;
+}
+
+.cuenta__texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+
+  strong {
+    font-size: 0.85rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: rgb(255 255 255 / 0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.cuenta__salir {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: rgb(255 255 255 / 0.7);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.15s, color 0.15s;
+
+  .iconify {
+    width: 20px;
+    height: 20px;
+  }
+
+  &:hover {
+    background: rgb(224 79 95 / 0.25);
+    color: #fff;
+  }
+}
+
+// Sidebar mini: solo el avatar y el botón de salir, apilados.
+.cuenta--mini {
+  padding: 8px 4px;
+  gap: 4px;
+
+  .cuenta__fila {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .cuenta__enlace {
+    flex: none;
+    justify-content: center;
+  }
+}
+
+:host-context(.sidebarNav-mini) {
+  padding: 10px 8px 4px;
+}
+
+// Modo oscuro: tarjeta sobre la paleta pizarra.
+:host-context(.dark-theme) {
+  .cuenta {
+    background: #1a2436;
+    border-color: #243047;
+  }
+
+  .cuenta__datos {
+    border-top-color: #243047;
+  }
+}

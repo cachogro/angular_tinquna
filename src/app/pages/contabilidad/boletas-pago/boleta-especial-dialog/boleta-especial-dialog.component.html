@@ -1,0 +1,244 @@
+<h2 mat-dialog-title>
+  @switch (tipo) {
+  @case ('AGUINALDO') { Pago de aguinaldo }
+  @case ('FINIQUITO') { Finiquito (beneficios sociales) }
+  @case ('RETROACTIVO') { Pago de retroactivo }
+  }
+</h2>
+
+<mat-dialog-content class="be-content">
+  <form [formGroup]="form">
+    <div class="be-grid">
+      <mat-form-field appearance="outline" class="be-span2">
+        <mat-label>Persona (personal interno)</mat-label>
+        <mat-select formControlName="idPersona">
+          @for (p of personal(); track p.id) {
+          <mat-option [value]="p.id">{{ nombre(p) }} · {{ p.numeroDocumento }}</mat-option>
+          }
+        </mat-select>
+        @if (f.idPersona.hasError('required') && f.idPersona.touched) { <mat-error>Obligatorio</mat-error> }
+      </mat-form-field>
+
+      @switch (tipo) {
+      @case ('AGUINALDO') {
+      <mat-form-field appearance="outline">
+        <mat-label>Gestión</mat-label>
+        <input matInput type="number" formControlName="gestion" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Promedio mensual (opcional)</mat-label>
+        <input matInput appMonto formControlName="promedio" />
+        <mat-hint>Vacío = promedio de las últimas boletas</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Días trabajados en la gestión (opcional)</mat-label>
+        <input matInput type="number" formControlName="diasTrabajados" placeholder="360" />
+        <mat-hint>Vacío = desde su ingreso (máx. 360)</mat-hint>
+      </mat-form-field>
+      }
+
+      @case ('FINIQUITO') {
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha de retiro (último día trabajado)</mat-label>
+        <input matInput [matDatepicker]="pRetiro" formControlName="fechaRetiro" />
+        <mat-datepicker-toggle matSuffix [for]="pRetiro"></mat-datepicker-toggle>
+        <mat-datepicker #pRetiro></mat-datepicker>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="be-span2">
+        <mat-label>Motivo de retiro</mat-label>
+        <input matInput formControlName="motivoRetiro" maxlength="100" placeholder="RETIRO VOLUNTARIO, DESPIDO, CONCLUSIÓN DE CONTRATO..." />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Promedio indemnizable (opcional)</mat-label>
+        <input matInput appMonto formControlName="promedio" />
+        <mat-hint>Vacío = últimas boletas</mat-hint>
+      </mat-form-field>
+
+      <div class="be-span3 be-checks">
+        <mat-checkbox formControlName="incluirIndemnizacion">Indemnización</mat-checkbox>
+        <mat-checkbox formControlName="incluirDesahucio" matTooltip="Solo si se lo despide sin preaviso">Desahucio</mat-checkbox>
+        <mat-checkbox formControlName="incluirAguinaldo">Aguinaldo proporcional</mat-checkbox>
+        <mat-checkbox formControlName="incluirVacaciones">Vacaciones pendientes</mat-checkbox>
+      </div>
+      <p class="be-nota be-span3">Cada rubro se paga solo si la persona lo tiene marcado en su configuración de sueldo.</p>
+
+      @if (f.incluirVacaciones.value) {
+      <mat-form-field appearance="outline">
+        <mat-label>Días de vacación a pagar (opcional)</mat-label>
+        <input matInput appMonto formControlName="diasVacacion" />
+        <mat-hint>Vacío = saldo + proporcional del año</mat-hint>
+      </mat-form-field>
+      }
+
+      <div class="be-span3">
+        <div class="be-subtitulo">
+          <h3>Otros ingresos (sueldo pendiente, bonos...)</h3>
+          <button mat-button type="button" color="primary" (click)="agregarOtroIngreso()"><mat-icon>add</mat-icon> Agregar</button>
+        </div>
+        <div formArrayName="otrosIngresos">
+          @for (o of f.otrosIngresos.controls; track $index; let i = $index) {
+          <div class="be-otro" [formGroupName]="i">
+            <mat-form-field appearance="outline" class="be-otro__nombre" subscriptSizing="dynamic">
+              <mat-label>Detalle</mat-label>
+              <input matInput formControlName="nombre" maxlength="150" />
+            </mat-form-field>
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Monto (Bs)</mat-label>
+              <input matInput appMonto formControlName="monto" />
+            </mat-form-field>
+            <button mat-icon-button type="button" color="warn" matTooltip="Quitar" (click)="quitarOtroIngreso(i)"><mat-icon>delete</mat-icon></button>
+          </div>
+          }
+        </div>
+      </div>
+      }
+
+      @case ('RETROACTIVO') {
+      <mat-form-field appearance="outline">
+        <mat-label>Boletas desde</mat-label>
+        <input matInput [matDatepicker]="pDesde" formControlName="fechaDesde" />
+        <mat-datepicker-toggle matSuffix [for]="pDesde"></mat-datepicker-toggle>
+        <mat-datepicker #pDesde></mat-datepicker>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Boletas hasta</mat-label>
+        <input matInput [matDatepicker]="pHasta" formControlName="fechaHasta" />
+        <mat-datepicker-toggle matSuffix [for]="pHasta"></mat-datepicker-toggle>
+        <mat-datepicker #pHasta></mat-datepicker>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Nuevo salario mensual (opcional)</mat-label>
+        <input matInput appMonto formControlName="nuevoSalario" />
+        <mat-hint>Vacío = solo el bono por el nuevo salario mínimo</mat-hint>
+      </mat-form-field>
+      <p class="be-nota be-span3">Toma las boletas de sueldo pagadas cuyo fin de periodo cae en el rango y paga la diferencia, con sus descuentos y aportes.</p>
+      }
+      }
+    </div>
+
+    <div class="be-calcular">
+      <button mat-stroked-button color="primary" type="button" (click)="calcular()" [disabled]="calculando()">
+        @if (calculando()) { <mat-spinner diameter="16" class="be-spinner"></mat-spinner> } @else { <mat-icon>calculate</mat-icon> }
+        Calcular
+      </button>
+      @if (!calculo() && !calculando()) { <span class="be-nota">Calcula para ver el detalle antes de pagar.</span> }
+    </div>
+
+    @if (calculo(); as c) {
+    <div class="be-resultado">
+      <div class="be-cols">
+        <table class="be-tabla">
+          <tr><th colspan="2">Ingresos</th></tr>
+          @for (d of ingresos(); track d.codigo) {
+          <tr><td>{{ d.nombre }}</td><td class="be-num">{{ num(d.monto) | number: '1.2-2' }}</td></tr>
+          }
+          <tr class="be-total"><td>Total ganado</td><td class="be-num">{{ c.totalGanado | number: '1.2-2' }}</td></tr>
+        </table>
+        <table class="be-tabla">
+          <tr><th colspan="2">Descuentos de ley</th></tr>
+          @for (d of laborales(); track d.codigo) {
+          <tr><td>{{ d.nombre }} {{ d.porcentaje }}%</td><td class="be-num">{{ num(d.monto) | number: '1.2-2' }}</td></tr>
+          } @empty {
+          <tr><td colspan="2" class="be-nota">{{ tipo === 'RETROACTIVO' ? 'Sin descuentos (la persona no tiene conceptos marcados)' : 'No lleva descuentos de ley' }}</td></tr>
+          }
+          <tr class="be-total"><td>Total descuentos</td><td class="be-num">{{ c.totalDescuentosLey | number: '1.2-2' }}</td></tr>
+        </table>
+      </div>
+
+      @if (patronales().length) {
+      <p class="be-nota">Aportes de la empresa: Bs {{ c.totalAportePatronal | number: '1.2-2' }}
+        ({{ patronales().length }} conceptos; se pagan aparte a la Gestora y la CNS).</p>
+      }
+
+      <ul class="be-explica">
+        @if (c.explicacion['promedio'] != null) {
+        <li>Promedio: <strong>Bs {{ c.explicacion['promedio'] | number: '1.2-2' }}</strong> · {{ textoOrigenPromedio() }}</li>
+        }
+        @if (c.explicacion['diasTrabajados'] != null && tipo === 'AGUINALDO') {
+        <li>Días trabajados en {{ c.explicacion['gestion'] }}: <strong>{{ c.explicacion['diasTrabajados'] }}</strong> de 360</li>
+        }
+        @if (c.explicacion['tiempoServicio']; as t) {
+        <li>Tiempo de servicio: <strong>{{ t.anios }} años, {{ t.meses }} meses y {{ t.dias }} días</strong> ({{ t.totalDias }} días)</li>
+        }
+        @if (c.explicacion['vacaciones']; as vac) {
+        <li>Vacaciones: saldo {{ vac.saldo }} + proporcional {{ vac.proporcional }} → se pagan <strong>{{ c.explicacion['diasVacacionPagados'] }}</strong> días</li>
+        }
+        @for (o of c.explicacion['omitidos'] ?? []; track o) {
+        <li class="be-omitido"><mat-icon>info</mat-icon> {{ o }}</li>
+        }
+        @if (tipo === 'RETROACTIVO') {
+        @for (m of c.explicacion['meses'] ?? []; track m.boleta) {
+        <li>Boleta N° {{ m.boleta }} ({{ m.periodo }}): básico + {{ m.difBasico | number: '1.2-2' }} · bono + {{ m.difBono | number: '1.2-2' }}</li>
+        }
+        }
+      </ul>
+
+      @if (tipo === 'FINIQUITO' && (c.prestamos?.length ?? 0) > 0) {
+      <h3>Descontar préstamos pendientes</h3>
+      <table class="be-prestamos">
+        <thead><tr><th>N°</th><th>A cuenta de</th><th class="be-num">Saldo</th><th class="be-num">Descontar (Bs)</th></tr></thead>
+        <tbody formArrayName="descuentos">
+          @for (p of c.prestamos!; track p.id; let i = $index) {
+          <tr>
+            <td>{{ p.numero }}</td>
+            <td>{{ p.descripcion }}</td>
+            <td class="be-num"><button type="button" mat-button class="be-link" (click)="descontarSaldo(i, p.saldo)" title="Descontar todo el saldo">{{ p.saldo | number: '1.2-2' }}</button></td>
+            <td class="be-num"><input appMonto class="be-input" [formControlName]="i" /></td>
+          </tr>
+          }
+        </tbody>
+      </table>
+      }
+
+      <div class="be-resumen">
+        <div><small>Líquido pagable</small><strong>{{ c.liquidoPagable | number: '1.2-2' }}</strong></div>
+        <div><small>Desc. préstamos</small><strong>− {{ resumen().prestamos | number: '1.2-2' }}</strong></div>
+        <div class="be-resumen__neto"><small>Neto a pagar (recibo)</small><strong>Bs {{ resumen().neto | number: '1.2-2' }}</strong></div>
+      </div>
+      @if (errorResumen(); as err) { <p class="be-error"><mat-icon>error_outline</mat-icon> {{ err }}</p> }
+
+      <div class="be-grid">
+        <mat-form-field appearance="outline">
+          <mat-label>Fecha de pago</mat-label>
+          <input matInput [matDatepicker]="pPago" formControlName="fechaPago" />
+          <mat-datepicker-toggle matSuffix [for]="pPago"></mat-datepicker-toggle>
+          <mat-datepicker #pPago></mat-datepicker>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="be-span2">
+          <mat-label>Concepto (opcional)</mat-label>
+          <input matInput appMayusculas formControlName="concepto" maxlength="150" />
+          <mat-hint>Vacío = se arma solo</mat-hint>
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="be-span3">
+          <mat-label>Observaciones (opcional)</mat-label>
+          <input matInput formControlName="observaciones" maxlength="255" />
+        </mat-form-field>
+        @if (tipo === 'FINIQUITO') {
+        <mat-checkbox class="be-span3" formControlName="registrarRetiro">Registrar la fecha de retiro como fin de labores en su ficha</mat-checkbox>
+        }
+        @if (tipo === 'RETROACTIVO' && f.nuevoSalario.value) {
+        <mat-checkbox class="be-span3" formControlName="actualizarSalario">Guardar el nuevo salario como salario mensual de la persona</mat-checkbox>
+        }
+      </div>
+    </div>
+    }
+  </form>
+
+  @if (calculo()) {
+  <h3>Datos de pago</h3>
+  <app-datos-pago-fields [form]="pago" [esEgreso]="true" [idDestinoPorDefecto]="idPlanCuentas"
+    [montoTotal]="resumen().neto" />
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="emitir()"
+    [disabled]="guardando() || !calculo() || !!errorResumen()">
+    @if (guardando()) {
+    <mat-spinner diameter="18" class="be-spinner"></mat-spinner><span>Emitiendo...</span>
+    } @else {
+    <span>Emitir y pagar</span>
+    }
+  </button>
+</mat-dialog-actions>

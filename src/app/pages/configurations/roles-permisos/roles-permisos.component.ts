@@ -2,9 +2,9 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
-import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { concat, last } from 'rxjs';
@@ -18,15 +18,24 @@ import {
 /** Código de rol -> códigos de permiso marcados. */
 type Seleccion = Record<string, string[]>;
 
+/** Ícono y color de la tarjeta de cada rol. */
+const ESTILO_ROL: Record<string, { icono: string; color: string }> = {
+  ROLE_ADMINISTRADOR: { icono: 'solar:crown-line-duotone', color: 'ambar' },
+  ROLE_OPERADOR: { icono: 'solar:case-round-line-duotone', color: 'azul' },
+  ROLE_TECNICO: { icono: 'solar:test-tube-line-duotone', color: 'verde' },
+  ROLE_SUPERVISOR: { icono: 'solar:eye-line-duotone', color: 'violeta' },
+  ROLE_CONSULTA: { icono: 'solar:magnifer-line-duotone', color: 'teal' },
+};
+
 @Component({
   selector: 'app-roles-permisos',
   imports: [
     CommonModule,
     MatCardModule,
-    MatCheckboxModule,
     MatButtonModule,
     MatIconModule,
     MatProgressSpinnerModule,
+    MatSlideToggleModule,
     MatTooltipModule,
   ],
   templateUrl: './roles-permisos.component.html',
@@ -59,6 +68,19 @@ export class RolesPermisosComponent implements OnInit {
 
   readonly hayCambios = computed(() => this.rolesModificados().length > 0);
 
+  /** Rol cuyos permisos se ven en el panel de la derecha. */
+  readonly idRolSeleccionado = signal<string | null>(null);
+  readonly rolSeleccionado = computed<RolMatriz | null>(
+    () =>
+      this.matriz()?.roles.find((r) => r.id === this.idRolSeleccionado()) ??
+      null,
+  );
+
+  readonly totalPermisos = computed(
+    () =>
+      this.matriz()?.modulos.reduce((n, m) => n + m.permisos.length, 0) ?? 0,
+  );
+
   ngOnInit(): void {
     this.cargar();
   }
@@ -77,6 +99,31 @@ export class RolesPermisosComponent implements OnInit {
         });
       },
     });
+  }
+
+  elegir(rol: RolMatriz): void {
+    this.idRolSeleccionado.set(rol.id);
+  }
+
+  estilo(rol: RolMatriz): { icono: string; color: string } {
+    return ESTILO_ROL[rol.codigo] ?? { icono: 'solar:tag-line-duotone', color: 'naranja' };
+  }
+
+  /** Permisos marcados en pantalla para el rol (todos si es administrador). */
+  cantidadMarcados(rol: RolMatriz): number {
+    if (rol.esAdministrador) return this.totalPermisos();
+    return (this.seleccion()[rol.codigo] ?? []).length;
+  }
+
+  modificado(rol: RolMatriz): boolean {
+    return this.rolesModificados().some((r) => r.id === rol.id);
+  }
+
+  /** "Todos" / "Ninguno" de un módulo (solo los permitidos para el rol). */
+  alternarModulo(rol: RolMatriz, permisos: PermisoMatriz[], marcar: boolean): void {
+    for (const permiso of permisos) {
+      if (this.permitido(rol, permiso)) this.alternar(rol, permiso, marcar);
+    }
   }
 
   marcado(rol: RolMatriz, permiso: PermisoMatriz): boolean {
@@ -150,6 +197,11 @@ export class RolesPermisosComponent implements OnInit {
 
   private aplicarMatriz(matriz: MatrizPermisos): void {
     this.matriz.set(matriz);
+    // Se conserva el rol abierto; la primera vez se abre el primero editable.
+    if (!matriz.roles.some((r) => r.id === this.idRolSeleccionado())) {
+      const inicial = matriz.roles.find((r) => !r.esAdministrador) ?? matriz.roles[0];
+      this.idRolSeleccionado.set(inicial?.id ?? null);
+    }
     this.seleccion.set(this.seleccionGuardada(matriz));
   }
 

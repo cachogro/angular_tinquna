@@ -1,12 +1,14 @@
 // src/app/pages/contabilidad/boletas-pago/boleta-form-dialog/boleta-form-dialog.component.ts
-// Emitir y pagar la boleta de pago de una persona del personal interno.
-// La boleta muestra el salario completo; el recibo de EGRESO sale solo por
-// el neto (líquido pagable − descuentos de préstamos). Si todo va a la
-// deuda, no se genera recibo. Los descuentos de ley se ingresan como montos
-// (el sistema no los calcula) y valen 0 por defecto.
+// Emitir y pagar la boleta de SUELDO de una persona del personal interno.
+// Los importes los calcula el back (POST boleta-pago/calcular) con la
+// configuración de sueldos de la persona: salario básico proporcional a los
+// días, bono de antigüedad, horas extra, descuentos laborales y aportes de la
+// empresa. Cada importe "automático" se puede escribir a mano (manda sobre el
+// cálculo) y volver a automático dejándolo vacío. El recibo de EGRESO sale
+// solo por el neto (líquido pagable − descuentos de préstamos).
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormArray,
   FormControl,
@@ -15,6 +17,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -27,7 +30,8 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { startWith } from 'rxjs';
+import { MatTooltipModule } from '@angular/material/tooltip';
+import { Subscription, debounceTime, merge, startWith } from 'rxjs';
 import { montoDosDecimales } from '../../../../shared/utils/numero.util';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
@@ -39,7 +43,9 @@ import {
   PrepararBoletaResponse,
   PrestamoParaBoleta,
 } from '../../models/boleta-pago.models';
+import { CalcularBoletaRequest, CalculoBoleta, LineaDetalleBoleta, ResumenAtrasos } from '../../models/planilla.models';
 import { BoletaPagoService } from '../../services/boleta-pago.service';
+import { PlanillaService } from '../../services/planilla.service';
 import {
   DatosPagoFieldsComponent,
   crearFormDatosPago,
@@ -48,6 +54,7 @@ import {
 } from '../../components/datos-pago-fields/datos-pago-fields.component';
 import {
   cargarPersonalInterno,
+  fechaFmt,
   formatFechaIso,
   nombrePersona,
   num,
@@ -57,8 +64,11 @@ export interface BoletaFormDialogData {
   idPersona?: string | null;
 }
 
-const importe = () =>
-  new FormControl<number | null>(0, [montoDosDecimales, Validators.min(0)]);
+const importe = (inicial: number | null = 0) =>
+  new FormControl<number | string | null>(inicial, [montoDosDecimales, Validators.min(0)]);
+
+/** '' / null = sin valor (automático). */
+const vacio = (v: unknown) => v === null || v === undefined || `${v}`.trim() === '';
 
 @Component({
   selector: 'app-boleta-form-dialog',
@@ -70,8 +80,10 @@ const importe = () =>
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatCheckboxModule,
     MatButtonModule,
     MatIconModule,
+    MatTooltipModule,
     MatDatepickerModule,
     MatProgressSpinnerModule,
     FechaInputDirective,
@@ -88,35 +100,44 @@ export class BoletaFormDialogComponent implements OnInit {
     optional: true,
   });
   private readonly boletaService = inject(BoletaPagoService);
+  private readonly planillaService = inject(PlanillaService);
   private readonly personaService = inject(PersonaService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly guardando = signal(false);
   readonly preparando = signal(false);
+  readonly calculando = signal(false);
   readonly personal = signal<PersonaCI[]>([]);
   readonly prep = signal<PrepararBoletaResponse | null>(null);
+  readonly calculo = signal<CalculoBoleta | null>(null);
+  readonly errorCalculo = signal<string | null>(null);
 
   readonly form = new FormGroup({
     idPersona: new FormControl<string | null>(null, [Validators.required]),
     fechaDesde: new FormControl<Date | null>(null, [Validators.required]),
     fechaHasta: new FormControl<Date | null>(new Date(), [Validators.required]),
     fechaPago: new FormControl<Date | null>(new Date(), [Validators.required]),
-    diasTrabajados: new FormControl<number | null>(null, [Validators.min(0), Validators.max(31)]),
-    // Ingresos
-    salarioBase: new FormControl<number | null>(null, [
-      Validators.required,
-      montoDosDecimales,
-      Validators.min(0.01),
-    ]),
-    bonoAntiguedad: importe(),
+    diasTrabajados: new FormControl<number | string | null>(null, [Validators.min(0), Validators.max(31)]),
+    // Salario básico, bono de antigüedad y aporte laboral no se escriben:
+    // salen de la ficha y la configuración de sueldo de la persona.
+    // Siempre a mano: horas extra y dominicales se pagan con la cantidad y
+    // el valor de cada una (importe = cantidad × valor); con uno solo, no.
+    valorHoraExtra: importe(null),
+    valorDominical: importe(null),
+    horasExtra: new FormControl<number | string | null>(0, [montoDosDecimales, Validators.min(0)]),
+    // Domingos trabajados en el periodo.
+    diasDominicales: new FormControl<number | string | null>(0, [montoDosDecimales, Validators.min(0), Validators.max(31)]),
     otrosIngresos: importe(),
-    // Descuentos de ley (opcionales, montos ingresados a mano)
-    aporteLaboral: importe(),
     rcIva: importe(),
     otrosDescuentosLey: importe(),
+    // Atrasos y faltas sin justificar del periodo (solo si marca asistencia).
+    descontarAtrasos: new FormControl(true, { nonNullable: true }),
+    // Pagar los beneficios del mes (lactancia, natalidad...).
+    incluirBeneficios: new FormControl(true, { nonNullable: true }),
     // Un control por préstamo vigente, en el orden de prep().prestamos
     descuentos: new FormArray<FormControl<number | null>>([]),
-    concepto: new FormControl('', [Validators.maxLength(255)]),
+    concepto: new FormControl('', [Validators.maxLength(150)]),
     observaciones: new FormControl('', [Validators.maxLength(255)]),
   });
   readonly pago = crearFormDatosPago();
@@ -125,29 +146,53 @@ export class BoletaFormDialogComponent implements OnInit {
     return this.form.controls;
   }
 
-  private readonly valores = toSignal(
-    this.form.valueChanges.pipe(startWith(this.form.getRawValue())),
-    { initialValue: this.form.getRawValue() },
+  private readonly descuentosValor = toSignal(
+    this.form.controls.descuentos.valueChanges.pipe(startWith([] as (number | null)[])),
+    { initialValue: [] as (number | null)[] },
   );
 
-  /** Mismas cuentas que BoletaPagoService.emitir en el back. */
+  /** Totales del back + el descuento de préstamos elegido acá. */
   readonly resumen = computed(() => {
-    const v = this.valores();
+    const c = this.calculo();
     const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
-    const totalGanado = r2(num(v.salarioBase) + num(v.bonoAntiguedad) + num(v.otrosIngresos));
-    const totalDescuentosLey = r2(num(v.aporteLaboral) + num(v.rcIva) + num(v.otrosDescuentosLey));
-    const liquidoPagable = r2(totalGanado - totalDescuentosLey);
     const totalDescuentoPrestamos = r2(
-      (v.descuentos ?? []).reduce((s: number, d) => s + num(d), 0),
+      (this.descuentosValor() ?? []).reduce((s: number, d) => s + num(d), 0),
     );
-    const montoPagado = r2(liquidoPagable - totalDescuentoPrestamos);
-    return { totalGanado, totalDescuentosLey, liquidoPagable, totalDescuentoPrestamos, montoPagado };
+    const liquidoPagable = c?.liquidoPagable ?? 0;
+    return {
+      totalGanado: c?.totalGanado ?? 0,
+      totalDescuentosLey: c?.totalDescuentosLey ?? 0,
+      liquidoPagable,
+      totalAportePatronal: c?.totalAportePatronal ?? 0,
+      totalDescuentoPrestamos,
+      montoPagado: r2(liquidoPagable - totalDescuentoPrestamos),
+    };
   });
+
+  /** Atrasos del periodo que calculó el back (se descuenten o no). */
+  readonly atrasos = computed<ResumenAtrasos | null>(() => this.calculo()?.explicacion?.['atrasos'] ?? null);
+
+  /** Beneficios que tocan en el mes (lactancia, natalidad...), se paguen o no, y los omitidos. */
+  readonly beneficios = computed<{ lineas: (LineaDetalleBoleta & { cotiza?: boolean })[]; omitidos: string[] }>(() => {
+    const b = this.calculo()?.explicacion?.['beneficios'];
+    return { lineas: b?.lineas ?? [], omitidos: b?.omitidos ?? [] };
+  });
+
+  readonly laborales = computed(() =>
+    (this.calculo()?.detalles ?? []).filter((d) => d.tipo === 'DESCUENTO_LABORAL'),
+  );
+  readonly patronales = computed(() =>
+    (this.calculo()?.detalles ?? []).filter((d) => d.tipo === 'APORTE_PATRONAL'),
+  );
+
+  /** Horas extra / dominicales con la cantidad sin el valor o al revés (no se puede emitir). */
+  readonly pendientes = computed<string[]>(() => this.calculo()?.explicacion?.['pendientes'] ?? []);
 
   /** Mensaje de por qué no se puede emitir (null si está bien). */
   readonly errorResumen = computed(() => {
+    if (this.errorCalculo()) return this.errorCalculo();
+    if (this.pendientes().length) return this.pendientes().join(' ');
     const r = this.resumen();
-    if (r.liquidoPagable < 0) return 'Los descuentos de ley superan el total ganado.';
     if (r.totalDescuentoPrestamos > r.liquidoPagable)
       return 'Los descuentos de préstamos superan el líquido pagable.';
     const prep = this.prep();
@@ -158,9 +203,11 @@ export class BoletaFormDialogComponent implements OnInit {
 
   nombre = nombrePersona;
   num = num;
+  fechaFmt = fechaFmt;
 
   /** true mientras el concepto sea el autogenerado (no tocado a mano). */
   private conceptoAutomatico = true;
+  private calculoSub?: Subscription;
 
   ngOnInit(): void {
     this.f.observaciones.valueChanges.subscribe((v) => {
@@ -182,6 +229,25 @@ export class BoletaFormDialogComponent implements OnInit {
     this.f.fechaDesde.setValue(new Date(hoy.getFullYear(), hoy.getMonth() - 1, hoy.getDate()));
 
     this.f.idPersona.valueChanges.subscribe((id) => this.preparar(id));
+
+    // Cualquier cambio en lo que influye en el cálculo vuelve a pedirlo al back.
+    const c = this.f;
+    merge(
+      c.fechaDesde.valueChanges,
+      c.fechaHasta.valueChanges,
+      c.diasTrabajados.valueChanges,
+      c.valorHoraExtra.valueChanges,
+      c.valorDominical.valueChanges,
+      c.diasDominicales.valueChanges,
+      c.horasExtra.valueChanges,
+      c.otrosIngresos.valueChanges,
+      c.rcIva.valueChanges,
+      c.otrosDescuentosLey.valueChanges,
+      c.descontarAtrasos.valueChanges,
+      c.incluirBeneficios.valueChanges,
+    )
+      .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.calcular());
 
     cargarPersonalInterno(this.personaService).subscribe({
       next: (lista) => {
@@ -210,16 +276,16 @@ export class BoletaFormDialogComponent implements OnInit {
     this.f.concepto.setValue(concepto, { emitEvent: false });
   }
 
-  /** Trae salario, kardex y préstamos vigentes de la persona elegida. */
+  /** Trae configuración, kardex y préstamos vigentes de la persona elegida. */
   private preparar(idPersona: string | null): void {
     this.prep.set(null);
+    this.calculo.set(null);
     this.f.descuentos.clear();
     if (!idPersona) return;
     this.preparando.set(true);
     this.boletaService.preparar(idPersona).subscribe({
       next: (res) => {
         this.prep.set(res);
-        this.f.salarioBase.setValue(res.persona.salarioMensual ?? null);
         for (const p of res.prestamos) {
           this.f.descuentos.push(
             new FormControl<number | null>(p.descuentoSugerido, [
@@ -232,11 +298,12 @@ export class BoletaFormDialogComponent implements OnInit {
         this.preparando.set(false);
         if (res.persona.salarioMensual == null) {
           this.snackBar.open(
-            'La persona no tiene salario mensual registrado: cárgalo en su ficha o escríbelo acá.',
+            'La persona no tiene salario mensual registrado: cárgalo en su ficha de personal.',
             'Cerrar',
             { duration: 6000 },
           );
         }
+        this.calcular();
       },
       error: (err) => {
         this.preparando.set(false);
@@ -245,6 +312,81 @@ export class BoletaFormDialogComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Body común de calcular y emitir: los automáticos vacíos no se envían. */
+  private cuerpoCalculo(): CalcularBoletaRequest | null {
+    const v = this.form.getRawValue();
+    if (!v.idPersona || !v.fechaDesde || !v.fechaHasta) return null;
+    const cfg = this.prep()?.configuracionSueldo;
+    const body: CalcularBoletaRequest = {
+      idPersona: v.idPersona,
+      fechaDesde: formatFechaIso(v.fechaDesde),
+      fechaHasta: formatFechaIso(v.fechaHasta),
+      horasExtra: num(v.horasExtra),
+      diasDominicales: num(v.diasDominicales),
+      otrosIngresos: num(v.otrosIngresos),
+      // Sin el check en su configuración el campo no se muestra ni se envía.
+      rcIva: cfg?.aplicaRcIva ? num(v.rcIva) : 0,
+      otrosDescuentosLey: cfg?.aplicaOtrosDescuentosLey ? num(v.otrosDescuentosLey) : 0,
+      incluirBeneficios: v.incluirBeneficios,
+    };
+    if (!vacio(v.diasTrabajados)) body.diasTrabajados = Number(v.diasTrabajados);
+    if (this.prep()?.configuracionSueldo?.controlaAsistencia) body.descontarAtrasos = v.descontarAtrasos;
+    if (!vacio(v.valorHoraExtra)) body.valorHoraExtra = num(v.valorHoraExtra);
+    if (!vacio(v.valorDominical)) body.valorDominical = num(v.valorDominical);
+    return body;
+  }
+
+  private calcular(): void {
+    const body = this.cuerpoCalculo();
+    if (!body || !this.prep()) return;
+    if (
+      this.f.diasTrabajados.invalid ||
+      this.f.valorHoraExtra.invalid || this.f.horasExtra.invalid ||
+      this.f.diasDominicales.invalid || this.f.valorDominical.invalid ||
+      this.f.otrosIngresos.invalid || this.f.rcIva.invalid || this.f.otrosDescuentosLey.invalid
+    ) return;
+    this.calculoSub?.unsubscribe();
+    this.calculando.set(true);
+    this.calculoSub = this.planillaService.calcularSueldo(body).subscribe({
+      next: (c) => {
+        this.calculo.set(c);
+        this.errorCalculo.set(null);
+        this.calculando.set(false);
+      },
+      error: (err) => {
+        const msg = err?.error?.message;
+        this.errorCalculo.set((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo calcular la boleta');
+        this.calculando.set(false);
+      },
+    });
+  }
+
+  /** Salario básico: "(Bs 3.000,00 / 30 × 30 días)", del salario de su ficha. */
+  textoSalario(): string {
+    const e = this.calculo()?.explicacion;
+    if (!e?.['salarioMensual']) return '';
+    const salario = Number(e['salarioMensual']).toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `(Bs ${salario} / ${e['diasMes']} × ${e['diasTrabajados']} días)`;
+  }
+
+  /** Hay algo que mostrar en "Descuentos de ley" según su configuración. */
+  readonly hayDescuentosLey = computed(() => {
+    const cfg = this.prep()?.configuracionSueldo;
+    return (
+      this.laborales().length > 0 ||
+      this.patronales().length > 0 ||
+      !!cfg?.aplicaRcIva ||
+      !!cfg?.aplicaOtrosDescuentosLey
+    );
+  });
+
+  /** Bono: explica de dónde sale (años, % y base) o por qué no corresponde. */
+  textoBono(): string {
+    const e = this.calculo()?.explicacion?.['bonoAntiguedad'];
+    if (e && typeof e === 'object') return `${e.aniosCumplidos} años · ${e.porcentaje}% de Bs ${e.base}`;
+    return e === 'no corresponde' ? 'No le corresponde' : '';
   }
 
   /** Días trabajados: solo dígitos. */
@@ -281,6 +423,10 @@ export class BoletaFormDialogComponent implements OnInit {
       this.pago.markAllAsTouched();
       return;
     }
+    if (!this.calculo() || this.calculando()) {
+      this.snackBar.open('Espera a que termine el cálculo de la boleta.', 'Cerrar', { duration: 3000 });
+      return;
+    }
     const error = this.errorResumen() ?? errorDatosPago(this.pago, neto);
     if (error) {
       this.snackBar.open(error, 'Cerrar', { duration: 5000 });
@@ -295,25 +441,16 @@ export class BoletaFormDialogComponent implements OnInit {
     }
     const prestamos = this.prep()?.prestamos ?? [];
 
+    // Mismos importes que el cálculo en pantalla: el back recalcula igual.
     const request: EmitirBoletaRequest = {
       ...leerDatosPago(this.pago, neto),
-      idPersona: v.idPersona!,
-      fechaDesde: formatFechaIso(v.fechaDesde!),
-      fechaHasta: formatFechaIso(v.fechaHasta!),
+      ...this.cuerpoCalculo()!,
       fechaPago: formatFechaIso(v.fechaPago!),
-      salarioBase: Number(v.salarioBase),
-      bonoAntiguedad: num(v.bonoAntiguedad),
-      otrosIngresos: num(v.otrosIngresos),
-      aporteLaboral: num(v.aporteLaboral),
-      rcIva: num(v.rcIva),
-      otrosDescuentosLey: num(v.otrosDescuentosLey),
       // Siempre explícito: lo que se ve en pantalla es lo que se descuenta.
       descuentos: prestamos
         .map((p, i) => ({ idPrestamo: p.id, monto: num(v.descuentos[i]) }))
         .filter((d) => d.monto > 0),
     };
-    if (v.diasTrabajados != null && `${v.diasTrabajados}` !== '')
-      request.diasTrabajados = Number(v.diasTrabajados);
     const concepto = (v.concepto ?? '').trim();
     if (concepto) request.concepto = concepto;
     const obs = (v.observaciones ?? '').trim();
@@ -334,7 +471,8 @@ export class BoletaFormDialogComponent implements OnInit {
       },
       error: (err) => {
         this.guardando.set(false);
-        this.snackBar.open(err?.error?.message ?? 'No se pudo emitir la boleta', 'Cerrar', {
+        const msg = err?.error?.message;
+        this.snackBar.open((Array.isArray(msg) ? msg.join(', ') : msg) ?? 'No se pudo emitir la boleta', 'Cerrar', {
           duration: 6000,
         });
       },

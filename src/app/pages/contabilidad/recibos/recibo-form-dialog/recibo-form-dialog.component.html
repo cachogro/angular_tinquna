@@ -265,6 +265,11 @@
       <p class="rf-detalles__vacio">
         Sin reparto: el monto total completo se registra como efectivo en caja.
       </p>
+      } @else if (!esIngreso) {
+      <p class="rf-detalles__vacio">
+        Pago con descuento: el reparto se descuenta de la deuda en el kardex (no sale dinero) y solo se entrega el resto
+        ({{ simbolo }} {{ montoEfectivo() | number:'1.2-2' }}), que no se registra como deuda nueva.
+      </p>
       }
 
       @for (fila of filas; track fila; let i = $index) {
@@ -377,7 +382,7 @@
         [control]="f.nroComprobante" />
       }
       <!-- Pago mixto: otros medios; la forma de pago de arriba cubre el resto. -->
-      <app-pagos-adicionales-fields [pagos]="f.pagosAdicionales" [total]="montoTotal()" [esEgreso]="!esIngreso"
+      <app-pagos-adicionales-fields [pagos]="f.pagosAdicionales" [total]="montoConDinero()" [esEgreso]="!esIngreso"
         [moneda]="moneda" />
     </ng-template>
   </form>

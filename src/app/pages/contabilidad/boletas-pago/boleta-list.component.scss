@@ -1,7 +1,9 @@
 .bl-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0 16px; }
 .bl-toolbar__persona { flex: 1 1 240px; min-width: 180px; max-width: 360px; }
 .bl-toolbar__clear { color: rgb(var(--tk-ink, 0 0 0) / .5); white-space: nowrap; }
-.bl-toolbar__nuevo { margin-left: auto; white-space: nowrap; }
+.bl-toolbar__tipo { width: 170px; }
+.bl-toolbar__espacio { flex: 1; }
+.bl-toolbar__nuevo { white-space: nowrap; }
 .bl-loading, .bl-empty { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 40px 16px; color: rgb(var(--tk-ink, 0 0 0) / .45); }
 .bl-empty { flex-direction: column; }
 .bl-tabla-scroll { overflow: auto; max-height: 560px; }
@@ -51,4 +53,20 @@
 }
 .bl-resumen--completo mat-icon {
   color: var(--tk-verde, #2e7d32);
+}
+
+/* Tipo de boleta */
+.bl-tipo { padding: 1px 8px; border-radius: 10px; font-size: 10.5px; font-weight: 600; background: rgb(var(--tk-ink, 0 0 0) / .06); white-space: nowrap; }
+.bl-tipo[data-tipo="AGUINALDO"] { background: color-mix(in srgb, #2e7d32 14%, transparent); color: #1b5e20; }
+.bl-tipo[data-tipo="FINIQUITO"] { background: color-mix(in srgb, #6a1b9a 14%, transparent); color: #4a148c; }
+.bl-tipo[data-tipo="RETROACTIVO"] { background: color-mix(in srgb, #0277bd 14%, transparent); color: #01579b; }
+
+/* Dentro de la página con pestañas (Préstamos y Boletas): sin tarjeta propia. */
+.lista-embebida {
+  background: transparent;
+  box-shadow: none;
+
+  > .mat-mdc-card-content {
+    padding: 16px 0 0;
+  }
 }

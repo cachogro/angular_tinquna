@@ -1,0 +1,58 @@
+<form class="clave" [formGroup]="form" (ngSubmit)="guardar()" novalidate>
+  <mat-form-field appearance="outline" class="w-100">
+    <mat-label>Contraseña actual</mat-label>
+    <input matInput formControlName="actual" autocomplete="current-password"
+      [type]="ver().actual ? 'text' : 'password'" />
+    <button mat-icon-button matSuffix type="button" tabindex="-1" (click)="alternarVer('actual')"
+      [attr.aria-label]="ver().actual ? 'Ocultar' : 'Mostrar'">
+      <mat-icon>{{ ver().actual ? 'visibility' : 'visibility_off' }}</mat-icon>
+    </button>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="w-100">
+    <mat-label>Contraseña nueva</mat-label>
+    <input matInput formControlName="nueva" autocomplete="new-password"
+      [type]="ver().nueva ? 'text' : 'password'" />
+    <button mat-icon-button matSuffix type="button" tabindex="-1" (click)="alternarVer('nueva')"
+      [attr.aria-label]="ver().nueva ? 'Ocultar' : 'Mostrar'">
+      <mat-icon>{{ ver().nueva ? 'visibility' : 'visibility_off' }}</mat-icon>
+    </button>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="w-100">
+    <mat-label>Repetir contraseña nueva</mat-label>
+    <input matInput formControlName="confirmar" autocomplete="new-password"
+      [type]="ver().confirmar ? 'text' : 'password'" />
+    <button mat-icon-button matSuffix type="button" tabindex="-1" (click)="alternarVer('confirmar')"
+      [attr.aria-label]="ver().confirmar ? 'Ocultar' : 'Mostrar'">
+      <mat-icon>{{ ver().confirmar ? 'visibility' : 'visibility_off' }}</mat-icon>
+    </button>
+  </mat-form-field>
+
+  <ul class="clave__reglas">
+    @for (r of reglas(); track r.texto) {
+    <li [class.ok]="r.ok">
+      <mat-icon>{{ r.ok ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+      {{ r.texto }}
+    </li>
+    }
+  </ul>
+
+  @if (error()) {
+  <div class="clave__error" role="alert">
+    <mat-icon>error_outline</mat-icon>
+    <span>{{ error() }}</span>
+  </div>
+  }
+
+  <div>
+    <button mat-flat-button color="primary" type="submit" class="clave__boton" [disabled]="!valida() || guardando()">
+      @if (guardando()) {
+      <mat-spinner diameter="18" class="d-inline-block m-r-8"></mat-spinner>
+      } @else {
+      <mat-icon>check</mat-icon>
+      }
+      {{ guardando() ? 'Guardando...' : 'Guardar contraseña' }}
+    </button>
+  </div>
+</form>

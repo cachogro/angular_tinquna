@@ -32,6 +32,12 @@ import {
   KardexGestionData,
   irAGestionKardex,
 } from '../../contabilidad/kardex/kardex-gestion/kardex-gestion.component';
+import {
+  PersonalPlanillaDialogComponent,
+  PersonalPlanillaDialogData,
+} from '../../contabilidad/boletas-pago/personal-planilla-dialog/personal-planilla-dialog.component';
+import { PlanillaService } from '../../contabilidad/services/planilla.service';
+import { RetiroDialogComponent, RetiroDialogData } from './retiro-dialog/retiro-dialog.component';
 
 /** Id del actor productivo minero que representa a la propia empresa
  *  (TINKURIKUNA). Mismo criterio que `persona-form-dialog.component.ts`. */
@@ -72,6 +78,11 @@ export class PersonalInternoComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly planillaService = inject(PlanillaService);
+
+  /** Ids del personal sin configuración de sueldo (el back solo lista al
+   *  personal interno activo). Vacío si no hay permiso o falla la consulta. */
+  readonly sinConfigurarSueldo = signal<Set<string>>(new Set());
 
   readonly displayedColumns = [
     'id',
@@ -124,6 +135,7 @@ export class PersonalInternoComponent implements OnInit {
       }
       if (estado === 'true' && !p.activo) return false;
       if (estado === 'false' && p.activo) return false;
+      if (estado === 'retirados' && !p.fechaFinLabores) return false;
       return true;
     });
   });
@@ -180,8 +192,10 @@ export class PersonalInternoComponent implements OnInit {
     this.cargar();
   }
 
-  cargar(): void {
+  /** `despues` recibe el personal ya filtrado (para ubicar un alta recién hecha). */
+  cargar(despues?: (personas: PersonaCI[]) => void): void {
     this.loading.set(true);
+    this.cargarConfiguracionSueldo();
     // El back no filtra personas por actor: se trae todo y se filtra acá
     // (mismo criterio que PersonasDeActorDialogComponent). orderBy 'id' DESC:
     // el último registrado aparece primero (el filtro de actor preserva ese
@@ -204,6 +218,7 @@ export class PersonalInternoComponent implements OnInit {
             ),
           );
           this.loading.set(false);
+          despues?.(this.personasEmpresa());
         },
         error: () => {
           this.loading.set(false);
@@ -250,11 +265,26 @@ export class PersonalInternoComponent implements OnInit {
       .join(' ');
   }
 
+  private cargarConfiguracionSueldo(): void {
+    this.planillaService.listarPersonal().subscribe({
+      next: (lista) =>
+        this.sinConfigurarSueldo.set(
+          new Set(lista.filter((p) => !p.configuracion).map((p) => String(p.id))),
+        ),
+      error: () => this.sinConfigurarSueldo.set(new Set()),
+    });
+  }
+
+  sueldoSinConfigurar(persona: PersonaCI): boolean {
+    return this.sinConfigurarSueldo().has(String(persona.id));
+  }
+
   abrirDialogo(persona: PersonaCI | null): void {
     const data: PersonaFormDialogData = {
       persona,
       actorPreseleccionado: persona ? undefined : (this.actorEmpresa ?? undefined),
     };
+    const idsPrevios = new Set(this.personasEmpresa().map((p) => String(p.id)));
 
     this.dialog
       .open(PersonaFormDialogComponent, {
@@ -266,8 +296,73 @@ export class PersonalInternoComponent implements OnInit {
       .afterClosed()
       .subscribe((resultado) => {
         if (!resultado) return;
-        this.cargar();
+        if (persona) {
+          this.cargar();
+          return;
+        }
+        // Alta: se ofrece (opcional) configurar el sueldo de una vez. El back
+        // no siempre devuelve la persona creada, así que se la ubica como la
+        // que no estaba antes en la lista.
+        this.cargar((personas) => {
+          const nueva = personas.find((p) => !idsPrevios.has(String(p.id)));
+          if (nueva) this.ofrecerConfigurarSueldo(nueva);
+        });
       });
+  }
+
+  private ofrecerConfigurarSueldo(persona: PersonaCI): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: 'Configuración de sueldo',
+          message: `¿Deseas configurar ahora el sueldo y vacaciones de ${this.nombreCompleto(persona)}? Es opcional: puedes hacerlo después desde el listado.`,
+          confirmLabel: 'Configurar ahora',
+          cancelLabel: 'Más tarde',
+          tone: 'default',
+          icon: 'payments',
+        },
+      })
+      .afterClosed()
+      .subscribe((ok: boolean) => {
+        if (ok) this.abrirConfiguracionSueldo(persona);
+      });
+  }
+
+  /** Retiro con fecha posterior a hoy (ya acordado, todavía trabaja). */
+  retiroFuturo(persona: PersonaCI): boolean {
+    const hoy = new Date();
+    const iso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
+    return !!persona.fechaFinLabores && persona.fechaFinLabores.slice(0, 10) > iso;
+  }
+
+  /** "2026-10-15..." → "15/10/2026". */
+  fechaCorta(iso?: string | null): string {
+    return iso ? iso.slice(0, 10).split('-').reverse().join('/') : '';
+  }
+
+  abrirRetiro(persona: PersonaCI): void {
+    const data: RetiroDialogData = {
+      idPersona: String(persona.id),
+      nombre: this.nombreCompleto(persona),
+      fechaIngreso: persona.fechaInicioLaboral ?? null,
+      fechaFinLabores: persona.fechaFinLabores ?? null,
+      motivoRetiro: persona.motivoRetiro ?? null,
+      observacionRetiro: persona.observacionRetiro ?? null,
+    };
+    this.dialog
+      .open(RetiroDialogComponent, { data, width: '600px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .subscribe((cambio) => {
+        if (cambio) this.cargar();
+      });
+  }
+
+  abrirConfiguracionSueldo(persona: PersonaCI): void {
+    const data: PersonalPlanillaDialogData = { idPersona: String(persona.id), soloPersona: true };
+    this.dialog
+      .open(PersonalPlanillaDialogComponent, { data, width: '1000px', maxWidth: '96vw', autoFocus: false })
+      .afterClosed()
+      .subscribe(() => this.cargarConfiguracionSueldo());
   }
 
   abrirKardex(persona: PersonaCI): void {

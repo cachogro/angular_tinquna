@@ -1,0 +1,36 @@
+@if (user(); as u) {
+<div class="cuenta" [class.cuenta--mini]="sidebarMini()">
+  <div class="cuenta__fila">
+    <a routerLink="/perfil" routerLinkActive="cuenta__enlace--activo" class="cuenta__enlace"
+      [matTooltip]="nombreCompleto() + ' · ' + rol()" matTooltipPosition="right"
+      [matTooltipDisabled]="!sidebarMini()" (click)="navegar.emit()">
+      <span class="cuenta__avatar">{{ iniciales() }}</span>
+      @if (!sidebarMini()) {
+      <span class="cuenta__texto">
+        <strong [title]="nombreCompleto()">{{ nombre() }}</strong>
+        <span class="cuenta__rol">{{ rol() }}</span>
+      </span>
+      }
+    </a>
+    <button type="button" class="cuenta__salir" (click)="salir()" matTooltip="Cerrar sesión"
+      matTooltipPosition="right" aria-label="Cerrar sesión">
+      <span class="iconify" data-icon="solar:logout-2-line-duotone"></span>
+    </button>
+  </div>
+
+  @if (!sidebarMini()) {
+  <div class="cuenta__datos">
+    <span class="cuenta__linea" [title]="u.usuario">
+      <span class="iconify" data-icon="solar:user-id-line-duotone"></span>
+      <span>{{ u.usuario }}</span>
+    </span>
+    @if (u.persona.correoElectronico) {
+    <span class="cuenta__linea" [title]="u.persona.correoElectronico">
+      <span class="iconify" data-icon="solar:letter-line-duotone"></span>
+      <span>{{ u.persona.correoElectronico }}</span>
+    </span>
+    }
+  </div>
+  }
+</div>
+}

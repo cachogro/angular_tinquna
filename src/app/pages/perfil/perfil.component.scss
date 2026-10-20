@@ -1,0 +1,244 @@
+// Mi perfil, al estilo de nueva-esperanza. Colores con tokens --tk-* para
+// que funcione en modo claro y oscuro.
+
+:host {
+  display: block;
+}
+
+.perfil-pagina {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+
+  h1 {
+    margin: 0;
+    font-size: 1.6rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  p {
+    margin: 0.2rem 0 0;
+    font-size: 0.92rem;
+    color: var(--tk-texto-tenue, #6f625a);
+  }
+}
+
+.tile {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgb(var(--tk-ink, 0 0 0) / 0.05);
+  color: var(--tk-texto-fuerte, #3b2f28);
+
+  .iconify {
+    width: 24px;
+    height: 24px;
+  }
+}
+
+.tile--sm {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+
+  .iconify {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.tile--naranja {
+  background: rgb(255 145 76 / 0.16);
+  color: #e8722b;
+}
+
+.tile--ambar {
+  background: rgb(242 169 59 / 0.18);
+  color: #c47a0c;
+}
+
+.tarjeta {
+  background: var(--mat-sys-surface, #fff);
+  border-radius: 20px;
+  border: 1px solid var(--tk-borde, #efe7e2);
+  box-shadow: 0 1px 2px rgb(40 25 15 / 0.05), 0 8px 24px -12px rgb(40 25 15 / 0.18);
+}
+
+.suave {
+  color: var(--tk-texto-tenue, #6f625a);
+}
+
+.etiqueta {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tk-texto-tenue, #9a8c84);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background: rgb(255 145 76 / 0.15);
+  color: #d4651f;
+}
+
+.perfil {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.tarjeta-perfil {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 1.25rem 1.5rem;
+
+  h2 {
+    margin: 0.85rem 0 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+  }
+
+  > p {
+    margin: 0.2rem 0 0.75rem;
+  }
+}
+
+.tarjeta-perfil__banda {
+  align-self: stretch;
+  height: 96px;
+  margin: 0 -1.25rem;
+  background:
+    radial-gradient(60% 120% at 80% 0%, rgb(255 145 76 / 0.55), transparent 60%),
+    linear-gradient(135deg, #3a2618 0%, #1f1510 60%, #120c09 100%);
+}
+
+.tarjeta-perfil__avatar {
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin-top: -44px;
+  border-radius: 28px;
+  border: 5px solid var(--mat-sys-surface, #fff);
+  background: linear-gradient(135deg, #ffa86f, #f07a2f);
+  color: #fff;
+  font-size: 1.8rem;
+  font-weight: 800;
+  box-shadow: 0 8px 20px -10px rgb(240 122 47 / 0.8);
+}
+
+.tarjeta-perfil__roles {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.datos {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+  width: 100%;
+  display: grid;
+  gap: 0.6rem;
+  text-align: left;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.7rem;
+    border-radius: 14px;
+    background: var(--tk-fondo-suave, #f8f5f3);
+  }
+
+  li div {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  strong {
+    font-size: 0.9rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+.boton-salir {
+  height: 44px;
+  border-radius: 14px;
+}
+
+.bloque {
+  padding: 1.5rem;
+}
+
+.bloque__cabecera {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.25rem;
+
+  h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+  }
+
+  p {
+    margin: 0.2rem 0 0;
+    font-size: 0.85rem;
+  }
+}
+
+@keyframes aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.aparecer {
+  animation: aparecer 0.35s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aparecer {
+    animation: none;
+  }
+}
+
+@media (min-width: 1024px) {
+  .perfil {
+    grid-template-columns: 360px 1fr;
+    align-items: start;
+  }
+
+  .bloque {
+    padding: 2rem;
+    max-width: 640px;
+  }
+}

@@ -44,6 +44,12 @@ export interface LoginResponse {
   refreshToken: string;
 }
 
+/** POST /auth/cambiar_contrasena */
+export interface CambiarContrasenaRequest {
+  contrasenaActual: string;
+  contrasenaNueva: string;
+}
+
 export interface RefreshResponse {
   token: string;
   refreshToken: string;

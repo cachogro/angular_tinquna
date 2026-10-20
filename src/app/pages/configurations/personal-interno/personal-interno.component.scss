@@ -133,6 +133,69 @@
   background: #a8aaae;
 }
 
+.retiro-alerta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 1px solid #e57373;
+  border-radius: 999px;
+  background: #fdecea;
+  color: #b3261e;
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    background: #fbd9d5;
+  }
+}
+
+// Retiro acordado con fecha futura: todavía trabaja.
+.retiro-alerta--futuro {
+  border-color: #90a4ae;
+  background: #eceff1;
+  color: #455a64;
+
+  &:hover {
+    background: #dfe4e7;
+  }
+}
+
+.sueldo-alerta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border: 1px solid #f0b429;
+  border-radius: 999px;
+  background: #fff8e1;
+  color: #8a5a00;
+  font: inherit;
+  font-size: 11.5px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+  }
+
+  &:hover {
+    background: #ffefc2;
+  }
+}
+
 .row-inactivo {
   opacity: 0.55;
 }

@@ -27,6 +27,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { OverlayContainer } from '@angular/cdk/overlay'; // <-- Importado para los diálogos
 import { FilterByPermisoPipe } from 'src/app/shared/pipes/filter-by-permiso.pipe';
+import { SidebarUsuarioComponent } from './sidebar/sidebar-usuario/sidebar-usuario.component';
 
 type TemaModulo = 'tema-comercio' | 'tema-contabilidad' | 'tema-configuracion';
 
@@ -55,6 +56,7 @@ const TABLET_VIEW = 'screen and (min-width: 769px) and (max-width: 1024px)';
     HeaderComponent,
     MatButtonModule,
     FilterByPermisoPipe,
+    SidebarUsuarioComponent,
   ],
   templateUrl: './full.component.html',
   styleUrls: [],

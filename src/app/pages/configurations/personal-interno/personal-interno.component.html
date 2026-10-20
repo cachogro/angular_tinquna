@@ -23,6 +23,7 @@
       <mat-select [formControl]="estadoControl" placeholder="Estado">
         <mat-option [value]="null">Todos</mat-option>
         <mat-option value="true">Activos</mat-option>
+        <mat-option value="retirados">Retirados</mat-option>
         <mat-option value="false">Inactivos</mat-option>
       </mat-select>
     </mat-form-field>
@@ -102,6 +103,21 @@
             <span class="estado-badge__dot"></span>
             {{ persona.activo ? 'Activo' : 'Inactivo' }}
           </span>
+          @if (persona.fechaFinLabores) {
+          <button type="button" class="retiro-alerta" [class.retiro-alerta--futuro]="retiroFuturo(persona)"
+            (click)="abrirRetiro(persona)"
+            [matTooltip]="(persona.motivoRetiro ?? 'Retiro') + (persona.observacionRetiro ? ' · ' + persona.observacionRetiro : '') + '. Su boleta y la planilla cuentan los días solo hasta esa fecha. Clic para ver o anular.'">
+            <mat-icon>logout</mat-icon>
+            {{ retiroFuturo(persona) ? 'Se retira el' : 'Retirado el' }} {{ fechaCorta(persona.fechaFinLabores) }}
+            @if (persona.motivoRetiro) { · {{ persona.motivoRetiro }} }
+          </button>
+          }
+          @if (sueldoSinConfigurar(persona)) {
+          <button type="button" class="sueldo-alerta" (click)="abrirConfiguracionSueldo(persona)"
+            matTooltip="Falta configurar su sueldo (contrato, descuentos, vacaciones). Mientras tanto su boleta de pago sale sin descuentos, aportes ni beneficios. Clic para configurarlo.">
+            <mat-icon>warning_amber</mat-icon> Sueldo sin configurar
+          </button>
+          }
         </td>
       </ng-container>
 
@@ -111,6 +127,14 @@
           <button mat-icon-button (click)="abrirKardex(persona)" matTooltip="Kardex">
             <mat-icon>menu_book</mat-icon>
           </button>
+          <button mat-icon-button (click)="abrirConfiguracionSueldo(persona)" matTooltip="Configuración de sueldo y vacaciones">
+            <mat-icon>payments</mat-icon>
+          </button>
+          @if (persona.activo && !persona.fechaFinLabores) {
+          <button mat-icon-button (click)="abrirRetiro(persona)" matTooltip="Registrar retiro (despido, renuncia...)">
+            <mat-icon>logout</mat-icon>
+          </button>
+          }
           <button mat-icon-button (click)="abrirDialogo(persona)" matTooltip="Editar">
             <mat-icon>edit</mat-icon>
           </button>

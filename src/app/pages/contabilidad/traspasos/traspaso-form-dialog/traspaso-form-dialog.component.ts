@@ -34,6 +34,8 @@ import {
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { PersonaCI } from '../../../configurations/models/persona.models';
 import { PersonaService } from '../../../configurations/services/persona.service';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import {
   GuardarTraspasoRequest,
   PersonaAutorizoEnTraspaso,
@@ -89,6 +91,7 @@ export class TraspasoFormDialogComponent implements OnInit {
   private readonly traspasoService = inject(TraspasoService);
   private readonly parametricasService = inject(ParametricasService);
   private readonly personaService = inject(PersonaService);
+  private readonly authService = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly cargandoCatalogos = signal(true);
@@ -179,6 +182,13 @@ export class TraspasoFormDialogComponent implements OnInit {
         this.cuentas.set(opciones.filter((c) => c.activo));
         this.cargandoCatalogos.set(false);
         this.precargarSiEdicion();
+        if (!this.data.traspaso) {
+          precargarAutorizoUsuario(
+            this.f.idPersonaAutorizo,
+            personasAutorizadas ?? [],
+            this.authService.user(),
+          );
+        }
       },
       error: () => {
         this.cargandoCatalogos.set(false);

@@ -1,7 +1,7 @@
 // src/app/pages/contabilidad/prestamos/prestamo-list.component.ts
 // Bandeja de préstamos al personal interno (/contabilidad/prestamos).
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -58,6 +58,9 @@ import {
   styleUrl: './prestamo-list.component.scss',
 })
 export class PrestamoListComponent implements OnInit {
+  /** true cuando se muestra como pestaña dentro de Préstamos y Boletas (sin tarjeta ni título propios). */
+  readonly embebido = input(false);
+
   private readonly prestamoService = inject(PrestamoPersonalService);
   private readonly personaService = inject(PersonaService);
   private readonly dialog = inject(MatDialog);

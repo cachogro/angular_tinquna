@@ -1,0 +1,10 @@
+<div class="marca" [class.marca--clara]="claro()">
+  <img src="./assets/images/logos/logo-icono.svg" alt="" class="marca__icono"
+    [style.height.px]="tamano()" />
+  @if (conTexto()) {
+  <div class="marca__texto">
+    <span class="marca__nombre">TINKURIQUNA</span>
+    <span class="marca__lema">Minerals S.R.L.</span>
+  </div>
+  }
+</div>

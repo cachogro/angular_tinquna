@@ -1,5 +1,14 @@
 @use "../variables" as *;
 
+// ============================================================
+// Barra lateral en tono cacao/topo cálido con brillo naranja de marca.
+// Es igual en modo claro y oscuro. El ítem activo es una pastilla clara
+// con ícono y barrita en el color del módulo (var(--mat-sys-primary),
+// ver themecolors/_modulos).
+// ============================================================
+$sb-texto: rgb(255 255 255 / 0.82);
+$sb-texto-tenue: rgb(255 255 255 / 0.55);
+
 .mat-drawer.sidebarNav {
   width: $sidenav-desktop;
   flex-shrink: 0;
@@ -7,21 +16,30 @@
   position: absolute;
   overflow-x: hidden;
   border-right-width: 0;
+  color: #fff;
+  background:
+    radial-gradient(120% 40% at 0% 0%, rgb(255 168 111 / 0.28), transparent 60%),
+    linear-gradient(180deg, #7a6052 0%, #634d41 50%, #523f35 100%);
+
+  // Hover/foco de Material en blanco (por defecto oscurecía el ítem).
+  --mat-list-list-item-hover-state-layer-color: #fff;
+  --mat-list-list-item-focus-state-layer-color: #fff;
+  --mat-list-list-item-hover-state-layer-opacity: 0.06;
+  --mat-list-list-item-focus-state-layer-opacity: 0.08;
 }
 
 .branding {
-  // Ocupa todo el ancho del sidebar (está dentro de un flex con el botón de
-  // cerrar en móvil) para que la tarjeta del usuario se estire; 18px alinea
-  // con el padding de la lista de menús.
   flex: 1 1 auto;
   min-width: 0;
-  padding: 11px 18px;
+  padding: 18px 18px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
 }
 
 .sidebar-list {
   &.mdc-list {
-    padding: 0 18px;
+    padding: 8px 14px 0;
     width: $sidenav-desktop;
+
     .sub-item-icon {
       width: 16px !important;
       height: 16px !important;
@@ -31,12 +49,13 @@
 
     .mdc-list-group__subheader {
       margin: 0;
+      padding: 18px 10px 6px;
       text-transform: uppercase;
-      font-size: 0.75rem;
-      font-weight: 600;
-      letter-spacing: 1.5px;
-      padding: 7px 0;
-      line-height: 26px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      line-height: 18px;
+      color: $sb-texto-tenue;
 
       .caption-icon {
         display: none;
@@ -46,20 +65,19 @@
       }
     }
 
+    // Las secciones ya se separan con su título; la línea sobra.
     .sidebar-divider {
-      height: 0.5px;
-      display: block;
-      margin: 12px 0;
-      background: var(--mat-sys-outline);
-      width: 100%;
+      display: none;
     }
 
     .menu-list-item {
-      border-radius: $border-radius;
-      height: 45px;
-      padding: 11px 16px !important;
-      margin-bottom: 4px;
+      border-radius: 14px;
+      height: 44px;
+      padding: 10px 12px !important;
+      margin-bottom: 2px;
       width: 100%;
+      transition: background 0.15s;
+
       &.twoline {
         height: 60px;
         align-items: center;
@@ -74,6 +92,15 @@
         opacity: 0.38;
       }
 
+      &:hover {
+        background: rgb(255 255 255 / 0.1);
+
+        .mdc-list-item__primary-text,
+        .mat-mdc-list-item-icon {
+          color: #fff !important;
+        }
+      }
+
       .item-chip {
         height: 18px;
         display: flex;
@@ -82,33 +109,23 @@
         font-size: 10px;
       }
 
-      &.activeMenu {
-        background-color: var(--mat-sys-primary);
-        box-shadow: 0 17px 20px -8px rgba(77, 91, 236, 0.231372549);
-
-        .mdc-list-item__primary-text {
-          color: var(--mat-sys-on-primary, #fff) !important;
-        }
-
-        .mat-mdc-list-item-icon {
-          color: var(--mat-sys-on-primary, #fff) !important;
-        }
-      }
-
       .mdc-list-item__start {
-        margin-right: 10px;
+        margin-right: 12px;
         margin-left: 0 !important;
-        width: 18px;
-        height: 18px;
+        width: 19px;
+        height: 19px;
         line-height: 0px;
         fill: transparent !important;
-        color: var(--mat-sys-on-background);
+        color: $sb-texto;
       }
 
       .mdc-list-item__primary-text {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: $sb-texto;
 
         .arrow-icon {
           display: flex;
@@ -120,8 +137,40 @@
             display: flex;
             align-items: center;
             justify-content: center;
+            color: $sb-texto-tenue;
           }
         }
+      }
+
+      // Padre de un submenú abierto
+      &.expanded {
+        background: rgb(255 255 255 / 0.07);
+      }
+
+      // Activo: pastilla clara con ícono y barrita en el color del módulo.
+      &.activeMenu {
+        background: #fffaf6;
+        box-shadow:
+          inset 4px 0 0 var(--mat-sys-primary),
+          0 8px 18px -10px rgb(0 0 0 / 0.45);
+
+        .mdc-list-item__primary-text {
+          color: #3a2c23 !important;
+        }
+
+        .mat-mdc-list-item-icon {
+          color: var(--mat-sys-primary) !important;
+        }
+      }
+    }
+
+    // Hijos de un submenú: un poco hacia adentro.
+    app-nav-item app-nav-item .menu-list-item {
+      padding-left: 22px !important;
+      height: 40px;
+
+      .mdc-list-item__primary-text {
+        font-size: 0.85rem;
       }
     }
   }
@@ -130,28 +179,30 @@
 .flex-layout {
   display: flex;
   flex-direction: column;
-  // 100% del drawer, no 100vh: el drawer (mat-drawer.sidebarNav) crece con el
-  // alto real de la página cuando el contenido de una bandeja es más largo
-  // que el viewport; con 100vh este layout se quedaba fijo al alto de
-  // pantalla y dejaba vacío el resto del drawer.
-  height: 100%;
-  min-height: 100vh;
+  // La barra queda fija al alto de la pantalla (logo arriba, menús con
+  // scroll propio y "Mi cuenta" siempre visible al pie).
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
 
   .branding {
     flex-shrink: 0;
   }
 
-  // La rama de menús debe ocupar el alto restante (no el 100% del padre,
-  // que ya incluye el branding) para que el scroll llegue a todos los ítems.
   .sidebar-scroll {
     flex: 1 1 auto;
     min-height: 0;
+    --scrollbar-thumb-color: rgb(255 255 255 / 0.25);
+    --scrollbar-thumb-hover-color: rgb(255 255 255 / 0.4);
+    --scrollbar-track-color: transparent;
   }
 }
 
 .side-img {
   margin-right: -30px;
 }
+
 // ============================================================
 // Sidebar mini: colapsado a solo iconos (botón hamburguesa en
 // escritorio/tablet). La clase la pone FullComponent en el container.
@@ -163,12 +214,12 @@
 
   .branding {
     width: 100%;
-    padding: 8px 0;
+    padding: 8px 0 0;
   }
 
   .sidebar-list.mdc-list {
     width: $sidenav-mini;
-    padding: 0 12px;
+    padding: 8px 12px 0;
 
     // Los títulos de sección se reemplazan por una línea corta.
     .nav-caption {
@@ -182,11 +233,12 @@
         width: 24px;
         height: 1px;
         margin: 0 auto;
-        background: var(--mat-sys-outline-variant);
+        background: rgb(255 255 255 / 0.2);
       }
     }
 
-    .menu-list-item {
+    .menu-list-item,
+    app-nav-item app-nav-item .menu-list-item {
       justify-content: center;
       padding: 11px 0 !important;
 
@@ -204,6 +256,44 @@
         flex: 0 0 0;
         width: 0;
         overflow: hidden;
+      }
+    }
+  }
+}
+
+// ============================================================
+// Modo oscuro: la barra sigue la paleta pizarra del sistema
+// (theme-variables/_dark-theme-variables) en vez del cacao.
+// ============================================================
+.dark-theme {
+  .mat-drawer.sidebarNav {
+    background:
+      radial-gradient(120% 40% at 0% 0%, rgb(249 127 58 / 0.12), transparent 60%),
+      linear-gradient(180deg, #151e2e 0%, #111827 50%, #0d1422 100%);
+    border-right: 1px solid #1e293b;
+  }
+
+  .branding {
+    border-bottom-color: #1e293b;
+  }
+
+  .sidebar-list.mdc-list .menu-list-item {
+    &:hover {
+      background: rgb(255 255 255 / 0.05);
+    }
+
+    &.expanded {
+      background: rgb(255 255 255 / 0.03);
+    }
+
+    &.activeMenu {
+      background: #243047;
+      box-shadow:
+        inset 4px 0 0 var(--mat-sys-primary),
+        0 8px 18px -10px rgb(0 0 0 / 0.7);
+
+      .mdc-list-item__primary-text {
+        color: #f1f5f9 !important;
       }
     }
   }

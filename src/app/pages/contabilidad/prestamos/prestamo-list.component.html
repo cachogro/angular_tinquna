@@ -1,12 +1,14 @@
-<mat-card class="cardWithShadow theme-card">
+<mat-card class="theme-card" [class.cardWithShadow]="!embebido()" [class.lista-embebida]="embebido()">
+  @if (!embebido()) {
   <mat-card-header>
     <div>
       <mat-card-title class="m-b-0">Préstamos al personal</mat-card-title>
       <mat-card-subtitle class="m-b-0">Contabilidad · préstamos al personal interno con su propio sub-libro (se descuentan en la boleta de pago)</mat-card-subtitle>
     </div>
   </mat-card-header>
+  }
 
-  <mat-card-content class="b-t-1">
+  <mat-card-content [class.b-t-1]="!embebido()">
     <div class="pl-toolbar">
       <mat-form-field appearance="outline" class="pl-toolbar__persona" subscriptSizing="dynamic">
         <mat-select [ngModel]="personaFiltro()" (ngModelChange)="onPersona($event)" placeholder="Persona">

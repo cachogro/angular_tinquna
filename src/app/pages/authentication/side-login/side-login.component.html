@@ -1,78 +1,190 @@
-<div class="blank-layout-container justify-content-center align-items-center bg-light">
-  <div class="position-relative row w-100 h-100 bg-gredient justify-content-center">
-    <div class="col-lg-4 d-flex align-items-center">
-      <mat-card class="cardWithShadow boxed-auth">
-        <mat-card-content class="p-32">
-          <div class="text-center">
-            <a [routerLink]="['/dashboard']">
-              <img src="./assets/images/logos/logo.svg" class="align-middle m-2" style="width: 390px; max-width: 100%; height: auto; aspect-ratio: 390 / 95;"
-                alt="logo" />
-            </a>
-            <!-- <h2 class="f-s-22 f-w-600 m-t-8 m-b-4">Sistema Tinkuriquna</h2> -->
-          </div>
+<div class="acceso">
+  <!-- Panel de marca (solo PC): curvas de nivel + cristales minerales -->
+  <section class="acceso__marca">
+    <!-- Curvas de nivel topográficas -->
+    <svg class="marca__topo" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <path id="curva" d="M400 250c90-8 170 40 190 120s-30 160-110 190-190 10-240-60-40-180 20-220 80-28 140-30z" />
+      </defs>
+      <g class="topo__grupo topo__grupo--a" fill="none" stroke="#ff914c">
+        @for (k of curvas; track k) {
+        <use href="#curva" [attr.transform]="'translate(400 400) scale(' + k + ') translate(-400 -400)'"
+          [attr.stroke-opacity]="0.05 + (1 - k / 3.2) * 0.14" [attr.stroke-width]="1.4 / k"></use>
+        }
+      </g>
+      <g class="topo__grupo topo__grupo--b" fill="none" stroke="#ffd2b0">
+        @for (k of curvas.slice(0, 6); track k) {
+        <use href="#curva"
+          [attr.transform]="'translate(690 90) rotate(140) scale(' + k * 0.55 + ') translate(-400 -400)'"
+          stroke-opacity="0.08" [attr.stroke-width]="1.2 / (k * 0.55)"></use>
+        }
+      </g>
+    </svg>
 
-          <div class="or-border m-t-30">Ingresa con tu usuario para continuar</div>
+    <!-- Grano sutil -->
+    <svg class="marca__grano" aria-hidden="true">
+      <filter id="grano">
+        <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
+      </filter>
+      <rect width="100%" height="100%" filter="url(#grano)" />
+    </svg>
+
+    <app-marca-logo class="marca__logo" [claro]="true" [tamano]="52"></app-marca-logo>
+
+    <div class="acceso__mensaje">
+      <span class="mensaje__etiqueta"><span class="punto"></span> Comercialización de minerales</span>
+      <h2>Cada lote,<br /><span class="resaltado">valorizado con claridad.</span></h2>
+      <p>Recepción, valorización, promedios y contabilidad en un solo lugar, desde la oficina o el celular.</p>
+      <ul class="pildoras">
+        <!-- <li><span class="iconify" data-icon="solar:bolt-line-duotone"></span> Valorización al instante</li> -->
+        <!-- <li><span class="iconify" data-icon="solar:shield-check-line-duotone"></span> Todo con auditoría</li>
+        <li><span class="iconify" data-icon="solar:wallet-money-line-duotone"></span> Caja y kardex al día</li> -->
+      </ul>
+    </div>
+
+    <!-- Cúmulo de cristales low-poly -->
+    <div class="marca__escena" aria-hidden="true">
+      <span class="escena__halo"></span>
+      <svg class="escena__cristales" viewBox="0 0 420 420">
+        <defs>
+          <linearGradient id="caraIzq" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffb27a" />
+            <stop offset="1" stop-color="#b8521a" />
+          </linearGradient>
+          <linearGradient id="caraDer" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ff914c" />
+            <stop offset="1" stop-color="#6e2f0e" />
+          </linearGradient>
+          <linearGradient id="caraCentro" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffe0c4" />
+            <stop offset="1" stop-color="#e8722b" />
+          </linearGradient>
+          <g id="cristal">
+            <polygon points="0,-150 -42,-92 -42,120 -14,138 -14,-80" fill="url(#caraIzq)" />
+            <polygon points="0,-150 -14,-80 -14,138 18,138 18,-80" fill="url(#caraCentro)" />
+            <polygon points="0,-150 18,-80 18,138 44,120 44,-92" fill="url(#caraDer)" />
+            <polygon points="0,-150 -42,-92 -14,-80" fill="#fff" opacity="0.35" />
+            <polygon points="0,-150 -14,-80 18,-80" fill="#fff" opacity="0.55" />
+            <polygon points="0,-150 18,-80 44,-92" fill="#fff" opacity="0.18" />
+          </g>
+        </defs>
+        <use href="#cristal" transform="translate(120 300) rotate(-28) scale(0.62)" opacity="0.85" />
+        <use href="#cristal" transform="translate(300 310) rotate(24) scale(0.7)" opacity="0.9" />
+        <use href="#cristal" transform="translate(205 250) scale(1)" />
+        <use href="#cristal" transform="translate(255 345) rotate(48) scale(0.4)" opacity="0.8" />
+        <use href="#cristal" transform="translate(150 360) rotate(-58) scale(0.36)" opacity="0.75" />
+        <!-- base de roca -->
+        <path d="M40 392 L110 350 L200 372 L290 348 L380 388 L360 420 L60 420 Z" fill="#2a1a12" />
+        <path d="M110 350 L200 372 L180 420 L60 420 Z" fill="#33211a" />
+        <!-- destellos -->
+        <g class="escena__destellos" fill="#fff">
+          <path d="M205 92 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4z" />
+          <path d="M330 190 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z" />
+          <path d="M96 210 l2.5 7 7 2.5 -7 2.5 -2.5 7 -2.5 -7 -7 -2.5 7 -2.5z" />
+        </g>
+      </svg>
+
+      <!-- <div class="vidrio vidrio--uno">
+        <span class="vidrio__icono vidrio__icono--ok"><span class="iconify" data-icon="solar:check-circle-bold"></span></span>
+        <div>
+          <strong>Lote valorizado</strong>
+          <small>Liquidación lista para pago</small>
+        </div>
+      </div>
+
+      <div class="vidrio vidrio--dos">
+        <small>Cotización del día</small>
+        <svg viewBox="0 0 120 36" class="vidrio__linea">
+          <defs>
+            <linearGradient id="areaLinea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff914c" stop-opacity="0.45" />
+              <stop offset="1" stop-color="#ff914c" stop-opacity="0" />
+            </linearGradient>
+          </defs>
+          <path d="M0 28 L15 24 L30 26 L45 18 L60 20 L75 12 L90 15 L105 6 L120 9 L120 36 L0 36Z" fill="url(#areaLinea)" />
+          <path d="M0 28 L15 24 L30 26 L45 18 L60 20 L75 12 L90 15 L105 6 L120 9" fill="none" stroke="#ff914c" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+      </div> -->
+
+
+
+    </div>
+  </section>
+
+  <!-- Formulario -->
+  <section class="acceso__panel">
+    <div class="acceso__fondo" aria-hidden="true">
+      <span class="fondo__puntos"></span>
+      <span class="fondo__halo fondo__halo--uno"></span>
+      <span class="fondo__halo fondo__halo--dos"></span>
+    </div>
+
+    <div class="acceso__contenido">
+      <div class="login tarjeta-vidrio">
+        <app-marca-logo class="login__marca" [tamano]="64"></app-marca-logo>
+
+        <div class="login__titulo">
+          <h1>Bienvenido</h1>
+          <p>Ingrese con su usuario asignado</p>
+        </div>
+
+        <form class="login__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+          <mat-form-field appearance="outline" class="w-100" color="primary">
+            <mat-label>Usuario</mat-label>
+            <mat-icon matPrefix class="m-r-4 text-muted">person_outline</mat-icon>
+            <input matInput formControlName="uname" autocomplete="username" autocapitalize="none" />
+            @if (f.uname.hasError('required') && f.uname.touched) {
+            <mat-error>El usuario es obligatorio</mat-error>
+            }
+            @if (f.uname.hasError('minlength') && f.uname.touched) {
+            <mat-error>Debe tener al menos 6 caracteres</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="w-100" color="primary">
+            <mat-label>Contraseña</mat-label>
+            <mat-icon matPrefix class="m-r-4 text-muted">lock_outline</mat-icon>
+            <input matInput formControlName="password" autocomplete="current-password"
+              [type]="hidePassword ? 'password' : 'text'" />
+            <button mat-icon-button matSuffix type="button" tabindex="-1"
+              [attr.aria-label]="hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña'"
+              (click)="togglePasswordVisibility($event)">
+              <mat-icon class="f-s-18">{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+            </button>
+            @if (f.password.hasError('required') && f.password.touched) {
+            <mat-error>La contraseña es obligatoria</mat-error>
+            }
+          </mat-form-field>
 
           @if (errorMessage) {
-          <div class="login-error-banner m-t-16" role="alert">
+          <div class="login-error-banner" role="alert">
             <mat-icon class="f-s-18">error_outline</mat-icon>
             <span>{{ errorMessage }}</span>
           </div>
           }
 
-          <form class="m-t-30" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-            <mat-label class="f-s-14 f-w-600 m-b-12 d-block">Usuario</mat-label>
-            <mat-form-field appearance="outline" class="w-100" color="primary">
-              <mat-icon matPrefix class="m-r-4 text-muted">person_outline</mat-icon>
-              <input matInput formControlName="uname" autocomplete="username" placeholder="ej. grover.ch" />
-              @if (f.uname.hasError('required') && f.uname.touched) {
-              <mat-error>El usuario es obligatorio</mat-error>
-              }
-              @if (f.uname.hasError('minlength') && f.uname.touched) {
-              <mat-error>Debe tener al menos 6 caracteres</mat-error>
-              }
-            </mat-form-field>
+          <button mat-flat-button color="primary" type="submit" class="login__boton" [disabled]="loading">
+            @if (loading) {
+            <mat-spinner diameter="20" class="d-inline-block m-r-8"></mat-spinner>
+            }
+            <span>{{ loading ? 'Ingresando...' : 'Iniciar sesión' }}</span>
+            @if (!loading) {
+            <mat-icon iconPositionEnd>arrow_forward</mat-icon>
+            }
+          </button>
+        </form>
 
-            <mat-label class="f-s-14 f-w-600 m-b-12 d-block">Contraseña</mat-label>
-            <mat-form-field appearance="outline" class="w-100" color="primary">
-              <mat-icon matPrefix class="m-r-4 text-muted">lock_outline</mat-icon>
-              <input matInput formControlName="password" autocomplete="current-password"
-                [type]="hidePassword ? 'password' : 'text'" />
-              <button mat-icon-button matSuffix type="button" tabindex="-1"
-                [attr.aria-label]="hidePassword ? 'Mostrar contraseña' : 'Ocultar contraseña'"
-                (click)="togglePasswordVisibility($event)">
-                <mat-icon class="f-s-18">{{ hidePassword ? 'visibility_off' : 'visibility' }}</mat-icon>
-              </button>
-              @if (f.password.hasError('required') && f.password.touched) {
-              <mat-error>La contraseña es obligatoria</mat-error>
-              }
-            </mat-form-field>
-
-            <div class="d-flex align-items-center m-b-12">
-              <mat-checkbox color="primary">Recordarme en este dispositivo</mat-checkbox>
-              <a [routerLink]="['/']" class="text-primary f-w-600 text-decoration-none m-l-auto f-s-14">
-                ¿Olvidaste tu contraseña?
-              </a>
-            </div>
-
-            <button mat-flat-button color="primary" type="submit" class="w-100 login-submit-btn" [disabled]="loading">
-              @if (loading) {
-              <mat-spinner diameter="20" class="d-inline-block m-r-8"></mat-spinner>
-              <span>Ingresando...</span>
-              } @else {
-              <span>Iniciar sesión</span>
-              }
-            </button>
-          </form>
-
-          <!-- <span class="d-block f-w-500 text-center m-t-24">
-            ¿Nuevo en Sistema Tinkuriquna?
-            <a [routerLink]="['/authentication/register']" class="text-decoration-none text-primary f-w-500 f-s-14">
-              Crea una cuenta
-            </a>
-          </span> -->
-        </mat-card-content>
-      </mat-card>
+        <p class="login__ayuda">
+          <mat-icon>info_outline</mat-icon>
+          ¿Olvidó su contraseña? Pida al administrador que la restablezca.
+        </p>
+      </div>
     </div>
-  </div>
+
+    <footer class="acceso__pie">
+      Tinkuriquna © {{ anio }} · Diseñado y desarrollado por:
+      <a href="https://wa.me/59160453323" target="_blank" rel="noopener noreferrer"
+        title="WhatsApp +591 60453323">GLCC</a>
+    </footer>
+  </section>
 </div>

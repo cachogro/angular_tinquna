@@ -1,0 +1,22 @@
+.pf-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.pf-mes { width: 150px; }
+.pf-gestion { width: 110px; }
+.pf-contrato { width: 220px; }
+.pf-espacio { flex: 1; }
+.pf-nota { font-size: 12px; color: rgb(var(--tk-ink, 0 0 0) / .55); margin: 6px 0 10px; }
+.pf-aviso { display: flex; align-items: center; gap: 6px; font-size: 12.5px; padding: 6px 10px; border-radius: 8px; margin: 0 0 10px;
+  background: color-mix(in srgb, #f9a825 18%, transparent); color: var(--tk-ambar, #8a6d00); }
+.pf-aviso > mat-icon { font-size: 18px; width: 18px; height: 18px; }
+.pf-loading, .pf-vacio { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 32px; color: rgb(var(--tk-ink, 0 0 0) / .5); }
+.pf-loading { flex-direction: row; justify-content: center; }
+.pf-scroll { overflow-x: auto; max-height: 55vh; }
+.pf-tabla { width: 100%; border-collapse: collapse; font-size: 11.5px; white-space: nowrap; }
+.pf-tabla th { position: sticky; top: 0; background: var(--mat-sys-primary); color: var(--mat-sys-on-primary); font-size: 10.5px; font-weight: 600; padding: 4px 6px; text-align: center; white-space: normal; }
+.pf-tabla td { padding: 3px 6px; border: 1px solid rgb(var(--tk-ink, 0 0 0) / .08); }
+.pf-tabla tfoot td { font-weight: 700; background: rgb(var(--tk-ink, 0 0 0) / .06); }
+.pf-num { text-align: right; }
+.pf-centro { text-align: center; }
+.pf-fuerte { font-weight: 600; }
+.pf-col-nombre { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.pf-falta { font-size: 15px; width: 15px; height: 15px; vertical-align: middle; color: var(--tk-ambar, #b26a00); cursor: help; }
+.pf-retiro { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 8px; font-size: 10.5px; background: #fdecea; color: #b3261e; white-space: nowrap; }

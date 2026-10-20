@@ -1,0 +1,97 @@
+:host {
+  display: inline-flex;
+  min-width: 0;
+}
+
+.reloj {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--tk-borde, #efe7e2);
+  background: var(--tk-fondo-suave, #faf7f5);
+  color: var(--mat-sys-on-background);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: default;
+
+  .iconify {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.reloj__fecha,
+.reloj__hora {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.reloj__fecha-larga::first-letter {
+  text-transform: uppercase;
+}
+
+.reloj__fecha-corta {
+  display: none;
+}
+
+.reloj__separador {
+  width: 1px;
+  height: 18px;
+  background: var(--tk-borde, #e5dbd4);
+}
+
+.reloj__hora strong {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+// Los dos puntos laten: el reloj se ve "vivo" sin redibujar cada segundo.
+.reloj__dos-puntos {
+  animation: latir 2s steps(1, end) infinite;
+}
+
+@keyframes latir {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+// Sin servidor: hora local, en tono de aviso.
+.reloj--local .iconify {
+  color: var(--tk-ambar, #c47a0c);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reloj__dos-puntos {
+    animation: none;
+  }
+}
+
+@media (max-width: 991px) {
+  .reloj__fecha-larga {
+    display: none;
+  }
+
+  .reloj__fecha-corta {
+    display: inline;
+  }
+}
+
+@media (max-width: 575px) {
+  .reloj {
+    padding: 0 10px;
+  }
+
+  .reloj__fecha,
+  .reloj__separador {
+    display: none;
+  }
+}

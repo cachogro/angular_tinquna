@@ -1,0 +1,139 @@
+<h2 mat-dialog-title>Planilla mensual de sueldos y aportes</h2>
+
+<mat-dialog-content class="pm-content">
+  <div class="pm-toolbar">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pm-mes">
+      <mat-label>Mes</mat-label>
+      <mat-select [(ngModel)]="mes" (ngModelChange)="cargar()">
+        @for (m of meses; track m; let i = $index) { <mat-option [value]="i + 1">{{ m }}</mat-option> }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pm-gestion">
+      <mat-label>Gestión</mat-label>
+      <input matInput type="number" [(ngModel)]="gestion" (change)="cargar()" />
+    </mat-form-field>
+    <div class="pm-tipos">
+      @for (t of tiposDisponibles; track t) {
+      <mat-checkbox [checked]="tipos.includes(t)" (change)="alternarTipo(t, $event.checked)">{{ etiquetaTipo[t] }}</mat-checkbox>
+      }
+    </div>
+    <span class="pm-espacio"></span>
+    @if (puedeDescargar()) {
+    <button mat-stroked-button [matMenuTriggerFor]="menuDescarga" [disabled]="descargando() || !planilla()?.filas?.length">
+      <mat-icon>download</mat-icon> {{ descargando() ? 'Generando...' : 'Descargar' }}
+    </button>
+    <mat-menu #menuDescarga="matMenu">
+      <button mat-menu-item (click)="descargar('EXCEL')"><mat-icon>grid_on</mat-icon> Excel</button>
+      <button mat-menu-item (click)="descargar('PDF')"><mat-icon>picture_as_pdf</mat-icon> PDF (hoja horizontal)</button>
+    </mat-menu>
+    }
+  </div>
+  <p class="pm-nota">Boletas pagadas por fecha de pago. Sueldo y retroactivo son las que cotizan a la Gestora y la CNS.</p>
+
+  @if (cargando()) {
+  <div class="pm-loading"><mat-spinner diameter="28"></mat-spinner><span>Cargando planilla...</span></div>
+  } @else if (planilla(); as p) {
+  @if (p.filas.length === 0) {
+  <div class="pm-vacio"><mat-icon>request_quote</mat-icon><p>No hay boletas pagadas en {{ meses[p.mes - 1] }} {{ p.gestion }}.</p></div>
+  } @else {
+  <div class="pm-entidades">
+    @for (e of p.porEntidad; track e.entidad) {
+    <div class="pm-entidad">
+      <small>Pagar a {{ e.entidad }}</small>
+      <strong>Bs {{ e.total | number: '1.2-2' }}</strong>
+      <span>trabajador {{ e.descuentoLaboral | number: '1.2-2' }} · empresa {{ e.aportePatronal | number: '1.2-2' }}</span>
+    </div>
+    }
+    <div class="pm-entidad pm-entidad--costo">
+      <small>Costo de la planilla</small>
+      <strong>Bs {{ p.totales.costoEmpresa | number: '1.2-2' }}</strong>
+      <span>total ganado + aportes empresa</span>
+    </div>
+    <div class="pm-entidad">
+      <small>Neto pagado</small>
+      <strong>Bs {{ p.totales.montoPagado | number: '1.2-2' }}</strong>
+      <span>préstamos descontados {{ p.totales.totalDescuentoPrestamos | number: '1.2-2' }}</span>
+    </div>
+  </div>
+
+  <div class="pm-scroll">
+    <table class="pm-tabla">
+      <thead>
+        <tr>
+          <th rowspan="2">N°</th>
+          <th rowspan="2" class="pm-col-nombre">Nombre</th>
+          <th rowspan="2">Cargo</th>
+          <th rowspan="2">NUA/CUA</th>
+          <th rowspan="2">Tipo</th>
+          <th rowspan="2">Días</th>
+          <th colspan="7" class="pm-grupo">Ingresos</th>
+          <th [attr.colspan]="laborales().length + 4" class="pm-grupo">Descuentos al trabajador</th>
+          <th rowspan="2">Líquido pagable</th>
+          <th [attr.colspan]="patronales().length + 1" class="pm-grupo pm-grupo--empresa">Aportes de la empresa</th>
+        </tr>
+        <tr>
+          <th>Básico</th><th>Bono ant.</th><th>Horas extra</th><th>Dominicales</th><th>Otros</th><th title="Lactancia, natalidad...">Beneficios</th><th>Total ganado</th>
+          @for (c of laborales(); track c.codigo) { <th [title]="c.nombre">{{ tituloColumna(c) }}</th> }
+          <th>RC-IVA</th><th>Otros</th><th>Atrasos y faltas</th><th>Total desc.</th>
+          @for (c of patronales(); track c.codigo) { <th [title]="c.nombre" class="pm-empresa">{{ tituloColumna(c) }}</th> }
+          <th class="pm-empresa">Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (f of p.filas; track f.idBoleta; let i = $index) {
+        <tr>
+          <td>{{ i + 1 }}</td>
+          <td class="pm-col-nombre" [title]="f.persona.nombre">{{ f.persona.nombre }}</td>
+          <td>{{ f.persona.cargo ?? '' }}</td>
+          <td>{{ f.persona.nuaCua ?? '' }}</td>
+          <td>{{ etiquetaTipo[f.tipo] }}</td>
+          <td class="pm-num">{{ f.diasTrabajados ?? '' }}</td>
+          <td class="pm-num">{{ f.salarioBase | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ f.bonoAntiguedad | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ f.montoHorasExtra | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ (f.montoDominicales ?? 0) | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ f.otrosIngresos | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ (f.montoBeneficios ?? 0) | number: '1.2-2' }}</td>
+          <td class="pm-num pm-fuerte">{{ f.totalGanado | number: '1.2-2' }}</td>
+          @for (c of laborales(); track c.codigo) { <td class="pm-num">{{ (f.montos[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
+          <td class="pm-num">{{ f.rcIva | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ f.otrosDescuentosLey | number: '1.2-2' }}</td>
+          <td class="pm-num" [title]="f.minutosAtraso + ' min · ' + f.diasFalta + ' falta(s)'">{{ f.descuentoAtrasos | number: '1.2-2' }}</td>
+          <td class="pm-num pm-fuerte">{{ f.totalDescuentosLey | number: '1.2-2' }}</td>
+          <td class="pm-num pm-fuerte">{{ f.liquidoPagable | number: '1.2-2' }}</td>
+          @for (c of patronales(); track c.codigo) { <td class="pm-num pm-empresa">{{ (f.montos[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
+          <td class="pm-num pm-fuerte pm-empresa">{{ f.totalAportePatronal | number: '1.2-2' }}</td>
+        </tr>
+        }
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6">TOTALES</td>
+          <td class="pm-num">{{ p.totales.salarioBase | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.bonoAntiguedad | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.montoHorasExtra | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ (p.totales.montoDominicales ?? 0) | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.otrosIngresos | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ (p.totales.montoBeneficios ?? 0) | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.totalGanado | number: '1.2-2' }}</td>
+          @for (c of laborales(); track c.codigo) { <td class="pm-num">{{ (p.totales.porConcepto[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
+          <td class="pm-num">{{ p.totales.rcIva | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.otrosDescuentosLey | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.descuentoAtrasos | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.totalDescuentosLey | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ p.totales.liquidoPagable | number: '1.2-2' }}</td>
+          @for (c of patronales(); track c.codigo) { <td class="pm-num">{{ (p.totales.porConcepto[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
+          <td class="pm-num">{{ p.totales.totalAportePatronal | number: '1.2-2' }}</td>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+  }
+  } @else if (!tipos.length) {
+  <p class="pm-nota">Elige al menos un tipo de boleta.</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-flat-button color="primary" (click)="cerrar()">Cerrar</button>
+</mat-dialog-actions>

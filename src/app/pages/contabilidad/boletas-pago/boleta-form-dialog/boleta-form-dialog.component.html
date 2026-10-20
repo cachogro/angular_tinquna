@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>Nueva boleta de pago</h2>
+<h2 mat-dialog-title>Nueva boleta de sueldo</h2>
 
 <mat-dialog-content class="bf-content">
   <form [formGroup]="form">
@@ -16,8 +16,9 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Días trabajados (opcional)</mat-label>
-        <input matInput type="text" inputmode="numeric" maxlength="2" class="input-monto" formControlName="diasTrabajados" (keydown)="soloDigitos($event)" />
+        <mat-label>Días trabajados</mat-label>
+        <input matInput type="text" inputmode="numeric" maxlength="2" class="input-monto" formControlName="diasTrabajados" placeholder="30" (keydown)="soloDigitos($event)" />
+        <mat-hint>Vacío = mes completo</mat-hint>
         @if (f.diasTrabajados.invalid && f.diasTrabajados.touched) {
         <mat-error>Entre 0 y 31</mat-error>
         }
@@ -49,10 +50,27 @@
     </div>
 
     @if (preparando()) {
-    <div class="bf-loading"><mat-spinner diameter="24"></mat-spinner><span>Cargando salario y préstamos...</span></div>
+    <div class="bf-loading"><mat-spinner diameter="24"></mat-spinner><span>Cargando configuración y préstamos...</span></div>
     }
 
     @if (prep(); as pr) {
+    @if (pr.persona.fechaFinLabores) {
+    <p class="bf-aviso"><mat-icon>logout</mat-icon>
+      Se retiró el {{ fechaFmt(pr.persona.fechaFinLabores) }}{{ pr.persona.motivoRetiro ? ' (' + pr.persona.motivoRetiro + ')' : '' }}:
+      se cuentan los días solo hasta esa fecha
+      @if (calculo(); as c) { ({{ c.diasTrabajados }} días) }.
+      Si no corresponden, escribe los días trabajados a mano. Después emite su finiquito.</p>
+    }
+    @if (!pr.configuracionSueldo) {
+    <p class="bf-aviso"><mat-icon>tune</mat-icon> Esta persona no tiene configuración de sueldo: solo se paga su salario básico, sin bono ni descuentos de ley. Configúrala en Personal interno (botón de sueldo, al lado del Kardex).</p>
+    } @else {
+    <p class="bf-nota bf-config">
+      <mat-icon>badge</mat-icon>
+      {{ pr.configuracionSueldo.tipoContrato ?? 'Sin tipo de contrato' }}
+      @if (pr.configuracionSueldo.cargo) { · {{ pr.configuracionSueldo.cargo }} }
+      · {{ pr.configuracionSueldo.conceptos.length }} descuentos/aportes marcados
+    </p>
+    }
     @if (!pr.kardex) {
     <p class="bf-aviso"><mat-icon>warning</mat-icon> No tiene kardex PERSONAL abierto: se puede pagar el sueldo, pero no descontar préstamos.</p>
     }
@@ -60,39 +78,152 @@
     <div class="bf-cols">
       <div>
         <h3>Ingresos</h3>
+        <!-- Salario y bono salen de la ficha y la configuración de la persona: solo se muestran. -->
+        @if (calculo(); as c) {
+        <table class="bf-detalle bf-fijos">
+          <tbody>
+            <tr>
+              <td>Salario básico <small>{{ textoSalario() }}</small></td>
+              <td class="bf-num">{{ c.salarioBase | number: '1.2-2' }}</td>
+            </tr>
+            @if (pr.configuracionSueldo?.aplicaBonoAntiguedad) {
+            <tr>
+              <td>Bono de antigüedad <small>{{ textoBono() }}</small></td>
+              <td class="bf-num">{{ c.bonoAntiguedad | number: '1.2-2' }}</td>
+            </tr>
+            }
+          </tbody>
+        </table>
+        }
+
+        <div class="bf-par">
+          <mat-form-field appearance="outline">
+            <mat-label>Horas extra</mat-label>
+            <input matInput appMonto formControlName="horasExtra" />
+            <mat-hint>Acordadas con el encargado</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Valor de cada hora extra (Bs)</mat-label>
+            <input matInput appMonto formControlName="valorHoraExtra" />
+            @if (calculo(); as c) {
+            @if (c.montoHorasExtra > 0) {
+            <mat-hint>Importe: {{ num(f.horasExtra.value) }} × {{ num(f.valorHoraExtra.value) | number: '1.2-2' }} = <strong>{{ c.montoHorasExtra | number: '1.2-2' }}</strong></mat-hint>
+            } @else if (c.explicacion['valorHoraExtraSugerido'] > 0) {
+            <mat-hint>Referencia: {{ c.explicacion['valorHoraExtraSugerido'] | number: '1.2-2' }} (salario / 30 / 8 + recargo)</mat-hint>
+            }
+            }
+          </mat-form-field>
+        </div>
+
+        <div class="bf-par">
+          <mat-form-field appearance="outline">
+            <mat-label>Domingos trabajados</mat-label>
+            <input matInput appMonto formControlName="diasDominicales" />
+            <mat-hint>Dominicales del periodo</mat-hint>
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>Valor de cada dominical (Bs)</mat-label>
+            <input matInput appMonto formControlName="valorDominical" />
+            @if (calculo(); as c) {
+            @if (c.montoDominicales > 0) {
+            <mat-hint>Importe: {{ num(f.diasDominicales.value) }} × {{ num(f.valorDominical.value) | number: '1.2-2' }} = <strong>{{ c.montoDominicales | number: '1.2-2' }}</strong></mat-hint>
+            } @else if (c.explicacion['valorDominicalSugerido'] > 0) {
+            <mat-hint>Referencia: {{ c.explicacion['valorDominicalSugerido'] | number: '1.2-2' }} (salario / 30)</mat-hint>
+            }
+            }
+          </mat-form-field>
+        </div>
+        @for (p of pendientes(); track p) { <p class="bf-nota bf-pendiente">{{ p }}</p> }
+
         <mat-form-field appearance="outline" class="bf-full">
-          <mat-label>Salario base (Bs)</mat-label>
-          <input matInput appMonto formControlName="salarioBase" />
-          <!-- <mat-hint>Registrado: {{ pr.persona.salarioMensual != null ? (pr.persona.salarioMensual | number: '1.2-2') : 'sin salario' }}</mat-hint> -->
-          @if (f.salarioBase.hasError('required') && f.salarioBase.touched) { <mat-error>Obligatorio</mat-error> }
-          @if (f.salarioBase.hasError('min') && f.salarioBase.touched) { <mat-error>Debe ser mayor a 0</mat-error> }
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="bf-full">
-          <mat-label>Bono de antigüedad (Bs)</mat-label>
-          <input matInput appMonto formControlName="bonoAntiguedad" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" class="bf-full">
-          <mat-label>Otros ingresos (Bs)</mat-label>
+          <mat-label>Otros ingresos: bonos, comisiones (Bs)</mat-label>
           <input matInput appMonto formControlName="otrosIngresos" />
         </mat-form-field>
+
+        @if (beneficios().lineas.length || beneficios().omitidos.length) {
+        <div class="bf-beneficios" [class.bf-beneficios--off]="!f.incluirBeneficios.value">
+          @if (beneficios().lineas.length) {
+          <mat-checkbox formControlName="incluirBeneficios">Pagar los beneficios del mes</mat-checkbox>
+          <table class="bf-detalle">
+            <tbody>
+              @for (d of beneficios().lineas; track d.codigo) {
+              <tr>
+                <td>{{ d.nombre }}@if (d.cotiza) { <small> · cotiza</small> }</td>
+                <td class="bf-num">{{ num(d.monto) | number: '1.2-2' }}</td>
+              </tr>
+              }
+            </tbody>
+          </table>
+          }
+          @for (o of beneficios().omitidos; track o) { <p class="bf-nota">{{ o }}</p> }
+        </div>
+        }
       </div>
 
       <div>
-        <h3>Descuentos de ley (opcionales)</h3>
-        <mat-form-field appearance="outline" class="bf-full">
-          <mat-label>Aporte laboral (Bs)</mat-label>
-          <input matInput appMonto formControlName="aporteLaboral" />
-        </mat-form-field>
+        @if (hayDescuentosLey()) {
+        <h3>Descuentos de ley</h3>
+        @if (laborales().length) {
+        <table class="bf-detalle">
+          <thead><tr><th>Aporte laboral</th><th class="bf-num">%</th><th class="bf-num">Bs</th></tr></thead>
+          <tbody>
+            @for (d of laborales(); track d.codigo) {
+            <tr><td>{{ d.nombre }}</td><td class="bf-num">{{ d.porcentaje }}</td><td class="bf-num">{{ num(d.monto) | number: '1.2-2' }}</td></tr>
+            }
+          </tbody>
+        </table>
+        }
+        @if (pr.configuracionSueldo?.aplicaRcIva) {
         <mat-form-field appearance="outline" class="bf-full">
           <mat-label>RC-IVA (Bs)</mat-label>
           <input matInput appMonto formControlName="rcIva" />
+          <mat-hint>La empresa no es agente de retención: solo si corresponde</mat-hint>
         </mat-form-field>
+        }
+        @if (pr.configuracionSueldo?.aplicaOtrosDescuentosLey) {
         <mat-form-field appearance="outline" class="bf-full">
           <mat-label>Otros descuentos de ley (Bs)</mat-label>
           <input matInput appMonto formControlName="otrosDescuentosLey" />
         </mat-form-field>
+        }
+        @if (patronales().length) {
+        <table class="bf-detalle">
+          <thead><tr><th>Aportes de la empresa (no se descuentan)</th><th class="bf-num">%</th><th class="bf-num">Bs</th></tr></thead>
+          <tbody>
+            @for (d of patronales(); track d.codigo) {
+            <tr class="bf-detalle__patronal"><td>{{ d.nombre }}</td><td class="bf-num">{{ d.porcentaje }}</td><td class="bf-num">{{ num(d.monto) | number: '1.2-2' }}</td></tr>
+            }
+          </tbody>
+        </table>
+        }
+        } @else {
+        <h3>Descuentos de ley</h3>
+        <p class="bf-nota">No tiene descuentos de ley configurados. Se habilitan en su configuración de sueldo (Personal interno).</p>
+        }
       </div>
     </div>
+
+    @if (pr.configuracionSueldo?.controlaAsistencia) {
+    <div class="bf-atrasos" [class.bf-atrasos--off]="!f.descontarAtrasos.value">
+      <div class="bf-atrasos__cab">
+        <mat-icon>alarm</mat-icon>
+        <strong>Atrasos y faltas del periodo</strong>
+        @if (atrasos(); as a) {
+        <span>{{ a.minutosAtraso }} min atraso · {{ a.minutosSalidaAnticipada }} min salida antes · {{ a.diasFalta }} falta(s)
+          @if (a.diasJustificados) { · {{ a.diasJustificados }} día(s) justificados (no cuentan) }</span>
+        }
+      </div>
+      @if (atrasos(); as a) {
+      <div class="bf-atrasos__cuerpo">
+        <mat-checkbox formControlName="descontarAtrasos">Descontar en esta boleta (Bs {{ a.monto | number: '1.2-2' }})</mat-checkbox>
+        <span class="bf-nota">{{ a.explicacion }}</span>
+      </div>
+      @if (!f.descontarAtrasos.value && a.monto > 0) {
+      <p class="bf-nota">No se descontarán (por ejemplo, presentó justificativo). Para dejar justificado un día puntual, márcalo en Personal › Asistencia.</p>
+      }
+      }
+    </div>
+    }
 
     <h3>Descuento de préstamos</h3>
     @if (pr.prestamos.length === 0) {
@@ -130,25 +261,28 @@
     <p class="bf-nota">Puede ser mayor, menor o 0 respecto a la cuota (máximo el saldo de cada préstamo).</p>
     }
 
-    <div class="bf-resumen">
+    <div class="bf-resumen" [class.bf-resumen--cargando]="calculando()">
       <div><small>Total ganado</small><strong>{{ resumen().totalGanado | number: '1.2-2' }}</strong></div>
       <div><small>Desc. de ley</small><strong>− {{ resumen().totalDescuentosLey | number: '1.2-2' }}</strong></div>
       <div><small>Líquido pagable</small><strong>{{ resumen().liquidoPagable | number: '1.2-2' }}</strong></div>
       <div><small>Desc. préstamos</small><strong>− {{ resumen().totalDescuentoPrestamos | number: '1.2-2' }}</strong></div>
       <div class="bf-resumen__neto"><small>Neto a pagar (recibo)</small><strong>Bs {{ resumen().montoPagado | number: '1.2-2' }}</strong></div>
     </div>
+    @if (resumen().totalAportePatronal > 0) {
+    <p class="bf-nota">Aportes de la empresa: Bs {{ resumen().totalAportePatronal | number: '1.2-2' }} (se pagan aparte a la Gestora y la CNS; ver Planilla mensual).</p>
+    }
     @if (errorResumen(); as err) {
     <p class="bf-error"><mat-icon>error_outline</mat-icon> {{ err }}</p>
-    } @else if (resumen().montoPagado <= 0) {
+    } @else if (calculo() && resumen().montoPagado <= 0) {
     <p class="bf-nota">Todo el sueldo va a la deuda: no se generará recibo.</p>
     }
 
     <div class="bf-grid">
       <mat-form-field appearance="outline" class="bf-span3">
         <mat-label>Concepto</mat-label>
-        <input matInput appMayusculas formControlName="concepto" maxlength="255" />
+        <input matInput appMayusculas formControlName="concepto" maxlength="150" />
         <mat-hint>Se arma solo con el periodo</mat-hint>
-        <mat-hint align="end">{{ f.concepto.value?.length ?? 0 }}/255</mat-hint>
+        <mat-hint align="end">{{ f.concepto.value?.length ?? 0 }}/150</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline" class="bf-span3">
         <mat-label>Observaciones (opcional)</mat-label>
@@ -168,7 +302,8 @@
 
 <mat-dialog-actions align="end">
   <button mat-stroked-button (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
-  <button mat-flat-button color="primary" (click)="guardar()" [disabled]="guardando() || !prep() || !!errorResumen()">
+  <button mat-flat-button color="primary" (click)="guardar()"
+    [disabled]="guardando() || calculando() || !calculo() || !!errorResumen()">
     @if (guardando()) {
     <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
     <span>Emitiendo...</span>

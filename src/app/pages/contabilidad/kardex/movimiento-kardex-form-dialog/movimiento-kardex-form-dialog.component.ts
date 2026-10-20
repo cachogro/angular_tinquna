@@ -58,6 +58,12 @@ import { ReciboService } from '../../services/recibo.service';
 import { mensajeErrorBlob } from '../../../../shared/utils/descarga-archivo.util';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
+import {
+  PagosAdicionalesFieldsComponent,
+  crearFormPagosAdicionales,
+  errorPagosMixtos,
+  leerPagosMixtos,
+} from '../../components/pagos-adicionales-fields/pagos-adicionales-fields.component';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 
 export interface MovimientoKardexFormDialogData {
@@ -100,6 +106,7 @@ type PlanCuentasControlValue = PlanCuentas | string | null;
     MatAutocompleteModule,
     MatDatepickerModule,
     MatProgressSpinnerModule,
+    PagosAdicionalesFieldsComponent,
   ],
   templateUrl: './movimiento-kardex-form-dialog.component.html',
   styleUrl: './movimiento-kardex-form-dialog.component.scss',
@@ -166,6 +173,8 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     idCuentaBancaria: new FormControl<number | null>(null),
     planCuentas: new FormControl<PlanCuentasControlValue>(null),
     cobrador: new FormControl<Cobrador>(null),
+    // Pago de deuda mixto: otros medios; la forma de pago principal cubre el resto.
+    pagosAdicionales: crearFormPagosAdicionales(),
   });
 
   get f() {
@@ -218,6 +227,15 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
       (fp) => fp.id === this.f.idFormaPago.value,
     );
     return formaPago?.afectaFondo !== false;
+  }
+
+  /** Pago mixto: solo al registrar un pago (HABER) con una forma de pago que
+   *  mueve dinero. Con medios adicionales el back emite un recibo de ingreso
+   *  para cualquier tipo de kardex. */
+  get permitePagoMixto(): boolean {
+    if (this.esEdicion || this.f.tipo.value !== 'HABER') return false;
+    const fp = this.formaPagoSeleccionada();
+    return !!fp && fp.afectaFondo !== false;
   }
 
   get requiereCuentaBancaria(): boolean {
@@ -555,6 +573,14 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
+    const mixto = this.permitePagoMixto && this.f.pagosAdicionales.length > 0;
+    if (mixto) {
+      const error = errorPagosMixtos(this.f.pagosAdicionales, Number(this.f.monto.value));
+      if (error) {
+        this.snackBar.open(error, 'Cerrar', { duration: 5000 });
+        return;
+      }
+    }
     this.guardando.set(true);
     const v = this.form.getRawValue();
 
@@ -580,6 +606,18 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     }
     if (v.planCuentas && typeof v.planCuentas === 'object') {
       request.idPlanCuentas = v.planCuentas.id;
+    }
+    if (mixto) {
+      request.pagos = leerPagosMixtos(
+        {
+          idFormaPago: v.idFormaPago!,
+          ...(this.requiereCuentaBancaria
+            ? { idCuentaBancaria: v.idCuentaBancaria!, nroComprobante: (v.nroComprobante ?? '').trim() }
+            : {}),
+        },
+        this.f.pagosAdicionales,
+        Number(v.monto),
+      );
     }
 
     const cobrador = v.cobrador;

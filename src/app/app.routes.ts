@@ -37,6 +37,14 @@ export const routes: Routes = [
           import('./pages/pages.routes').then((m) => m.PagesRoutes),
       },
       {
+        // Mi cuenta: cualquier usuario logueado.
+        path: 'perfil',
+        loadComponent: () =>
+          import('./pages/perfil/perfil.component').then(
+            (m) => m.PerfilComponent,
+          ),
+      },
+      {
         path: 'ui-components',
         canMatch: [permisoMatchGuard],
         data: { permisos: PERMISOS_MODULO.comercioInterno },

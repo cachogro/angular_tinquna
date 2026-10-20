@@ -1,0 +1,44 @@
+:host {
+  display: inline-block;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: #1d1511;
+}
+
+.marca--clara {
+  color: #fff;
+}
+
+.marca__icono {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.marca__texto {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  min-width: 0;
+}
+
+.marca__nombre {
+  font-weight: 800;
+  font-size: 1.08rem;
+  letter-spacing: 0.06em;
+}
+
+.marca__lema {
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 2px solid #ff914c;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
