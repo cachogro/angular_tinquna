@@ -31,6 +31,7 @@ import {
 } from '../../components/datos-pago-fields/datos-pago-fields.component';
 import { formatFechaIso } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface FondoRendirReposicionDialogData {
   fondo: FondoRendirCuentas;
   /** Nombre ya armado del destinatario, para el resumen. */
@@ -64,10 +65,10 @@ export class FondoRendirReposicionDialogComponent {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly guardando = signal(false);
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly form = new FormGroup({
-    fecha: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
   });
   readonly pago = crearFormDatosPago();
 

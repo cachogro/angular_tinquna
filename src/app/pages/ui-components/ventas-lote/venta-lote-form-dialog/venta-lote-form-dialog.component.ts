@@ -39,6 +39,7 @@ import {
 } from '../../models/venta-lote.models';
 import { VentaLoteService } from '../../services/venta-lote.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface VentaLoteFormDialogData {
   idCliente?: string;
 }
@@ -85,12 +86,12 @@ export class VentaLoteFormDialogComponent implements OnInit {
   readonly clientesExportacion = computed(() =>
     this.clientes().filter((c) => esClienteExportacion(c)),
   );
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly form = new FormGroup({
     idPromedioMineral: new FormControl<string | null>(null, [Validators.required]),
     idCliente: new FormControl<string | null>(null, [Validators.required]),
-    fechaVenta: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fechaVenta: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
     moneda: new FormControl<MonedaVentaLote>('BS', { nonNullable: true }),
     tipoCambio: new FormControl<string | null>(null),
     observaciones: new FormControl('', [Validators.maxLength(255)]),

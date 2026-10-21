@@ -1,8 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  DestroyRef,
-  OnInit,
   computed,
   inject,
 } from '@angular/core';
@@ -17,9 +15,8 @@ import { HoraServidorService } from 'src/app/services/hora-servidor.service';
   styleUrl: './reloj-servidor.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RelojServidorComponent implements OnInit {
+export class RelojServidorComponent {
   private readonly hora = inject(HoraServidorService);
-  private readonly destroyRef = inject(DestroyRef);
 
   readonly sincronizado = this.hora.sincronizado;
 
@@ -61,7 +58,4 @@ export class RelojServidorComponent implements OnInit {
       : 'Sin conexión con el servidor: se muestra la hora de este equipo',
   );
 
-  ngOnInit(): void {
-    this.hora.iniciar(this.destroyRef);
-  }
 }

@@ -39,6 +39,7 @@ import {
 import { ParametricasService } from '../../services/parametricas.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface ActorProductivoMineroDialogData {
   actorProductivoMinero?: ActorProductivoMinero;
 }
@@ -111,7 +112,7 @@ export class ActorProductivoMineroFormDialogComponent implements OnInit {
   guardando = false;
 
   /** Tope del datepicker: no se puede iniciar operaciones en el futuro */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   tipos: TipoActorProductivoMinero[] = [];
 

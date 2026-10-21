@@ -2,7 +2,7 @@
   <mat-card-header>
     <div>
       <mat-card-title class="m-b-0">Préstamos y Boletas</mat-card-title>
-      <mat-card-subtitle class="m-b-0">Contabilidad · boletas de pago (sueldos, aguinaldo, finiquito y retroactivo) y préstamos al personal interno, que se descuentan en la boleta</mat-card-subtitle>
+      <mat-card-subtitle class="m-b-0">Contabilidad · boletas de pago (sueldos, aguinaldo, finiquito y retroactivo) , préstamos al personal interno (se descuentan en la boleta) y memorándums de llamada de atención</mat-card-subtitle>
     </div>
   </mat-card-header>
 
@@ -14,8 +14,10 @@
         <ng-template matTabContent>
           @if (p.clave === 'boletas') {
           <app-boleta-list [embebido]="true" />
-          } @else {
+          } @else if (p.clave === 'prestamos') {
           <app-prestamo-list [embebido]="true" />
+          } @else {
+          <app-memorandum-list [embebido]="true" />
           }
         </ng-template>
       </mat-tab>

@@ -97,6 +97,7 @@ import {
   faltaPagoValorizacion,
 } from '../pago-valorizacion.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 /** Unidades disponibles para expresar la ley de un mineral. */
 const LEY_UNIDADES: LeyUnidad[] = ['%', 'g/TM'];
 const LEY_UNIDAD_POR_DEFECTO: LeyUnidad = '%';
@@ -744,7 +745,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   // ==========================================================
 
   /** Momento exacto en que se abrió el formulario: es lo que se guarda en fechaValorizacion. */
-  private readonly fechaTransaccion = new Date();
+  private readonly fechaTransaccion = ahoraServidor();
   readonly fechaTransaccionTexto = this.formatFechaHoraLocal(
     this.fechaTransaccion,
   );

@@ -45,6 +45,7 @@ import {
   nombrePersona,
 } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 /** La cuota no puede superar el monto prestado (error en el control cuota). */
 function cuotaNoMayorQueMonto(g: AbstractControl): ValidationErrors | null {
   const monto = Number(g.get('monto')?.value);
@@ -97,12 +98,12 @@ export class PrestamoFormDialogComponent implements OnInit {
   readonly guardando = signal(false);
   readonly personal = signal<PersonaCI[]>([]);
 
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly form = new FormGroup(
     {
       idPersona: new FormControl<string | null>(null, [Validators.required]),
-      fecha: new FormControl<Date | null>(new Date(), [Validators.required]),
+      fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
       descripcion: new FormControl('', [
         Validators.required,
         sinSoloEspacios,

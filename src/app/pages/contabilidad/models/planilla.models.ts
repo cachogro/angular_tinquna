@@ -332,7 +332,7 @@ export interface RegistrarVacacionRequest {
 
 // ------------------------------------------------------------------ cálculo
 export type TipoBoletaPago = 'SUELDO' | 'AGUINALDO' | 'FINIQUITO' | 'RETROACTIVO';
-export type TipoDetalleBoleta = 'INGRESO' | 'DESCUENTO_LABORAL' | 'APORTE_PATRONAL';
+export type TipoDetalleBoleta = 'INGRESO' | 'DESCUENTO_LABORAL' | 'APORTE_PATRONAL' | 'SANCION';
 
 export interface LineaDetalleBoleta {
   id?: string;
@@ -347,6 +347,8 @@ export interface LineaDetalleBoleta {
   orden: number;
   /** Solo en las líneas de beneficios (lactancia, natalidad...). */
   idPersonalBeneficio?: string | null;
+  /** Solo en las líneas SANCION (memorándum descontado). */
+  idMemorandum?: string | null;
 }
 
 /** Respuesta de todos los POST .../calcular (montos como número). */
@@ -372,6 +374,8 @@ export interface CalculoBoleta {
   descuentoAtrasos: number;
   minutosAtraso: number;
   diasFalta: number;
+  /** Sanciones de memorándums descontadas (solo sueldo). */
+  descuentoSanciones?: number;
   totalDescuentosLey: number;
   liquidoPagable: number;
   totalAportePatronal: number;
@@ -408,6 +412,8 @@ export interface CalcularBoletaRequest {
   descontarAtrasos?: boolean;
   /** Monto de atrasos a mano (manda sobre el calculado). */
   descuentoAtrasos?: number;
+  /** Descontar las sanciones pendientes de memorándums. Por defecto true. */
+  descontarSanciones?: boolean;
 }
 
 /** Datos de pago de aguinaldo, finiquito y retroactivo. */
@@ -497,6 +503,7 @@ export interface FilaPlanilla {
   rcIva: number;
   otrosDescuentosLey: number;
   descuentoAtrasos: number;
+  descuentoSanciones?: number;
   minutosAtraso: number;
   diasFalta: number;
   totalDescuentosLey: number;
@@ -527,6 +534,7 @@ export interface PlanillaMensual {
     rcIva: number;
     otrosDescuentosLey: number;
     descuentoAtrasos: number;
+    descuentoSanciones?: number;
     totalDescuentosLey: number;
     liquidoPagable: number;
     totalAportePatronal: number;

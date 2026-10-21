@@ -41,6 +41,7 @@ import {
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 type DestinatarioTipo = 'PERSONA' | 'ACTOR';
 type Periodo = 'MENSUAL' | 'ANUAL';
 type PersonaControlValue = PersonaCI | string | null;
@@ -110,7 +111,7 @@ export class FondoRendirExcelDialogComponent implements OnInit {
     'Diciembre',
   ];
 
-  private readonly hoy = new Date();
+  private readonly hoy = ahoraServidor();
 
   readonly form = new FormGroup({
     destinatarioTipo: new FormControl<DestinatarioTipo>(

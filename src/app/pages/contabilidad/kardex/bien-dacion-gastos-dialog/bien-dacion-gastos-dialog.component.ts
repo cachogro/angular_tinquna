@@ -47,6 +47,7 @@ import {
   num,
 } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface BienDacionGastosDialogData {
   bien: BienDacionPago;
   nombreDestinatario: string;
@@ -91,14 +92,14 @@ export class BienDacionGastosDialogComponent {
   private huboCambios = false;
 
   readonly columnas = ['fecha', 'concepto', 'destino', 'medio', 'monto', 'acciones'];
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
   /** Un gasto no puede ser anterior a la toma en pago del bien. */
   readonly minFecha: Date | null = this.data.bien.fechaTomaPago
     ? this.parseIso(this.data.bien.fechaTomaPago)
     : null;
 
   readonly form = new FormGroup({
-    fecha: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
     concepto: new FormControl('', [Validators.required, Validators.maxLength(255)]),
     monto: new FormControl<number | string | null>(null, [
       Validators.required,
@@ -125,7 +126,7 @@ export class BienDacionGastosDialogComponent {
   }
 
   nuevoGasto(): void {
-    this.form.reset({ fecha: new Date(), concepto: '', monto: null });
+    this.form.reset({ fecha: ahoraServidor(), concepto: '', monto: null });
     this.pago = crearFormDatosPago();
     this.agregando.set(true);
   }

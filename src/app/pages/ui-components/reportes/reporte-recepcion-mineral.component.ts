@@ -34,6 +34,7 @@ import { formatFechaIso } from '../../contabilidad/components/personal-interno.u
 import { MESES } from './meses';
 import { RangoFechasComponent } from '../../../shared/components/rango-fechas/rango-fechas.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -103,7 +104,7 @@ export class ReporteRecepcionMineralComponent implements OnInit {
   pageSize = 10;
 
   /** No se permiten fechas futuras en los filtros. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly searchControl = new FormControl('');
   readonly codigoControl = new FormControl('');
@@ -311,7 +312,7 @@ export class ReporteRecepcionMineralComponent implements OnInit {
           this.exportando.set(false);
           descargarBlob(
             blob,
-            `recepcion-mineral-${formatFechaIso(new Date())}.xlsx`,
+            `recepcion-mineral-${formatFechaIso(ahoraServidor())}.xlsx`,
           );
         },
         error: () => {
@@ -332,7 +333,7 @@ export class ReporteRecepcionMineralComponent implements OnInit {
           this.exportandoPdf.set(false);
           descargarBlob(
             blob,
-            `recepcion-mineral-${formatFechaIso(new Date())}.pdf`,
+            `recepcion-mineral-${formatFechaIso(ahoraServidor())}.pdf`,
           );
         },
         error: () => {

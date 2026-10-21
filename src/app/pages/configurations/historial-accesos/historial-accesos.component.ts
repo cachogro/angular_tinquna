@@ -24,6 +24,8 @@ import {
 } from './models/bitacora-acceso.models';
 import { RangoFechasComponent } from '../../../shared/components/rango-fechas/rango-fechas.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { horaFechaBolivia } from 'src/app/shared/utils/fecha-bolivia.util';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -78,7 +80,7 @@ export class HistorialAccesosComponent implements OnInit {
   pageSize = 20;
 
   /** No se permiten fechas futuras en los filtros. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly searchControl = new FormControl('');
   readonly tipoEventoControl = new FormControl<TipoEventoBitacora | null>(null);
@@ -179,12 +181,8 @@ export class HistorialAccesosComponent implements OnInit {
     return TIPO_EVENTO_MAP[tipoEvento];
   }
 
-  /** 'HH:mm - dd-MM-yyyy', tomando los componentes directo del ISO string. */
+  /** 'HH:mm - dd-MM-yyyy' en hora de Bolivia (el back manda el instante en UTC). */
   formatFechaTabla(fecha: string | null | undefined): string {
-    if (!fecha) return '—';
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(fecha);
-    if (!match) return fecha;
-    const [, anio, mes, dia, hora, minuto] = match;
-    return `${hora}:${minuto} - ${dia}-${mes}-${anio}`;
+    return horaFechaBolivia(fecha);
   }
 }

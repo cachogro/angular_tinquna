@@ -531,7 +531,9 @@ export class ParametricasService {
 
   /** Un solo POST para crear y actualizar: sin `id` crea, con `id` actualiza. */
   guardarCliente(data: GuardarClienteRequest): Observable<Cliente> {
-    return this.http.post<Cliente>(this.clienteUrl, data);
+    return this.http
+      .post<Cliente>(this.clienteUrl, data)
+      .pipe(tap(() => (this.clientes$ = undefined)));
   }
 
   listarClientes(filtros: FiltrosCliente): Observable<ClientesPaginados> {
@@ -548,14 +550,13 @@ export class ParametricasService {
   }
 
   cambiarEstadoCliente(id: string, activo: boolean): Observable<Cliente> {
-    return this.http.patch<Cliente>(
-      `${this.clienteUrl}/cambiar_estado/${id}`,
-      { activo },
-    );
+    return this.http
+      .patch<Cliente>(`${this.clienteUrl}/cambiar_estado/${id}`, { activo })
+      .pipe(tap(() => (this.clientes$ = undefined)));
   }
 
-  /** Catálogo cacheado (para selects) — no se vuelve a pedir tras la primera
-   *  carga. `forzar: true` descarta la caché (p.ej. tras crear un cliente). */
+  /** Catálogo cacheado (para selects). La caché se descarta al guardar o
+   *  cambiar de estado un cliente; `forzar: true` la descarta a mano. */
   getAllClientes(forzar = false): Observable<Cliente[]> {
     if (forzar || !this.clientes$) {
       this.clientes$ = this.http

@@ -53,6 +53,7 @@ import {
   faltaReciboAnticipo,
 } from '../recibo-anticipo.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 const ID_TIPO_PERSONA_MUESTRERO = 6;
 
 /** Actor reservado a la propia empresa (TINKURIKUNA): no se le compra mineral. */
@@ -132,7 +133,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
 
   /** Valor máximo para el input datetime-local: el momento actual (no se permiten fechas futuras) */
   maxFechaHoraLocal(): string {
-    return this.formatDatetimeLocal(new Date());
+    return this.formatDatetimeLocal(ahoraServidor());
   }
 
   readonly form = new FormGroup({
@@ -156,7 +157,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       Validators.max(100),
     ]),
     fechaHoraRecepcion: new FormControl<string | null>(
-      this.formatDatetimeLocal(new Date()),
+      this.formatDatetimeLocal(ahoraServidor()),
       [Validators.required, (control) => this.validadorFechaNoFutura(control)],
     ),
     observaciones: new FormControl(''),
@@ -227,7 +228,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       this.tickHoraInterval = setInterval(() => {
         if (this.horaAutomatica() && !this.guardando()) {
           this.form.controls.fechaHoraRecepcion.setValue(
-            this.formatDatetimeLocal(new Date()),
+            this.formatDatetimeLocal(ahoraServidor()),
             { emitEvent: false },
           );
         }
@@ -353,7 +354,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
   private precargarRegistro(registro: RegistroMineral): void {
     const fechaHoraRegistro = registro.fechaRecepcion
       ? new Date(registro.fechaRecepcion)
-      : new Date();
+      : ahoraServidor();
 
     this.form.patchValue({
       idCodificacion: registro.idCodificacion,
@@ -515,7 +516,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
     const valor = control.value as string | null;
     if (!valor) return null;
     const fecha = new Date(valor);
-    return fecha.getTime() > Date.now() ? { fechaFutura: true } : null;
+    return fecha.getTime() > ahoraServidor().getTime() ? { fechaFutura: true } : null;
   }
 
   /** Impide escribir el signo negativo, "+" o notación científica ("e") en un campo numérico.
@@ -590,7 +591,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
    *  editado a mano, y la lleva de inmediato al momento actual. */
   reanudarHoraAutomatica(): void {
     this.form.controls.fechaHoraRecepcion.setValue(
-      this.formatDatetimeLocal(new Date()),
+      this.formatDatetimeLocal(ahoraServidor()),
       { emitEvent: false },
     );
     this.horaAutomatica.set(true);

@@ -82,6 +82,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export type ReciboFormModo = 'GENERAR' | 'PROCESAR';
 
 export interface ReciboFormDialogData {
@@ -1265,7 +1266,7 @@ export class ReciboFormDialogComponent implements OnInit {
 
   /** Hoy a medianoche (fecha contable, sin hora). */
   private hoy(): Date {
-    const d = new Date();
+    const d = ahoraServidor();
     return new Date(d.getFullYear(), d.getMonth(), d.getDate());
   }
 

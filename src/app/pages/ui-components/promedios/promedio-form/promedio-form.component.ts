@@ -33,6 +33,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { fechaBoliviaAInputDate } from '../../../../shared/utils/fecha-bolivia.util';
 import { formatFechaIso } from '../../../contabilidad/components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 interface LeyPreview {
   idMineral: string;
   mineral: string;
@@ -122,7 +123,7 @@ export class PromedioFormComponent implements OnInit {
   readonly estadoControl = new FormControl<EstadoDisponibles>('ambas');
   readonly searchControl = new FormControl('');
   readonly descripcionControl = new FormControl('', { nonNullable: true });
-  readonly fechaControl = new FormControl<Date | null>(new Date());
+  readonly fechaControl = new FormControl<Date | null>(ahoraServidor());
   readonly observacionesControl = new FormControl('', { nonNullable: true });
 
   readonly totalKg = computed(() =>

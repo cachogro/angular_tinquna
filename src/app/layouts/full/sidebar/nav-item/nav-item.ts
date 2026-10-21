@@ -11,4 +11,6 @@ export interface NavItem {
   external?: boolean;
   subItemIcon?: boolean;
   permisos?: string[];
+  /** Ítem visible pero inactivo (gris, no navega). */
+  disabled?: boolean;
 }

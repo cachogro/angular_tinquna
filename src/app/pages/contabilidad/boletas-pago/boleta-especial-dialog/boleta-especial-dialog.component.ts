@@ -55,6 +55,7 @@ import {
   num,
 } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export type TipoBoletaEspecial = 'AGUINALDO' | 'FINIQUITO' | 'RETROACTIVO';
 
 export interface BoletaEspecialDialogData {
@@ -113,7 +114,7 @@ export class BoletaEspecialDialogComponent implements OnInit {
   readonly guardando = signal(false);
   readonly calculo = signal<CalculoBoleta | null>(null);
 
-  private readonly hoy = new Date();
+  private readonly hoy = ahoraServidor();
 
   readonly form = new FormGroup({
     idPersona: new FormControl<string | null>(null, [Validators.required]),

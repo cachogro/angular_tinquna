@@ -68,6 +68,8 @@ export interface PersonaCI {
   /** Opcionales, solo personal interno (salen en la planilla de sueldos). */
   nacionalidad?: string | null;
   sexo?: 'F' | 'M' | null;
+  /** Sr., Lic., Ing.... null = Sr./Sra. según el sexo (o solo el nombre). */
+  tratamiento?: string | null;
   /** true si puede figurar como "autorizó" en un recibo (ver
    *  `GET /comercio_interno/persona_ci/autorizadas`). */
   autorizado?: boolean;
@@ -94,6 +96,8 @@ export interface GuardarPersonaRequest {
   /** Opcionales, solo personal de la empresa; null para limpiarlos. */
   nacionalidad?: string | null;
   sexo?: 'F' | 'M' | null;
+  /** Cualquier persona; null lo borra (vuelve a Sr./Sra. según el sexo). */
+  tratamiento?: string | null;
 }
 
 export interface FiltrosPersona {
@@ -116,3 +120,6 @@ export interface PersonasPaginadas {
   limit: number;
   totalPages: number;
 }
+
+/** Tratamientos que se imprimen antes del nombre (memorándums y documentos). */
+export const TRATAMIENTOS = ['Sr.', 'Sra.', 'Lic.', 'Ing.', 'Dr.', 'Dra.', 'Arq.', 'Univ.', 'Abog.', 'Prof.'];

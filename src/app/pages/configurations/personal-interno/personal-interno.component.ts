@@ -39,6 +39,7 @@ import {
 import { PlanillaService } from '../../contabilidad/services/planilla.service';
 import { RetiroDialogComponent, RetiroDialogData } from './retiro-dialog/retiro-dialog.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 /** Id del actor productivo minero que representa a la propia empresa
  *  (TINKURIKUNA). Mismo criterio que `persona-form-dialog.component.ts`. */
 const ID_ACTOR_EMPRESA = '1';
@@ -330,7 +331,7 @@ export class PersonalInternoComponent implements OnInit {
 
   /** Retiro con fecha posterior a hoy (ya acordado, todavía trabaja). */
   retiroFuturo(persona: PersonaCI): boolean {
-    const hoy = new Date();
+    const hoy = ahoraServidor();
     const iso = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-${String(hoy.getDate()).padStart(2, '0')}`;
     return !!persona.fechaFinLabores && persona.fechaFinLabores.slice(0, 10) > iso;
   }

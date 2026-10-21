@@ -35,6 +35,7 @@ import {
 } from '../../models/venta-lote.models';
 import { VentaLoteService } from '../../services/venta-lote.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 @Component({
   selector: 'app-venta-lote-liquidar-dialog',
   standalone: true,
@@ -60,7 +61,7 @@ export class VentaLoteLiquidarDialogComponent {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly guardando = signal(false);
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
   readonly esUsd = this.venta.moneda === 'USD';
   readonly simbolo = this.esUsd ? '$us' : 'Bs';
 
@@ -76,7 +77,7 @@ export class VentaLoteLiquidarDialogComponent {
         ? [Validators.required, tipoCambioCuatroDecimales, Validators.min(0.0001)]
         : [],
     ),
-    fechaLiquidacion: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fechaLiquidacion: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
   });
 
   get f() {

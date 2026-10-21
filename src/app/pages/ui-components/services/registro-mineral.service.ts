@@ -1,7 +1,7 @@
 // src/app/pages/ui-components/services/registro-mineral.service.ts
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, shareReplay } from 'rxjs';
+import { Observable } from 'rxjs';
 import { APP_CONFIG } from 'src/app/config';
 import { aHttpParams } from 'src/app/shared/utils/http-params.util';
 import {
@@ -17,8 +17,6 @@ export class RegistroMineralService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${APP_CONFIG.apiUrl}/comercio_interno`;
   private readonly parametricasUrl = `${APP_CONFIG.apiUrl}/parametricas`;
-
-  private codificaciones$?: Observable<CodificacionCatalogo[]>;
 
   /** Sin `id` en el request -> crea. Con `id` -> actualiza. */
   guardarRegistro(
@@ -69,14 +67,12 @@ export class RegistroMineralService {
     );
   }
 
-  /** Catálogo cacheado — no se vuelve a pedir tras la primera carga */
+  /** Sin caché: las codificaciones (y sus minerales) se editan desde
+   *  paramétricas y recepción/valorización/reportes deben verlas al instante. */
   getAllCodificaciones(): Observable<CodificacionCatalogo[]> {
-    if (!this.codificaciones$) {
-      this.codificaciones$ = this.http
-        .get<CodificacionCatalogo[]>(`${this.parametricasUrl}/allCodificacion`)
-        .pipe(shareReplay(1));
-    }
-    return this.codificaciones$;
+    return this.http.get<CodificacionCatalogo[]>(
+      `${this.parametricasUrl}/allCodificacion`,
+    );
   }
 
   /** Comprobante RM- de la recepción (constancia de entrega, sin montos). Se

@@ -45,6 +45,7 @@ import {
   formatearFechaBolivia,
 } from 'src/app/shared/utils/fecha-bolivia.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -162,7 +163,7 @@ export class CotizacionFormDialogComponent implements OnInit {
   });
 
   private obtenerFechaHoyLocal(): Date {
-    const hoy = new Date();
+    const hoy = ahoraServidor();
     return new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
   }
 

@@ -51,6 +51,9 @@
       @if (num(b.descuentoAtrasos) > 0) {
       <tr><td>Atrasos y faltas ({{ b.minutosAtraso ?? 0 }} min · {{ num(b.diasFalta) }} falta(s))</td><td class="bd-num">{{ num(b.descuentoAtrasos) | number: '1.2-2' }}</td></tr>
       }
+      @for (d of lineas(b, 'SANCION'); track d.id) {
+      <tr><td>{{ d.nombre }}</td><td class="bd-num">{{ num(d.monto) | number: '1.2-2' }}</td></tr>
+      }
       <tr class="bd-total"><td>Total descuentos</td><td class="bd-num">{{ num(b.totalDescuentosLey) | number: '1.2-2' }}</td></tr>
     </table>
   </div>

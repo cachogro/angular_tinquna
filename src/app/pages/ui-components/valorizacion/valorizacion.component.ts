@@ -59,6 +59,7 @@ import {
 import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 import { RangoFechasComponent } from '../../../shared/components/rango-fechas/rango-fechas.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -102,7 +103,7 @@ export class ValorizacionComponent implements OnInit {
   private readonly entidadesAporte = signal<EntidadAporte[]>([]);
 
   /** Fecha máxima seleccionable en los filtros "Desde"/"Hasta": no se permiten fechas futuras. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly displayedColumns = [
     'id',

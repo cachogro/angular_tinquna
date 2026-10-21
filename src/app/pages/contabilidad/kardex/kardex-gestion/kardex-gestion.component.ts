@@ -60,6 +60,7 @@ import {
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface KardexGestionData {
   tipo: TipoKardex;
   idActorProductivoMinero?: string;
@@ -177,7 +178,7 @@ export class KardexGestionComponent implements OnInit {
   ];
 
   /** Tope del datepicker: no se abre un kardex con fecha futura. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly columnas = [
     'codigo',
@@ -216,7 +217,7 @@ export class KardexGestionComponent implements OnInit {
     descripcion: new FormControl('', [Validators.maxLength(150)]),
     /** Fecha de apertura (día/mes/año): hoy, o una pasada al cargar un
      *  kardex histórico. Su año es la gestión del kardex. */
-    fechaApertura: new FormControl<Date | null>(new Date(), [
+    fechaApertura: new FormControl<Date | null>(ahoraServidor(), [
       Validators.required,
     ]),
     // Arranca en blanco: el usuario siempre escribe el dato, incluso si es 0.

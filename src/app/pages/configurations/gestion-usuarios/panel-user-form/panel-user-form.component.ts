@@ -29,6 +29,7 @@ import { MatCardModule } from '@angular/material/card';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 @Component({
   selector: 'app-panel-user-form',
   imports: [
@@ -127,7 +128,7 @@ export class PanelUserFormComponent implements OnInit {
     a != null && b != null ? String(a) === String(b) : a === b;
 
   private hace18Anios(): Date {
-    const hoy = new Date();
+    const hoy = ahoraServidor();
     return new Date(hoy.getFullYear() - 18, hoy.getMonth(), hoy.getDate());
   }
 
@@ -138,7 +139,7 @@ export class PanelUserFormComponent implements OnInit {
       const fecha = valor instanceof Date ? valor : new Date(valor);
       if (isNaN(fecha.getTime())) return null;
 
-      const hoy = new Date();
+      const hoy = ahoraServidor();
       let edad = hoy.getFullYear() - fecha.getFullYear();
       const cumplioMesDia =
         hoy.getMonth() > fecha.getMonth() ||

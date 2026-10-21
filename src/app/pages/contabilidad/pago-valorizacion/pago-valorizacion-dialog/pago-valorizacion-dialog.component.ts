@@ -64,6 +64,7 @@ import {
 import { KardexService } from '../../services/kardex.service';
 import { PagoValorizacionService } from '../../services/pago-valorizacion.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface PagoValorizacionDialogData {
   idValorizacion: string;
 }
@@ -125,8 +126,8 @@ export class PagoValorizacionDialogComponent implements OnInit {
   /** true si se registró o anuló algo: la bandeja debe recargar. */
   private huboCambios = false;
 
-  readonly hoy = new Date();
-  readonly fecha = new FormControl<Date | null>(new Date(), [Validators.required]);
+  readonly hoy = ahoraServidor();
+  readonly fecha = new FormControl<Date | null>(ahoraServidor(), [Validators.required]);
   readonly pago = crearFormDatosPago();
   /** Lo que el proveedor deja a kardex de su líquido (opcional). */
   readonly abonos = new FormArray<FormGroup>([]);

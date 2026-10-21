@@ -67,14 +67,14 @@
           <th rowspan="2">Tipo</th>
           <th rowspan="2">Días</th>
           <th colspan="7" class="pm-grupo">Ingresos</th>
-          <th [attr.colspan]="laborales().length + 4" class="pm-grupo">Descuentos al trabajador</th>
+          <th [attr.colspan]="laborales().length + 5" class="pm-grupo">Descuentos al trabajador</th>
           <th rowspan="2">Líquido pagable</th>
           <th [attr.colspan]="patronales().length + 1" class="pm-grupo pm-grupo--empresa">Aportes de la empresa</th>
         </tr>
         <tr>
           <th>Básico</th><th>Bono ant.</th><th>Horas extra</th><th>Dominicales</th><th>Otros</th><th title="Lactancia, natalidad...">Beneficios</th><th>Total ganado</th>
           @for (c of laborales(); track c.codigo) { <th [title]="c.nombre">{{ tituloColumna(c) }}</th> }
-          <th>RC-IVA</th><th>Otros</th><th>Atrasos y faltas</th><th>Total desc.</th>
+          <th>RC-IVA</th><th>Otros</th><th>Atrasos y faltas</th><th title="Sanciones de memorándums">Sanciones</th><th>Total desc.</th>
           @for (c of patronales(); track c.codigo) { <th [title]="c.nombre" class="pm-empresa">{{ tituloColumna(c) }}</th> }
           <th class="pm-empresa">Total</th>
         </tr>
@@ -99,6 +99,7 @@
           <td class="pm-num">{{ f.rcIva | number: '1.2-2' }}</td>
           <td class="pm-num">{{ f.otrosDescuentosLey | number: '1.2-2' }}</td>
           <td class="pm-num" [title]="f.minutosAtraso + ' min · ' + f.diasFalta + ' falta(s)'">{{ f.descuentoAtrasos | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ (f.descuentoSanciones ?? 0) | number: '1.2-2' }}</td>
           <td class="pm-num pm-fuerte">{{ f.totalDescuentosLey | number: '1.2-2' }}</td>
           <td class="pm-num pm-fuerte">{{ f.liquidoPagable | number: '1.2-2' }}</td>
           @for (c of patronales(); track c.codigo) { <td class="pm-num pm-empresa">{{ (f.montos[c.codigo] ?? 0) | number: '1.2-2' }}</td> }
@@ -120,6 +121,7 @@
           <td class="pm-num">{{ p.totales.rcIva | number: '1.2-2' }}</td>
           <td class="pm-num">{{ p.totales.otrosDescuentosLey | number: '1.2-2' }}</td>
           <td class="pm-num">{{ p.totales.descuentoAtrasos | number: '1.2-2' }}</td>
+          <td class="pm-num">{{ (p.totales.descuentoSanciones ?? 0) | number: '1.2-2' }}</td>
           <td class="pm-num">{{ p.totales.totalDescuentosLey | number: '1.2-2' }}</td>
           <td class="pm-num">{{ p.totales.liquidoPagable | number: '1.2-2' }}</td>
           @for (c of patronales(); track c.codigo) { <td class="pm-num">{{ (p.totales.porConcepto[c.codigo] ?? 0) | number: '1.2-2' }}</td> }

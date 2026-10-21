@@ -40,6 +40,7 @@ import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 @Component({
   selector: 'app-kardex-list',
   standalone: true,
@@ -114,7 +115,7 @@ export class KardexListComponent implements OnInit {
   readonly estadoControl = new FormControl<EstadoKardex | null>('ABIERTO');
   // Por defecto solo la gestión en curso; "Limpiar" las muestra todas.
   readonly gestionControl = new FormControl<number | null>(
-    new Date().getFullYear(),
+    ahoraServidor().getFullYear(),
   );
   readonly searchControl = new FormControl('');
   // Por defecto por id, el más nuevo (id más alto) primero.

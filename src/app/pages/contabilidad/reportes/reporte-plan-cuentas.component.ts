@@ -25,6 +25,7 @@ import {
 import { ReportePlanCuentasService } from '../services/reporte-plan-cuentas.service';
 import { RangoFechasComponent } from '../../../shared/components/rango-fechas/rango-fechas.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 @Component({
   selector: 'app-reporte-plan-cuentas',
   standalone: true,
@@ -77,9 +78,9 @@ export class ReportePlanCuentasComponent implements OnInit {
   /** null = todas las cajas (no se envía idCaja). */
   readonly cajaSelId = signal<number | null>(null);
   readonly fechaDesdeControl = new FormControl<Date | null>(
-    new Date(new Date().getFullYear(), 0, 1),
+    new Date(ahoraServidor().getFullYear(), 0, 1),
   );
-  readonly fechaHastaControl = new FormControl<Date | null>(new Date());
+  readonly fechaHastaControl = new FormControl<Date | null>(ahoraServidor());
 
   readonly cargando = signal(false);
   readonly cargandoDetalle = signal(false);

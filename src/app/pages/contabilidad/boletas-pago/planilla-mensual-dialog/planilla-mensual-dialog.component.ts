@@ -30,6 +30,7 @@ import { ETIQUETA_TIPO_BOLETA, PlanillaMensual, TipoBoletaPago } from '../../mod
 import { PlanillaService } from '../../services/planilla.service';
 import { fechaFmt } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
@@ -65,7 +66,7 @@ export class PlanillaMensualDialogComponent implements OnInit {
   readonly tiposDisponibles: TipoBoletaPago[] = ['SUELDO', 'RETROACTIVO', 'AGUINALDO', 'FINIQUITO'];
   readonly etiquetaTipo = ETIQUETA_TIPO_BOLETA;
 
-  private readonly hoy = new Date();
+  private readonly hoy = ahoraServidor();
   gestion = this.hoy.getFullYear();
   mes = this.hoy.getMonth() + 1;
   /** Por defecto las que cotizan: sueldo y retroactivo. */

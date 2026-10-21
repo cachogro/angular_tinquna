@@ -21,6 +21,7 @@ import {
 } from '../models/auth.models';
 import { TokenStorageService } from './token-storage.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -172,7 +173,7 @@ export class AuthService {
     if (!token) return true;
     const payload = this.decodeJwt(token);
     if (!payload?.exp) return true;
-    const nowInSeconds = Math.floor(Date.now() / 1000);
+    const nowInSeconds = Math.floor(ahoraServidor().getTime() / 1000);
     return payload.exp <= nowInSeconds;
   }
 

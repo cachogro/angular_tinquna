@@ -39,6 +39,7 @@ import {
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 const MESES = [
   'Enero',
   'Febrero',
@@ -263,7 +264,7 @@ export class CajaFlujoComponent implements OnInit {
       this.mesSel.set(null);
       return;
     }
-    const hoy = new Date();
+    const hoy = ahoraServidor();
     const mesActual = hoy.getMonth() + 1;
     this.mesSel.set(
       gestion === hoy.getFullYear() && meses.includes(mesActual)

@@ -19,6 +19,7 @@ import { fechaBoliviaAInputDate } from '../../../../shared/utils/fecha-bolivia.u
 import { formatFechaIso } from '../../components/personal-interno.util';
 import { Kardex } from '../../models/kardex.models';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface CerrarKardexDialogData {
   kardex: Kardex;
   /** Saldo actual ya formateado (se arrastra al kardex siguiente). */
@@ -48,10 +49,10 @@ export class CerrarKardexDialogComponent {
     MatDialogRef<CerrarKardexDialogComponent, string>,
   );
 
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
   /** No se cierra antes de la apertura del propio kardex. */
   readonly minFecha = fechaBoliviaAInputDate(this.data.kardex.fechaApertura);
-  readonly fecha = new FormControl<Date | null>(new Date(), [
+  readonly fecha = new FormControl<Date | null>(ahoraServidor(), [
     Validators.required,
   ]);
 

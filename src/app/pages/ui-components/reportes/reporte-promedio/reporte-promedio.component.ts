@@ -31,6 +31,7 @@ import { CodificacionCatalogo } from '../../models/registro-mineral.models';
 import { PromedioMineralService } from '../../services/promedio-mineral.service';
 import { RegistroMineralService } from '../../services/registro-mineral.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 /**
  * Pantalla "Reportes › Promedios": solo filtros. Al pulsar "Generar Excel"
  * descarga el archivo que arma el backend (lotes del período, con su estado
@@ -65,12 +66,12 @@ export class ReportePromedioComponent implements OnInit {
   readonly codificacionesLote = signal<CodificacionLote[]>([]);
   readonly codificaciones = signal<CodificacionCatalogo[]>([]);
   readonly generando = signal(false);
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly periodoControl = new FormControl<PeriodoReportePromedio>('diario', {
     nonNullable: true,
   });
-  readonly fechaControl = new FormControl<Date | null>(new Date());
+  readonly fechaControl = new FormControl<Date | null>(ahoraServidor());
   readonly estadoControl = new FormControl<EstadoVentaReportePromedio>('todos', {
     nonNullable: true,
   });
@@ -86,7 +87,7 @@ export class ReportePromedioComponent implements OnInit {
 
   /** Rango que va a cubrir el reporte, para que el usuario lo vea antes de generar. */
   readonly rangoTexto = computed(() => {
-    const ref = this.fecha() ?? new Date();
+    const ref = this.fecha() ?? ahoraServidor();
     switch (this.periodo()) {
       case 'semanal': {
         // Semana de lunes a domingo que contiene la fecha.
@@ -117,7 +118,7 @@ export class ReportePromedioComponent implements OnInit {
 
   limpiarFiltros(): void {
     this.periodoControl.setValue('diario');
-    this.fechaControl.setValue(new Date());
+    this.fechaControl.setValue(ahoraServidor());
     this.estadoControl.setValue('todos');
     this.codificacionLoteControl.setValue(null);
     this.codificacionControl.setValue(null);
@@ -169,7 +170,7 @@ export class ReportePromedioComponent implements OnInit {
   private nombreArchivo(disposition: string | null): string {
     const match = disposition?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
     if (match?.[1]) return decodeURIComponent(match[1]);
-    const fecha = formatFechaIso(this.fechaControl.value ?? new Date());
+    const fecha = formatFechaIso(this.fechaControl.value ?? ahoraServidor());
     return `reporte-promedios-${this.periodoControl.value}-${this.estadoControl.value}-${fecha}.xlsx`;
   }
 

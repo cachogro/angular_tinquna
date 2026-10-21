@@ -32,6 +32,7 @@ import {
   leerDatosPago,
 } from '../../components/datos-pago-fields/datos-pago-fields.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export type ModoBienDacion =
   | 'REGISTRAR'
   | 'TOMAR_EN_PAGO'
@@ -79,7 +80,7 @@ export class BienDacionFormDialogComponent implements OnInit {
 
   readonly guardando = signal(false);
 
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
   /** Ninguna operación puede ser anterior a la recepción (ni a la toma en
    *  pago, si ya la hubo). */
   readonly minFecha: Date | null = this.data.bien
@@ -106,7 +107,7 @@ export class BienDacionFormDialogComponent implements OnInit {
   readonly pago = crearFormDatosPago();
 
   readonly form = new FormGroup({
-    fecha: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
     descripcion: new FormControl('', [Validators.maxLength(255)]),
     /** REGISTRAR: valor acordado. VENDER: precio de venta. */
     monto: new FormControl<number | string | null>(null, [

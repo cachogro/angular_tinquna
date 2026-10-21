@@ -14,6 +14,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { merge } from 'rxjs';
 import { FechaInputDirective } from '../../directives/fecha-input.directive';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 type AtajoId = 'hoy' | 'semana' | 'mes' | 'mesAnterior' | 'gestion';
 
 const ATAJOS: { id: AtajoId; nombre: string }[] = [
@@ -86,7 +87,7 @@ export class RangoFechasComponent implements OnInit {
 
   /** Rango [inicio, fin] del atajo, recortado a min/max si los hay. */
   private rangoDe(id: AtajoId): [Date, Date] {
-    const ahora = new Date();
+    const ahora = ahoraServidor();
     const a = ahora.getFullYear();
     const m = ahora.getMonth();
     const d = ahora.getDate();

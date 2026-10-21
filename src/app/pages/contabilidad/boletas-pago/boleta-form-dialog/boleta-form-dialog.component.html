@@ -225,6 +225,29 @@
     </div>
     }
 
+    @if (sanciones().length) {
+    <div class="bf-atrasos" [class.bf-atrasos--off]="!f.descontarSanciones.value">
+      <div class="bf-atrasos__cab">
+        <mat-icon>gavel</mat-icon>
+        <strong>Sanciones de memorándums pendientes</strong>
+        <span>{{ sanciones().length }} memorándum(s) · Bs {{ totalSanciones() | number: '1.2-2' }}</span>
+      </div>
+      <table class="bf-detalle">
+        <tbody>
+          @for (s of sanciones(); track s.idMemorandum) {
+          <tr><td>{{ s.nombre }}</td><td class="bf-num">{{ num(s.monto) | number: '1.2-2' }}</td></tr>
+          }
+        </tbody>
+      </table>
+      <div class="bf-atrasos__cuerpo">
+        <mat-checkbox formControlName="descontarSanciones">Descontar en esta boleta (Bs {{ totalSanciones() | number: '1.2-2' }})</mat-checkbox>
+      </div>
+      @if (!f.descontarSanciones.value) {
+      <p class="bf-nota">Quedan pendientes y se ofrecerán en la próxima boleta de sueldo.</p>
+      }
+    </div>
+    }
+
     <h3>Descuento de préstamos</h3>
     @if (pr.prestamos.length === 0) {
     <p class="bf-nota">No tiene préstamos vigentes.</p>

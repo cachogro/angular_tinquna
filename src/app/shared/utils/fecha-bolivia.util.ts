@@ -1,3 +1,5 @@
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+
 const ZONA_BOLIVIA = 'America/La_Paz';
 
 const formatoIsoBolivia = new Intl.DateTimeFormat('en-CA', {
@@ -33,6 +35,29 @@ export function fechaBoliviaAInputDate(fecha: string | null | undefined): Date |
   return a && m && d ? new Date(a, m - 1, d) : null;
 }
 
+const formatoHoraFechaBolivia = new Intl.DateTimeFormat('en-GB', {
+  timeZone: ZONA_BOLIVIA,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+/** 'HH:mm - dd-MM-yyyy' en hora de Bolivia de un instante que manda el back
+ *  en UTC (ej. la bitácora de accesos, '2026-10-20T20:10:04.348Z' son las
+ *  16:10 en Bolivia). No sirve cortar el string: daría la hora UTC. */
+export function horaFechaBolivia(fecha: string | null | undefined): string {
+  if (!fecha) return '—';
+  const instante = new Date(fecha);
+  if (isNaN(instante.getTime())) return fecha;
+  const partes = Object.fromEntries(
+    formatoHoraFechaBolivia.formatToParts(instante).map((p) => [p.type, p.value]),
+  );
+  return `${partes['hour']}:${partes['minute']} - ${partes['day']}-${partes['month']}-${partes['year']}`;
+}
+
 /** 'HH:mm - dd-MM-yyyy' de una fecha ISO con offset propio (ej. la de
  *  recepción, '2026-07-24T04:38:00-04:00'). Toma los componentes tal cual
  *  vienen en el string, sin pasar por Date, para mostrar siempre la hora
@@ -58,7 +83,7 @@ export function fechaDeIso(fecha: string | null | undefined): string {
  *  la baja lógica, no la vigencia: una cotización vencida sigue activa. */
 export function estaVigente(
   registro: { fechaVigenciaInicial?: string | null; fechaVigenciaFinal?: string | null; activo?: boolean },
-  ahora: Date = new Date(),
+  ahora: Date = ahoraServidor(),
 ): boolean {
   if (registro.activo === false) return false;
   const inicial = aInstante(registro.fechaVigenciaInicial, 'T00:00:00.000-04:00');

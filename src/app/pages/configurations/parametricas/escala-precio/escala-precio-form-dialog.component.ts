@@ -40,6 +40,7 @@ import { MatDatepickerModule } from '@angular/material/datepicker';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { formatearFechaBolivia } from 'src/app/shared/utils/fecha-bolivia.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface EscalaPrecioDialogData {
   /** Preselecciona este mineral al abrir. Útil cuando el modal se abre
    *  desde valorización (RAM) porque un mineral no tiene tabla vigente. */
@@ -561,7 +562,7 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
   }
 
   private obtenerFechaHoyLocal(): Date {
-    const hoy = new Date();
+    const hoy = ahoraServidor();
     return new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
   }
 

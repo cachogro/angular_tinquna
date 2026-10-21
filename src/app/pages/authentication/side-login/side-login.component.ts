@@ -9,6 +9,7 @@ import { CommonModule } from '@angular/common';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { MarcaLogoComponent } from 'src/app/shared/components/marca-logo/marca-logo.component';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 @Component({
   selector: 'app-side-login',
   imports: [
@@ -26,7 +27,7 @@ export class AppSideLoginComponent {
   loading = false;
   errorMessage: string | null = null;
   hidePassword = true;
-  readonly anio = new Date().getFullYear();
+  readonly anio = ahoraServidor().getFullYear();
   /** Escalas de las curvas de nivel del panel de marca. */
   readonly curvas = [0.35, 0.6, 0.85, 1.1, 1.35, 1.6, 1.85, 2.1, 2.4, 2.7, 3];
 

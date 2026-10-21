@@ -1,11 +1,12 @@
 import {
   Component,
-  HostBinding,
-  Input,
-  OnChanges,
-  Output,
   EventEmitter,
+  Input,
+  Output,
+  computed,
+  effect,
   inject,
+  signal,
 } from '@angular/core';
 import { CoreService } from 'src/app/services/core.service';
 import { NavItem } from './nav-item';
@@ -18,6 +19,12 @@ import { MaterialModule } from 'src/app/material.module';
 import { CommonModule } from '@angular/common';
 import { FilterByPermisoPipe } from 'src/app/shared/pipes/filter-by-permiso.pipe';
 
+/** true si la url es la ruta o una subpantalla suya (/ruta/nuevo, /ruta/editar/5). */
+function coincide(url: string, ruta?: string): boolean {
+  if (!ruta) return false;
+  return url === ruta || url.startsWith(`${ruta}/`);
+}
+
 @Component({
   selector: 'app-nav-item',
   imports: [
@@ -29,61 +36,67 @@ import { FilterByPermisoPipe } from 'src/app/shared/pipes/filter-by-permiso.pipe
   ],
   templateUrl: './nav-item.component.html',
   styleUrls: [],
+  host: { '[attr.aria-expanded]': 'tieneHijos() ? expandido() : null' },
 })
-export class AppNavItemComponent implements OnChanges {
-  @Output() notify: EventEmitter<boolean> = new EventEmitter<boolean>();
+export class AppNavItemComponent {
+  /** Avisa al layout que se eligió una pantalla (en móvil cierra el menú). */
+  @Output() notify = new EventEmitter<void>();
 
-  @Input() item: NavItem | any;
+  private readonly itemSignal = signal<NavItem>({});
+  @Input({ required: true }) set item(valor: NavItem) {
+    this.itemSignal.set(valor);
+  }
+  get item(): NavItem {
+    return this.itemSignal();
+  }
 
-  expanded: any = false;
-
-  @HostBinding('attr.aria-expanded') ariaExpanded = this.expanded;
-  @Input() depth: any;
+  @Input() depth = 0;
 
   // Con el sidebar en modo mini el nombre del ítem se ve como tooltip.
-  sidebarMini = inject(CoreService).sidebarMini;
+  readonly sidebarMini = inject(CoreService).sidebarMini;
 
-  constructor(public navService: NavService, public router: Router) {}
+  private readonly router = inject(Router);
+  private readonly navService = inject(NavService);
 
-  ngOnChanges() {
-    const url = this.navService.currentUrl();
-    if (this.item.route && url) {
-      this.expanded = url.indexOf(`/${this.item.route}`) === 0;
-      this.ariaExpanded = this.expanded;
-    }
-  }
+  /** Url actual sin query ni fragmento. */
+  private readonly url = computed(
+    () => (this.navService.currentUrl() ?? this.router.url).split(/[?#]/)[0],
+  );
 
-  onItemSelected(item: NavItem) {
-    if (!item.children || !item.children.length) {
-      this.router.navigate([item.route]);
-    }
-    if (item.children && item.children.length) {
-      this.expanded = !this.expanded;
-    }
-    //scroll
-    window.scroll({
-      top: 0,
-      left: 0,
-      behavior: 'smooth',
+  readonly tieneHijos = computed(() => !!this.itemSignal().children?.length);
+
+  /** Pantalla activa: solo ítems sin hijos (un padre no es una pantalla). */
+  readonly activo = computed(
+    () => !this.tieneHijos() && coincide(this.url(), this.itemSignal().route),
+  );
+
+  /** Algún hijo es la pantalla actual. */
+  readonly hijoActivo = computed(() =>
+    (this.itemSignal().children ?? []).some((h) => coincide(this.url(), h.route)),
+  );
+
+  readonly expandido = signal(false);
+
+  constructor() {
+    // Al llegar a una pantalla de un submenú (por clic o por url directa)
+    // el submenú se abre solo; el usuario puede cerrarlo después.
+    effect(() => {
+      if (this.hijoActivo()) this.expandido.set(true);
     });
-    if (!this.expanded) {
-      if (window.innerWidth < 1024) {
-        this.notify.emit();
-      }
-    }
   }
 
-  openExternalLink(url: string): void {
-    if (url) {
-      window.open(url, '_blank');
+  onItemSelected(item: NavItem): void {
+    if (item.disabled) return;
+    if (this.tieneHijos()) {
+      // Abrir/cerrar un submenú no navega ni cierra el menú en móvil.
+      this.expandido.update((v) => !v);
+      return;
     }
+    if (item.route) this.router.navigateByUrl(item.route);
+    this.notify.emit();
   }
 
-  onSubItemSelected(item: NavItem) {
-    if (!item.children || !item.children.length) {
-      if (this.expanded && window.innerWidth < 1024) {
-        this.notify.emit();
-      }
-    }
+  openExternalLink(url?: string): void {
+    if (url) window.open(url, '_blank');
   }
 }

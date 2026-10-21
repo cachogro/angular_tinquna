@@ -109,6 +109,17 @@
         }
       </mat-form-field>
 
+      <mat-form-field appearance="outline">
+        <mat-label>Tratamiento (opcional)</mat-label>
+        <mat-select formControlName="tratamiento">
+          <mat-option [value]="null">— Ninguno —</mat-option>
+          @for (t of tratamientos; track t) {
+          <mat-option [value]="t">{{ t }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Sin elegir: Sr. o Sra. según el sexo</mat-hint>
+      </mat-form-field>
+
       <div class="persona-form__full persona-form__tipos">
         <mat-form-field appearance="outline" class="persona-form__tipos-field">
           <mat-label>Tipo o rol</mat-label>

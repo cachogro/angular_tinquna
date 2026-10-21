@@ -3,6 +3,8 @@ import {
   ApplicationConfig,
   provideZoneChangeDetection,
   importProvidersFrom,
+  inject,
+  provideAppInitializer,
 } from '@angular/core';
 import {
   provideHttpClient,
@@ -32,6 +34,7 @@ import { authInterceptor } from './core/auth/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/auth/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/loading/loading.interceptor';
 import { provideFechaDdMmAaaa } from './shared/utils/fecha-date-adapter';
+import { HoraServidorService } from './services/hora-servidor.service';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -56,6 +59,8 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     // Fechas dd/mm/aaaa en todos los datepicker del sistema.
     provideFechaDdMmAaaa(),
+    // Hora del servidor para todo el sistema (ahoraServidor()); no bloquea el arranque.
+    provideAppInitializer(() => inject(HoraServidorService).iniciar()),
     importProvidersFrom(
       FormsModule,
       ReactiveFormsModule,

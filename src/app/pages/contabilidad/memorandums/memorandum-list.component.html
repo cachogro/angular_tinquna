@@ -1,0 +1,116 @@
+<mat-card class="theme-card" [class.cardWithShadow]="!embebido()" [class.lista-embebida]="embebido()">
+  @if (!embebido()) {
+  <mat-card-header>
+    <div>
+      <mat-card-title class="m-b-0">Memorándums</mat-card-title>
+      <mat-card-subtitle class="m-b-0">Contabilidad · llamadas de atención y sanciones al personal interno, con CITE correlativo por gestión</mat-card-subtitle>
+    </div>
+  </mat-card-header>
+  }
+
+  <mat-card-content [class.b-t-1]="!embebido()">
+    <div class="ml-toolbar">
+      <mat-form-field appearance="outline" class="ml-toolbar__persona" subscriptSizing="dynamic">
+        <mat-select [ngModel]="personaFiltro()" (ngModelChange)="onPersona($event)" placeholder="Persona">
+          <mat-option [value]="null">Todo el personal</mat-option>
+          @for (p of personal(); track p.id) {
+          <mat-option [value]="p.id">{{ nombre(p) }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="ml-toolbar__corto" subscriptSizing="dynamic">
+        <mat-select [ngModel]="gestionFiltro()" (ngModelChange)="onGestion($event)" placeholder="Gestión">
+          <mat-option [value]="null">Todas las gestiones</mat-option>
+          @for (g of gestiones; track g) {
+          <mat-option [value]="g">Gestión {{ g }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="ml-toolbar__corto" subscriptSizing="dynamic">
+        <mat-select [ngModel]="estadoFiltro()" (ngModelChange)="onEstado($event)" placeholder="Estado">
+          <mat-option [value]="null">Todos los estados</mat-option>
+          <mat-option value="EMITIDO">Emitidos</mat-option>
+          <mat-option value="ANULADO">Anulados</mat-option>
+        </mat-select>
+      </mat-form-field>
+
+      <button mat-button class="ml-toolbar__clear" (click)="limpiar()">
+        <mat-icon>filter_alt_off</mat-icon> Limpiar
+      </button>
+
+      <span class="ml-toolbar__espacio"></span>
+
+      <button mat-flat-button color="primary" class="ml-toolbar__nuevo" (click)="nuevo()">
+        <mat-icon>gavel</mat-icon> Nuevo memorándum
+      </button>
+    </div>
+
+    @if (cargando()) {
+    <div class="ml-loading"><mat-spinner diameter="32"></mat-spinner><span>Cargando memorándums...</span></div>
+    } @else if (registros().length === 0) {
+    <div class="ml-empty"><mat-icon>gavel</mat-icon><p>No hay memorándums con estos filtros</p></div>
+    } @else {
+    <div class="ml-tabla-scroll">
+      <table mat-table [dataSource]="registros()" class="ml-tabla mat-elevation-z1">
+        <ng-container matColumnDef="fecha">
+          <th mat-header-cell *matHeaderCellDef>Fecha</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap">{{ fechaFmt(m.fecha) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="cite">
+          <th mat-header-cell *matHeaderCellDef>CITE</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap ml-cite" [title]="m.cite">{{ citeCorto(m.cite) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="persona">
+          <th mat-header-cell *matHeaderCellDef>Persona</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap" [title]="m.persona?.nombre ?? ''">{{ m.persona?.nombreCorto || m.persona?.nombre || '—' }}</td>
+        </ng-container>
+        <ng-container matColumnDef="llamada">
+          <th mat-header-cell *matHeaderCellDef>Llamada</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap">{{ m.ordinal }}</td>
+        </ng-container>
+        <ng-container matColumnDef="motivo">
+          <th mat-header-cell *matHeaderCellDef>Motivo</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap" [title]="m.motivo">{{ motivoCorto(m.motivo) }}</td>
+        </ng-container>
+        <ng-container matColumnDef="sancion">
+          <th mat-header-cell *matHeaderCellDef>Sanción</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap">
+            <span class="ml-sancion" [attr.data-tipo]="m.tipoSancion">{{ m.sancion }}</span>
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="importe">
+          <th mat-header-cell *matHeaderCellDef class="ml-num">Importe (Bs)</th>
+          <td mat-cell *matCellDef="let m" class="ml-num">{{ num(m.importeSancion) > 0 ? (num(m.importeSancion) | number: '1.2-2') : '—' }}
+            @if (m.estadoDescuento === 'DESCONTADO') {
+            <div class="ml-desc ml-desc--ok" [title]="'Pagada el ' + fechaFmt(m.boleta?.fechaPago)">Boleta N° {{ m.boleta?.numero }}</div>
+            } @else if (m.estadoDescuento === 'PENDIENTE' && m.estado === 'EMITIDO') {
+            <div class="ml-desc">Pendiente de boleta</div>
+            }
+          </td>
+        </ng-container>
+        <ng-container matColumnDef="estado">
+          <th mat-header-cell *matHeaderCellDef>Estado</th>
+          <td mat-cell *matCellDef="let m"><span class="ml-badge" [class.ml-badge--anulado]="m.estado === 'ANULADO'">{{ m.estado }}</span></td>
+        </ng-container>
+        <ng-container matColumnDef="acciones">
+          <th mat-header-cell *matHeaderCellDef>Acciones</th>
+          <td mat-cell *matCellDef="let m" class="ml-nowrap">
+            <button mat-icon-button matTooltip="Ver PDF" (click)="verPdf(m)" [disabled]="descargandoPdf() === m.id">
+              <mat-icon>picture_as_pdf</mat-icon>
+            </button>
+            @if (m.estado === 'EMITIDO' && m.estadoDescuento !== 'DESCONTADO') {
+            <button mat-icon-button matTooltip="Anular" (click)="anular(m)"><mat-icon>block</mat-icon></button>
+            }
+          </td>
+        </ng-container>
+        <tr mat-header-row *matHeaderRowDef="columnas"></tr>
+        <tr mat-row *matRowDef="let m; columns: columnas" [class.ml-row-anulado]="m.estado === 'ANULADO'"></tr>
+      </table>
+    </div>
+    <mat-paginator [length]="total()" [pageSize]="pageSize" [pageIndex]="pageIndex" [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"></mat-paginator>
+    }
+  </mat-card-content>
+</mat-card>

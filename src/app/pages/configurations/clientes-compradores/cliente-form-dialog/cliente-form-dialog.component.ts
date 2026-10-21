@@ -41,6 +41,7 @@ import {
 import { ParametricasService } from '../../services/parametricas.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface ClienteFormDialogData {
   cliente?: Cliente;
 }
@@ -112,7 +113,7 @@ export class ClienteFormDialogComponent implements OnInit {
   guardando = false;
 
   /** Tope del datepicker: no se puede empezar a operar en el futuro. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   // ---------- Municipio: autocomplete buscable (departamento/provincia/municipio/código) ----------
   municipios: Municipio[] = [];

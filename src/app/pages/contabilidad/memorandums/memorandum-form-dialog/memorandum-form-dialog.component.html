@@ -1,0 +1,217 @@
+<h2 mat-dialog-title>Nuevo memorándum</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="mf-form">
+    <!-- Destinatario -->
+    <h3 class="mf-sub mf-full">Destinatario</h3>
+
+    <mat-form-field appearance="outline" class="mf-full">
+      <mat-label>Persona (personal interno)</mat-label>
+      <mat-select formControlName="idPersona">
+        @for (p of personal(); track p.id) {
+        <mat-option [value]="p.id">{{ nombre(p) }} · {{ p.numeroDocumento }}</mat-option>
+        }
+      </mat-select>
+      @if (f.idPersona.hasError('required') && f.idPersona.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    @if (cargandoPreparar()) {
+    <div class="mf-info mf-full"><mat-spinner diameter="16"></mat-spinner> Cargando datos de la persona...</div>
+    } @else if (preparado(); as p) {
+    <div class="mf-info mf-full">
+      <mat-icon>tag</mat-icon>
+      <div>
+        <div>
+          CITE: <strong>{{ f.enPapel.value ? '(el N° que indique abajo)' : p.citeSugerido }}</strong>
+          · Se dirige a: <strong>{{ destinatarioImpreso() }}</strong>
+        </div>
+        @if (p.avisoFecha && !f.enPapel.value) {
+        <div class="mf-info__hist mf-warn"><strong>{{ p.avisoFecha }}</strong></div>
+        }
+        @if (!p.persona.tratamiento) {
+        <div class="mf-info__hist">Sin tratamiento ni sexo registrado: sale solo el nombre (se edita en Personal interno).</div>
+        }
+        @for (h of p.historial; track h.id) {
+        @if (h.estadoDescuento === 'PENDIENTE' && h.estado === 'EMITIDO') {
+        <div class="mf-info__hist">Sanción pendiente de descontar: {{ h.cite }} · Bs {{ h.importeSancion | number: '1.2-2' }}</div>
+        }
+        }
+        @if (p.historial.length) {
+        <div class="mf-info__hist">
+          Memorándums anteriores:
+          @for (h of p.historial.slice(0, 3); track h.id) {
+          <span class="mf-chip" [class.mf-chip--anulado]="h.estado === 'ANULADO'"
+            [title]="h.motivo">{{ fechaFmt(h.fecha) }} · {{ h.ordinal }} · {{ h.sancion }}</span>
+          }
+          @if (p.historial.length > 3) { <span>y {{ p.historial.length - 3 }} más</span> }
+        </div>
+        } @else {
+        <div class="mf-info__hist">No tiene memorándums anteriores.</div>
+        }
+      </div>
+    </div>
+    }
+
+    <mat-form-field appearance="outline" class="mf-full">
+      <mat-label>Cargo (opcional)</mat-label>
+      <input matInput appMayusculas formControlName="cargo" maxlength="100" />
+      <mat-hint>Se toma de su configuración de sueldo o de sus roles</mat-hint>
+    </mat-form-field>
+
+    <!-- Memorándum -->
+    <h3 class="mf-sub mf-full">Llamada de atención</h3>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Fecha</mat-label>
+      <input matInput [matDatepicker]="picker" [max]="hoy" formControlName="fecha" />
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+      @if (f.fecha.hasError('matDatepickerParse') && f.fecha.touched) {
+      <mat-error>Fecha inválida (dd/mm/aaaa)</mat-error>
+      } @else if (f.fecha.hasError('required') && f.fecha.touched) {
+      <mat-error>Obligatorio (dd/mm/aaaa)</mat-error>
+      } @else if (f.fecha.hasError('matDatepickerMax') && f.fecha.touched) {
+      <mat-error>No puede ser una fecha futura</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>N° de llamada</mat-label>
+      <input matInput type="number" min="1" step="1" formControlName="numeroLlamada" [readonly]="!f.enPapel.value" />
+      @if (ordinal()) {
+      <mat-hint [title]="f.enPapel.value
+          ? 'Memorándum en papel: indique la llamada que dice el documento'
+          : (preparado()?.llamadasVigentes ?? 0) + ' llamada(s) vigente(s) hasta esta fecha (las anuladas no cuentan)'">
+        Se imprime: <strong>{{ ordinal() }} LLAMADA</strong>
+        @if (!f.enPapel.value) { · {{ preparado()?.llamadasVigentes ?? 0 }} previa(s) }
+      </mat-hint>
+      }
+      @if (f.numeroLlamada.invalid && f.numeroLlamada.touched) {
+      <mat-error>Entero mayor a 0</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="mf-full">
+      <mat-label>Motivo (observación)</mat-label>
+      <textarea matInput appMayusculas rows="3" formControlName="motivo" maxlength="1000"
+        placeholder="Ej: LLEGAR TARDE A OFICINA EN HORARIOS DE TRABAJO"></textarea>
+      <mat-hint>Va en la columna OBSERVACIÓN de la tabla del memorándum</mat-hint>
+      <mat-hint align="end">{{ f.motivo.value?.length ?? 0 }}/1000</mat-hint>
+      @if ((f.motivo.hasError('required') || f.motivo.hasError('soloEspacios')) && f.motivo.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <!-- Sanción -->
+    <mat-form-field appearance="outline" class="mf-full">
+      <mat-label>Sanción</mat-label>
+      <mat-select formControlName="tipoSancion">
+        @for (t of tiposSancion; track t) {
+        <mat-option [value]="t">{{ etiquetaSancion[t] }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (f.tipoSancion.value === 'DIAS') {
+    <mat-form-field appearance="outline">
+      <mat-label>Días de sanción</mat-label>
+      <input matInput type="number" min="0.5" step="0.5" formControlName="diasSancion" />
+      @if (preparado()?.persona?.haberDiario; as d) {
+      <mat-hint>Haber diario: Bs {{ d | number: '1.2-2' }}</mat-hint>
+      }
+      @if (f.diasSancion.invalid && f.diasSancion.touched) {
+      <mat-error>Mayor a 0, hasta un decimal (ej. 0.5)</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Importe a descontar (Bs)</mat-label>
+      <input matInput appMonto formControlName="importeSancion" />
+      @if (faltaImporteDias()) {
+      <mat-hint class="mf-warn">Sin salario registrado: escriba el importe</mat-hint>
+      } @else if (importeCalculado() != null) {
+      <mat-hint>Vacío = Bs {{ importeCalculado() | number: '1.2-2' }} (haber diario × días)</mat-hint>
+      }
+      @if (f.importeSancion.invalid && f.importeSancion.touched) {
+      <mat-error>Número mayor a 0 con hasta 2 decimales</mat-error>
+      }
+    </mat-form-field>
+    }
+
+    @if (f.tipoSancion.value === 'MONTO') {
+    <mat-form-field appearance="outline">
+      <mat-label>Monto de la multa (Bs)</mat-label>
+      <input matInput appMonto formControlName="importeSancion" />
+      @if (f.importeSancion.hasError('required') && f.importeSancion.touched) {
+      <mat-error>Obligatorio</mat-error>
+      } @else if (f.importeSancion.invalid && f.importeSancion.touched) {
+      <mat-error>Número mayor a 0 con hasta 2 decimales</mat-error>
+      }
+    </mat-form-field>
+    <div></div>
+    }
+
+    @if (f.tipoSancion.value !== 'NINGUNA') {
+    <div class="mf-nota mf-full">
+      <mat-icon>info</mat-icon>
+      El importe se descontará en la próxima boleta de sueldo de la persona y recién al pagarla sale (menos) de caja.
+    </div>
+    }
+
+    <!-- Firma -->
+    <h3 class="mf-sub mf-full">Firma</h3>
+
+    <mat-form-field appearance="outline" class="mf-full">
+      <mat-label>Quién firma (personas autorizadas)</mat-label>
+      <mat-select formControlName="idPersonaEmisor">
+        @for (p of preparado()?.firmantes ?? []; track p.id) {
+        <mat-option [value]="p.id">{{ p.tratamiento ? p.tratamiento + ' ' : '' }}{{ p.nombre }}{{ p.cargo ? ' · ' + p.cargo : '' }}</mat-option>
+        }
+      </mat-select>
+      @if (firmante(); as fi) {
+      <mat-hint>Cargo: {{ fi.cargo ?? 'sin roles registrados' }} · C.I. {{ fi.numeroDocumento ?? '—' }}</mat-hint>
+      } @else if (preparado() && !preparado()!.firmantes.length) {
+      <mat-hint class="mf-warn">No hay personas con el check autorizado</mat-hint>
+      }
+      @if (f.idPersonaEmisor.hasError('required') && f.idPersonaEmisor.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <!-- Otros -->
+    <mat-checkbox formControlName="enPapel" class="mf-full">
+      Es un memorándum ya emitido en papel (registrar con su N° original)
+    </mat-checkbox>
+
+    @if (f.enPapel.value) {
+    <mat-form-field appearance="outline">
+      <mat-label>N° del memorándum</mat-label>
+      <input matInput type="number" min="1" step="1" formControlName="numero" />
+      <mat-hint>N° dentro de la gestión de la fecha</mat-hint>
+      @if (f.numero.invalid && f.numero.touched) {
+      <mat-error>Entero mayor a 0</mat-error>
+      }
+    </mat-form-field>
+    <div></div>
+    }
+
+    <mat-form-field appearance="outline" class="mf-full">
+      <mat-label>Observaciones internas (opcional, no se imprimen)</mat-label>
+      <input matInput appMayusculas formControlName="observaciones" maxlength="500" />
+    </mat-form-field>
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="guardar()" [disabled]="guardando()">
+    @if (guardando()) {
+    <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+    <span>Emitiendo...</span>
+    } @else {
+    <span>Emitir y ver PDF</span>
+    }
+  </button>
+</mat-dialog-actions>

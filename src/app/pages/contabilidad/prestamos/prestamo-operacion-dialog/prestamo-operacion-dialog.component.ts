@@ -36,6 +36,7 @@ import {
 } from '../../components/datos-pago-fields/datos-pago-fields.component';
 import { formatFechaIso, nombrePersona, num } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface PrestamoOperacionDialogData {
   modo: 'ABONO' | 'CUOTA';
   prestamo: PrestamoPersonal;
@@ -70,10 +71,10 @@ export class PrestamoOperacionDialogComponent {
   readonly p = this.data.prestamo;
   readonly esAbono = this.data.modo === 'ABONO';
   readonly guardando = signal(false);
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly formAbono = new FormGroup({
-    fecha: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
     monto: new FormControl<string | null>(null, [
       Validators.required,
       montoDosDecimales,

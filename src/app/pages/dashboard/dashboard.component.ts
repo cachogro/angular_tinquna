@@ -22,6 +22,7 @@ import {
 } from './models/dashboard.models';
 import { DashboardService } from './services/dashboard.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 // Paleta categórica validada (--serie-1..6 en el .scss, claro y oscuro): el
 // color sigue a la codificación, nunca a su posición en el ranking.
 const TOTAL_COLORES_SERIE = 6;
@@ -76,7 +77,7 @@ export class DashboardComponent implements OnInit {
   private readonly decimal = inject(DecimalPipe);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
   readonly fechaDesdeControl = new FormControl<Date | null>(
     new Date(this.hoy.getFullYear(), this.hoy.getMonth(), 1),
   );

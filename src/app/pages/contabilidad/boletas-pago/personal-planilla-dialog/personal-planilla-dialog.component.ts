@@ -39,6 +39,7 @@ import {
 import { PlanillaService } from '../../services/planilla.service';
 import { fechaFmt, formatFechaIso, num } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface PersonalPlanillaDialogData {
   idPersona?: string | null;
   /** Solo la persona de `idPersona`, sin la lista lateral (desde el listado de personal interno). */
@@ -112,7 +113,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
   readonly horariosBase = computed(() => this.horarios().filter((h) => !h.idHorarioReemplaza && h.activo !== false));
 
   // ---------------------------------------------------------- asistencia
-  mesAsistencia = new Date().toISOString().slice(0, 7);
+  mesAsistencia = ahoraServidor().toISOString().slice(0, 7);
   readonly asistencia = signal<AsistenciaPeriodo | null>(null);
   readonly cargandoAsistencia = signal(false);
   readonly guardandoAsistencia = signal(false);
@@ -150,7 +151,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
   beneficioEditando: PersonalBeneficio | null = null;
   readonly beneficioForm = new FormGroup({
     idBeneficioPlanilla: new FormControl<number | null>(null),
-    mesInicio: new FormControl(new Date().toISOString().slice(0, 7), { nonNullable: true }),
+    mesInicio: new FormControl(ahoraServidor().toISOString().slice(0, 7), { nonNullable: true }),
     meses: new FormControl<number | null>(1),
     tipoValor: new FormControl<'PORCENTAJE' | 'MONTO'>('PORCENTAJE', { nonNullable: true }),
     porcentaje: new FormControl<number | null>(null),
@@ -161,7 +162,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
 
   readonly vacacionForm = new FormGroup({
     tipo: new FormControl<'TOMADA' | 'AJUSTE'>('TOMADA', { nonNullable: true }),
-    fechaDesde: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fechaDesde: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
     fechaHasta: new FormControl<Date | null>(null),
     dias: new FormControl<number | null>(null, [Validators.required]),
     observaciones: new FormControl('', [Validators.maxLength(500)]),
@@ -468,7 +469,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
 
   limpiarBeneficio(): void {
     this.beneficioEditando = null;
-    this.beneficioForm.reset({ mesInicio: new Date().toISOString().slice(0, 7), meses: 1, porcentaje: null, monto: null });
+    this.beneficioForm.reset({ mesInicio: ahoraServidor().toISOString().slice(0, 7), meses: 1, porcentaje: null, monto: null });
   }
 
   guardarBeneficio(): void {
@@ -581,7 +582,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
         next: (saldo) => {
           this.registrandoVacacion.set(false);
           this.vacaciones.set(saldo);
-          this.vacacionForm.reset({ tipo: v.tipo, fechaDesde: new Date(), fechaHasta: null, dias: null, observaciones: '' });
+          this.vacacionForm.reset({ tipo: v.tipo, fechaDesde: ahoraServidor(), fechaHasta: null, dias: null, observaciones: '' });
           this.snackBar.open('Vacación registrada', 'Cerrar', { duration: 3000 });
         },
         error: (err) => {

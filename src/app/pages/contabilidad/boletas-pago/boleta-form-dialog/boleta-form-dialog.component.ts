@@ -60,6 +60,7 @@ import {
   num,
 } from '../../components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface BoletaFormDialogData {
   idPersona?: string | null;
 }
@@ -116,8 +117,8 @@ export class BoletaFormDialogComponent implements OnInit {
   readonly form = new FormGroup({
     idPersona: new FormControl<string | null>(null, [Validators.required]),
     fechaDesde: new FormControl<Date | null>(null, [Validators.required]),
-    fechaHasta: new FormControl<Date | null>(new Date(), [Validators.required]),
-    fechaPago: new FormControl<Date | null>(new Date(), [Validators.required]),
+    fechaHasta: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fechaPago: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
     diasTrabajados: new FormControl<number | string | null>(null, [Validators.min(0), Validators.max(31)]),
     // Salario básico, bono de antigüedad y aporte laboral no se escriben:
     // salen de la ficha y la configuración de sueldo de la persona.
@@ -133,6 +134,8 @@ export class BoletaFormDialogComponent implements OnInit {
     otrosDescuentosLey: importe(),
     // Atrasos y faltas sin justificar del periodo (solo si marca asistencia).
     descontarAtrasos: new FormControl(true, { nonNullable: true }),
+    // Sanciones pendientes de memorándums (días de haber o multas).
+    descontarSanciones: new FormControl(true, { nonNullable: true }),
     // Pagar los beneficios del mes (lactancia, natalidad...).
     incluirBeneficios: new FormControl(true, { nonNullable: true }),
     // Un control por préstamo vigente, en el orden de prep().prestamos
@@ -171,6 +174,10 @@ export class BoletaFormDialogComponent implements OnInit {
 
   /** Atrasos del periodo que calculó el back (se descuenten o no). */
   readonly atrasos = computed<ResumenAtrasos | null>(() => this.calculo()?.explicacion?.['atrasos'] ?? null);
+
+  /** Sanciones pendientes de memorándums (se descuenten o no en esta boleta). */
+  readonly sanciones = computed<LineaDetalleBoleta[]>(() => this.calculo()?.explicacion?.['sanciones']?.lineas ?? []);
+  readonly totalSanciones = computed(() => this.sanciones().reduce((s, l) => s + num(l.monto), 0));
 
   /** Beneficios que tocan en el mes (lactancia, natalidad...), se paguen o no, y los omitidos. */
   readonly beneficios = computed<{ lineas: (LineaDetalleBoleta & { cotiza?: boolean })[]; omitidos: string[] }>(() => {
@@ -225,7 +232,7 @@ export class BoletaFormDialogComponent implements OnInit {
     this.f.fechaHasta.valueChanges.subscribe(() => this.actualizarConcepto());
 
     // Periodo sugerido: del mismo día del mes anterior a hoy.
-    const hoy = new Date();
+    const hoy = ahoraServidor();
     this.f.fechaDesde.setValue(new Date(hoy.getFullYear(), hoy.getMonth() - 1, hoy.getDate()));
 
     this.f.idPersona.valueChanges.subscribe((id) => this.preparar(id));
@@ -244,6 +251,7 @@ export class BoletaFormDialogComponent implements OnInit {
       c.rcIva.valueChanges,
       c.otrosDescuentosLey.valueChanges,
       c.descontarAtrasos.valueChanges,
+      c.descontarSanciones.valueChanges,
       c.incluirBeneficios.valueChanges,
     )
       .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
@@ -333,6 +341,7 @@ export class BoletaFormDialogComponent implements OnInit {
     };
     if (!vacio(v.diasTrabajados)) body.diasTrabajados = Number(v.diasTrabajados);
     if (this.prep()?.configuracionSueldo?.controlaAsistencia) body.descontarAtrasos = v.descontarAtrasos;
+    body.descontarSanciones = v.descontarSanciones;
     if (!vacio(v.valorHoraExtra)) body.valorHoraExtra = num(v.valorHoraExtra);
     if (!vacio(v.valorDominical)) body.valorDominical = num(v.valorDominical);
     return body;

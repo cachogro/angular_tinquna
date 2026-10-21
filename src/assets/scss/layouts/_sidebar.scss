@@ -142,6 +142,21 @@ $sb-texto-tenue: rgb(255 255 255 / 0.55);
         }
       }
 
+      // Flecha del submenú: gira al abrirlo.
+      .flecha-submenu {
+        transition: transform 0.2s ease;
+      }
+
+      .flecha-submenu--abierta {
+        transform: rotate(180deg);
+      }
+
+      // Padre cuyo submenú contiene la pantalla actual: ícono con el color
+      // del módulo (la pastilla la lleva el hijo activo).
+      &.contieneActivo:not(.activeMenu) .mat-mdc-list-item-icon {
+        color: color-mix(in srgb, var(--mat-sys-primary) 55%, #fff) !important;
+      }
+
       // Padre de un submenú abierto
       &.expanded {
         background: rgb(255 255 255 / 0.07);

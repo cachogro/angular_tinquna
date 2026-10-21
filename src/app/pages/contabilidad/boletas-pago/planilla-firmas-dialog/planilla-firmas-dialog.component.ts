@@ -28,6 +28,7 @@ import {
 import { FilaPlanillaFirmas, PlanillaFirmas, TipoContrato } from '../../models/planilla.models';
 import { PlanillaService } from '../../services/planilla.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
@@ -61,7 +62,7 @@ export class PlanillaFirmasDialogComponent implements OnInit {
   readonly meses = MESES;
 
   // Por defecto el mes anterior: se paga hasta el 10 del mes siguiente.
-  private readonly anterior = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1);
+  private readonly anterior = new Date(ahoraServidor().getFullYear(), ahoraServidor().getMonth() - 1, 1);
   gestion = this.anterior.getFullYear();
   mes = this.anterior.getMonth() + 1;
   /** null = todo el personal. */

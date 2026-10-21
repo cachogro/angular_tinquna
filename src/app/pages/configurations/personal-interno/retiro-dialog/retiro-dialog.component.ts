@@ -19,6 +19,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { PlanillaService } from '../../../contabilidad/services/planilla.service';
 import { fechaFmt, formatFechaIso } from '../../../contabilidad/components/personal-interno.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface RetiroDialogData {
   idPersona: string;
   nombre: string;
@@ -73,7 +74,7 @@ export class RetiroDialogComponent {
 
   readonly form = new FormGroup({
     fechaRetiro: new FormControl<Date | null>(
-      this.data.fechaFinLabores ? new Date(`${this.data.fechaFinLabores.slice(0, 10)}T00:00:00`) : new Date(),
+      this.data.fechaFinLabores ? new Date(`${this.data.fechaFinLabores.slice(0, 10)}T00:00:00`) : ahoraServidor(),
       [Validators.required],
     ),
     motivoRetiro: new FormControl(this.data.motivoRetiro ?? '', {

@@ -34,6 +34,7 @@ import {
 } from '../../models/cheque.models';
 import { ChequeService } from '../../services/cheque.service';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface ChequerasDialogData {
   idCuentaBancaria: number;
   /** Texto para el título, ej. "BANCO UNIÓN · 1000002925 (Bs)". */
@@ -69,7 +70,7 @@ export class ChequerasDialogComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
 
   readonly diasCobro = DIAS_COBRO_CHEQUE;
-  readonly hoy = new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  readonly hoy = new Date(ahoraServidor().getTime() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   readonly cargando = signal(true);
   readonly ocupado = signal(false);

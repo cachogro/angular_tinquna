@@ -42,6 +42,8 @@ export interface BoletaPago {
   otrosDescuentosLey: string;
   /** Atrasos, salidas antes de hora y faltas descontados. */
   descuentoAtrasos?: string;
+  /** Sanciones de memorándums descontadas (detalle en líneas SANCION). */
+  descuentoSanciones?: string;
   minutosAtraso?: number;
   diasFalta?: string;
   totalDescuentosLey: string;

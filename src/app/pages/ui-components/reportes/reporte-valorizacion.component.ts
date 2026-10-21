@@ -25,6 +25,7 @@ import { descargarBlob } from 'src/app/shared/utils/descarga-archivo.util';
 import { formatFechaIso } from '../../contabilidad/components/personal-interno.util';
 import { MESES } from './meses';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 /** Formas de acotar por fecha; el backend las trata como excluyentes. */
 type ModoPeriodo = 'todos' | 'fechas' | 'mes' | 'semana';
 
@@ -63,7 +64,7 @@ export class ReporteValorizacionComponent implements OnInit {
   readonly generando = signal(false);
 
   /** No se permiten fechas futuras en los filtros. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly estadoControl = new FormControl<EstadoReporteValorizacion>('ambas', {
     nonNullable: true,
@@ -153,7 +154,7 @@ export class ReporteValorizacionComponent implements OnInit {
           this.generando.set(false);
           descargarBlob(
             blob,
-            `reporte-valorizaciones-${formatFechaIso(new Date())}.xlsx`,
+            `reporte-valorizaciones-${formatFechaIso(ahoraServidor())}.xlsx`,
           );
           this.snackBar.open('Reporte generado', 'Cerrar', { duration: 2500 });
         },

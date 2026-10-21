@@ -36,12 +36,14 @@ import {
   PersonaCI,
   PersonaTipoCatalogo,
   TipoDocumentoCatalogo,
+  TRATAMIENTOS,
 } from '../../models/persona.models';
 import { PersonaService } from '../../services/persona.service';
 import { ActorProductivoMineroFormDialogComponent } from '../../parametricas/actor-productivo-minero/actor-productivo-minero-form-dialog.component';
 import { PersonaTipoFormDialogComponent } from './persona-tipo-form-dialog/persona-tipo-form-dialog.component';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 export interface PersonaFormDialogData {
   persona: PersonaCI | null; // null = crear, con valor = editar
   /** Solo al crear: precarga este actor productivo en el formulario
@@ -84,7 +86,7 @@ export class PersonaFormDialogComponent implements OnInit {
   readonly guardando = signal(false);
 
   /** Tope del datepicker de nacimiento: nadie nace en el futuro */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   /** true cuando el actor productivo minero elegido es la propia empresa
    *  (id 1, "TINKURIKUNA"): se pide el registro completo de personal. */
@@ -135,7 +137,11 @@ export class PersonaFormDialogComponent implements OnInit {
     // Opcionales (personal interno): salen en la planilla de sueldos.
     nacionalidad: new FormControl('', [Validators.maxLength(40)]),
     sexo: new FormControl<'F' | 'M' | null>(null),
+    // Tratamiento (Sr., Lic., Ing....), cualquier persona. Vacío = Sr./Sra. según el sexo.
+    tratamiento: new FormControl<string | null>(null),
   });
+
+  readonly tratamientos = TRATAMIENTOS;
 
   /** Lista filtrada que se muestra en el autocomplete: al enfocar (valor vacío) muestra todo el catálogo */
   readonly actoresFiltrados$: Observable<ActorProductivoMinero[]> =
@@ -407,6 +413,7 @@ export class PersonaFormDialogComponent implements OnInit {
             : null,
         nacionalidad: p.nacionalidad ?? '',
         sexo: p.sexo ?? null,
+        tratamiento: p.tratamiento ?? null,
       });
       // Si el actor patcheado es la propia empresa, activa ya sus validadores
       // (el valueChanges de patchValue lo dispara, pero lo forzamos por si
@@ -487,6 +494,8 @@ export class PersonaFormDialogComponent implements OnInit {
     } else if (this.esEdicion) {
       request.celular = '';
     }
+
+    request.tratamiento = v.tratamiento || null;
 
     // Registro completo de personal: solo cuando el actor es la propia empresa.
     if (this.esActorMismaEmpresa(actorSeleccionado)) {

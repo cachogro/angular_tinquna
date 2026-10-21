@@ -22,7 +22,6 @@ export class PersonaService {
 
   private personaTipos$?: Observable<PersonaTipoCatalogo[]>;
   private tiposDocumento$?: Observable<TipoDocumentoCatalogo[]>;
-  private actoresMinero$?: Observable<ActorProductivoMinero[]>;
 
   /** Sin `id` en el request -> crea. Con `id` -> actualiza (solo los campos enviados). */
   guardarPersona(data: GuardarPersonaRequest): Observable<PersonaCI> {
@@ -91,16 +90,13 @@ export class PersonaService {
     return this.tiposDocumento$;
   }
 
-  /** Catálogo cacheado — no se vuelve a pedir tras la primera carga */
+  /** Sin caché: los actores se registran desde la app (paramétricas o el
+   *  propio diálogo de persona) y la lista tiene que salir fresca al abrir
+   *  cualquier formulario, sin recargar la página. */
   getAllActoresMineros(): Observable<ActorProductivoMinero[]> {
-    if (!this.actoresMinero$) {
-      this.actoresMinero$ = this.http
-        .get<
-          ActorProductivoMinero[]
-        >(`${this.parametricasUrl}/actor-productivo-minero/allActorMineros`)
-        .pipe(shareReplay(1));
-    }
-    return this.actoresMinero$;
+    return this.http.get<ActorProductivoMinero[]>(
+      `${this.parametricasUrl}/actor-productivo-minero/allActorMineros`,
+    );
   }
 
   /** Personas habilitadas para figurar como "autorizó" en un recibo. Sin

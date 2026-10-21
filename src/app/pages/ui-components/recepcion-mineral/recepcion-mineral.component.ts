@@ -50,6 +50,7 @@ import { abrirBlobEnPestana } from 'src/app/shared/utils/descarga-archivo.util';
 import { horaFechaDeIso } from 'src/app/shared/utils/fecha-bolivia.util';
 import { formatNumeroConMiles } from 'src/app/shared/utils/numero.util';
 
+import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -118,7 +119,7 @@ export class RecepcionMineralComponent implements OnInit {
   };
 
   /** Fecha máxima seleccionable en los filtros "Desde"/"Hasta": no se permiten fechas futuras. */
-  readonly hoy = new Date();
+  readonly hoy = ahoraServidor();
 
   readonly displayedColumns = [
     'id',
