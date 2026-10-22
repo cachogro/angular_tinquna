@@ -7,7 +7,7 @@
       <!-- Descripción -->
       <mat-form-field appearance="outline">
         <mat-label>Descripción</mat-label>
-        <input matInput formControlName="descripcion" maxlength="100" placeholder="Ej: GALPON"
+        <input matInput formControlName="descripcion" maxlength="100" placeholder="Ej: GALPÓN"
           class="input-mayusculas" />
         <mat-error *ngIf="form.get('descripcion')?.hasError('required')">
           La descripción es obligatoria

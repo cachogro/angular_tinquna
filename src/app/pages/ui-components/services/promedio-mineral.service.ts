@@ -10,6 +10,7 @@ import {
   FiltroReportePromedio,
   FiltrosPromedio,
   GuardarPromedioRequest,
+  ResumenReportePromedio,
   Paginado,
   PromedioMineral,
   PromediosPaginados,
@@ -63,6 +64,16 @@ export class PromedioMineralService {
 
   anular(id: string): Observable<PromedioMineral> {
     return this.http.delete<PromedioMineral>(`${this.baseUrl}/${id}`);
+  }
+
+  /** Totales del período con los mismos filtros que el Excel. */
+  resumenReporte(
+    filtros: FiltroReportePromedio,
+  ): Observable<ResumenReportePromedio> {
+    return this.http.get<ResumenReportePromedio>(
+      `${this.baseUrl}/reporte/resumen`,
+      { params: aHttpParams(filtros) },
+    );
   }
 
   /** Excel de promedios. Se pide la respuesta completa para leer el nombre

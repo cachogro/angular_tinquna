@@ -17,7 +17,7 @@
     </div>
     <p class="fdd-concepto">{{ f.concepto }} · {{ fechaFmt(f.fecha) }}</p>
     @if (f.planCuentas) {
-    <p class="fdd-destino">Plan de cuentas: {{ f.planCuentas.nombre }}</p>
+    <p class="fdd-destino">Plan de cuentas: {{ f.planCuentas | planCuenta }}</p>
     }
     <p class="fdd-destino">Aprobado por: {{ nombreAprobador(f) }}</p>
   </div>
@@ -84,7 +84,7 @@
 
         <ng-container matColumnDef="planCuentas">
           <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
-          <td mat-cell *matCellDef="let d">{{ d.planCuentas?.nombre || '—' }}</td>
+          <td mat-cell *matCellDef="let d">{{ d.planCuentas | planCuenta }}</td>
         </ng-container>
 
         <ng-container matColumnDef="monto">

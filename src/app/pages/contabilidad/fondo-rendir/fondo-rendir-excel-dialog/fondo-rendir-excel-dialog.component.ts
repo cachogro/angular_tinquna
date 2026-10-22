@@ -42,6 +42,7 @@ import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 type DestinatarioTipo = 'PERSONA' | 'ACTOR';
 type Periodo = 'MENSUAL' | 'ANUAL';
 type PersonaControlValue = PersonaCI | string | null;
@@ -57,6 +58,7 @@ export interface FondoRendirExcelDialogData {
   selector: 'app-fondo-rendir-excel-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,

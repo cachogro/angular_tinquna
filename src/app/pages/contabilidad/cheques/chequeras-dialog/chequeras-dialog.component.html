@@ -49,7 +49,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>N° inicial</mat-label>
-        <input matInput type="number" formControlName="numeroInicial" min="1" />
+        <input matInput appEntero formControlName="numeroInicial" min="1" />
         @if (talonarioForm.controls.numeroInicial.invalid && talonarioForm.controls.numeroInicial.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -57,7 +57,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>N° final</mat-label>
-        <input matInput type="number" formControlName="numeroFinal" min="1" />
+        <input matInput appEntero formControlName="numeroFinal" min="1" />
         @if (talonarioForm.controls.numeroFinal.invalid && talonarioForm.controls.numeroFinal.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -198,7 +198,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>N° de cheque</mat-label>
-        <input matInput type="number" formControlName="numero" min="1" />
+        <input matInput appEntero formControlName="numero" min="1" />
         @if (anularForm.controls.numero.invalid && anularForm.controls.numero.touched) {
         <mat-error>Obligatorio</mat-error>
         }

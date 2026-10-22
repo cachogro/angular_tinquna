@@ -68,7 +68,7 @@
 
       <mat-form-field appearance="outline" class="rf-monto-total">
         <mat-label>Monto total ({{ simbolo }})</mat-label>
-        <input matInput appMonto formControlName="montoTotal" />
+        <input matInput appMonto="2" formControlName="montoTotal" />
         @if (f.montoTotal.hasError('required') && f.montoTotal.touched) {
         <mat-error>Obligatorio</mat-error>
         } @else if (f.montoTotal.hasError('pattern') && f.montoTotal.touched) {
@@ -94,8 +94,7 @@
       @if (esUsd) {
       <mat-form-field appearance="outline">
         <mat-label>Tipo de cambio (Bs por 1 $us)</mat-label>
-        <input matInput type="text" inputmode="decimal" class="input-monto" formControlName="tipoCambio"
-          placeholder="6.96" (keydown)="restringirEntradaNumerica($event)" />
+        <input matInput appMonto="4" formControlName="tipoCambio" placeholder="6.96" />
         @if (f.tipoCambio.hasError('required') && f.tipoCambio.touched) {
         <mat-error>Obligatorio en dólares</mat-error>
         } @else if (f.tipoCambio.hasError('pattern') && f.tipoCambio.touched) {
@@ -238,10 +237,10 @@
     <mat-form-field appearance="outline" class="rf-form__full">
       <mat-label>{{ labelPlanCuentas }}</mat-label>
       <input matInput formControlName="planCuentasEfectivo" [matAutocomplete]="autoDgEf"
-        #dgEfTrigger="matAutocompleteTrigger" (focus)="dgEfTrigger.openPanel()" placeholder="Escribe para buscar" />
+        #dgEfTrigger="matAutocompleteTrigger" (focus)="dgEfTrigger.openPanel()" placeholder="Código, nombre o grupo" />
       <mat-autocomplete #autoDgEf="matAutocomplete" [displayWith]="displayPlanCuentas">
         @for (dg of planCuentasEfectivoOpciones(); track dg.id) {
-        <mat-option [value]="dg">{{ dg.nombre }}</mat-option>
+        <mat-option [value]="dg"><span class="pc-op"><span class="pc-op__principal"><span class="pc-op__codigo">{{ dg.codigo }}</span>{{ dg.nombre }}</span>@if (dg.padre) {<span class="pc-op__grupo">{{ dg.padre.nombre }}</span>}</span></mat-option>
         } @empty {
         <mat-option disabled>Sin coincidencias</mat-option>
         }
@@ -291,10 +290,10 @@
           <mat-label>{{ labelPlanCuentas }}</mat-label>
           <input matInput formControlName="planCuentas" [matAutocomplete]="autoDgFila"
             #dgFilaTrigger="matAutocompleteTrigger" (focus)="dgFilaTrigger.openPanel()"
-            placeholder="Escribe para buscar" />
+            placeholder="Código, nombre o grupo" />
           <mat-autocomplete #autoDgFila="matAutocomplete" [displayWith]="displayPlanCuentas">
             @for (dg of planCuentasFilaOpciones(fila); track dg.id) {
-            <mat-option [value]="dg">{{ dg.nombre }}</mat-option>
+            <mat-option [value]="dg"><span class="pc-op"><span class="pc-op__principal"><span class="pc-op__codigo">{{ dg.codigo }}</span>{{ dg.nombre }}</span>@if (dg.padre) {<span class="pc-op__grupo">{{ dg.padre.nombre }}</span>}</span></mat-option>
             } @empty {
             <mat-option disabled>Sin coincidencias</mat-option>
             }
@@ -303,7 +302,7 @@
 
         <mat-form-field appearance="outline" class="rf-fila__monto">
           <mat-label>Monto ({{ simbolo }})</mat-label>
-          <input matInput appMonto formControlName="monto" />
+          <input matInput appMonto="2" formControlName="monto" />
           @if (fila.get('monto')?.hasError('pattern')) {
           <mat-error>Máx. 2 decimales</mat-error>
           }

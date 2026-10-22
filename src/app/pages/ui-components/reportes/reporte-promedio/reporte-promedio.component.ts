@@ -1,7 +1,7 @@
 // src/app/pages/ui-components/reportes/reporte-promedio/reporte-promedio.component.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
@@ -13,34 +13,43 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
+import { Subscription, debounceTime, merge } from 'rxjs';
 
-import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
 import { formatFechaIso } from 'src/app/pages/contabilidad/components/personal-interno.util';
 import {
   descargarBlob,
   mensajeErrorBlob,
 } from 'src/app/shared/utils/descarga-archivo.util';
+import { RangoFechasComponent } from 'src/app/shared/components/rango-fechas/rango-fechas.component';
 import {
   CodificacionLote,
   ESTADOS_REPORTE_PROMEDIO,
   EstadoVentaReportePromedio,
   FiltroReportePromedio,
-  PeriodoReportePromedio,
+  ResumenReportePromedio,
 } from '../../models/promedio-mineral.models';
 import { CodificacionCatalogo } from '../../models/registro-mineral.models';
 import { PromedioMineralService } from '../../services/promedio-mineral.service';
 import { RegistroMineralService } from '../../services/registro-mineral.service';
+import { MESES } from '../meses';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+
+/** Mes completo (por defecto el actual) o un rango libre de fechas. */
+type ModoPeriodo = 'mes' | 'fechas';
+
 /**
- * Pantalla "Reportes › Promedios": solo filtros. Al pulsar "Generar Excel"
- * descarga el archivo que arma el backend (lotes del período, con su estado
- * de venta, codificación de lote y de valorización).
+ * Pantalla "Reportes › Promedios": período → filtros → resumen de los lotes
+ * del período → descarga del Excel que arma el backend (lotes con su estado
+ * de venta, codificación de lote y de valorización). No lista filas.
  */
 @Component({
   selector: 'app-reporte-promedio',
   standalone: true,
   imports: [
+    EnteroInputDirective,
+    RangoFechasComponent,
     CommonModule,
     ReactiveFormsModule,
     MatCardModule,
@@ -52,7 +61,6 @@ import { ahoraServidor } from 'src/app/services/hora-servidor.service';
     MatButtonToggleModule,
     MatIconModule,
     MatProgressSpinnerModule,
-    FechaInputDirective,
   ],
   templateUrl: './reporte-promedio.component.html',
   styleUrl: './reporte-promedio.component.scss',
@@ -61,51 +69,35 @@ export class ReportePromedioComponent implements OnInit {
   private readonly promedioService = inject(PromedioMineralService);
   private readonly registroMineralService = inject(RegistroMineralService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly estados = ESTADOS_REPORTE_PROMEDIO;
+  readonly meses = MESES;
   readonly codificacionesLote = signal<CodificacionLote[]>([]);
   readonly codificaciones = signal<CodificacionCatalogo[]>([]);
   readonly generando = signal(false);
+  readonly resumen = signal<ResumenReportePromedio | null>(null);
+  readonly cargandoResumen = signal(false);
+  /** Motivo por el que el período todavía no se puede consultar. */
+  readonly periodoIncompleto = signal<string | null>(null);
+
+  /** No se permiten fechas futuras en los filtros. */
   readonly hoy = ahoraServidor();
 
-  readonly periodoControl = new FormControl<PeriodoReportePromedio>('diario', {
+  readonly periodoModoControl = new FormControl<ModoPeriodo>('mes', {
     nonNullable: true,
   });
-  readonly fechaControl = new FormControl<Date | null>(ahoraServidor());
+  readonly anioControl = new FormControl<number | null>(this.hoy.getFullYear());
+  readonly mesControl = new FormControl<number | null>(this.hoy.getMonth() + 1);
+  readonly fechaDesdeControl = new FormControl<Date | null>(null);
+  readonly fechaHastaControl = new FormControl<Date | null>(null);
   readonly estadoControl = new FormControl<EstadoVentaReportePromedio>('todos', {
     nonNullable: true,
   });
   readonly codificacionLoteControl = new FormControl<string | null>(null);
   readonly codificacionControl = new FormControl<string | null>(null);
 
-  private readonly periodo = toSignal(this.periodoControl.valueChanges, {
-    initialValue: this.periodoControl.value,
-  });
-  private readonly fecha = toSignal(this.fechaControl.valueChanges, {
-    initialValue: this.fechaControl.value,
-  });
-
-  /** Rango que va a cubrir el reporte, para que el usuario lo vea antes de generar. */
-  readonly rangoTexto = computed(() => {
-    const ref = this.fecha() ?? ahoraServidor();
-    switch (this.periodo()) {
-      case 'semanal': {
-        // Semana de lunes a domingo que contiene la fecha.
-        const lunes = new Date(ref);
-        lunes.setDate(ref.getDate() - ((ref.getDay() + 6) % 7));
-        const domingo = new Date(lunes);
-        domingo.setDate(lunes.getDate() + 6);
-        return `Del ${this.fmt(lunes)} al ${this.fmt(domingo)}`;
-      }
-      case 'mensual': {
-        const inicio = new Date(ref.getFullYear(), ref.getMonth(), 1);
-        const fin = new Date(ref.getFullYear(), ref.getMonth() + 1, 0);
-        return `Del ${this.fmt(inicio)} al ${this.fmt(fin)}`;
-      }
-      default:
-        return `Solo el ${this.fmt(ref)}`;
-    }
-  });
+  private resumenSub?: Subscription;
 
   ngOnInit(): void {
     this.promedioService
@@ -114,21 +106,104 @@ export class ReportePromedioComponent implements OnInit {
     this.registroMineralService
       .getAllCodificaciones()
       .subscribe((data) => this.codificaciones.set(data));
+
+    // Mes y rango son excluyentes: al cambiar de modo se limpia el rango y el
+    // mes vuelve a la gestión y mes actuales si quedó vacío.
+    this.periodoModoControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((modo) => {
+        this.fechaDesdeControl.setValue(null, { emitEvent: false });
+        this.fechaHastaControl.setValue(null, { emitEvent: false });
+        if (modo === 'mes') {
+          if (!this.anioControl.value)
+            this.anioControl.setValue(this.hoy.getFullYear(), {
+              emitEvent: false,
+            });
+          if (!this.mesControl.value)
+            this.mesControl.setValue(this.hoy.getMonth() + 1, {
+              emitEvent: false,
+            });
+        }
+      });
+
+    merge(
+      this.periodoModoControl.valueChanges,
+      this.anioControl.valueChanges,
+      this.mesControl.valueChanges,
+      this.fechaDesdeControl.valueChanges,
+      this.fechaHastaControl.valueChanges,
+      this.estadoControl.valueChanges,
+      this.codificacionLoteControl.valueChanges,
+      this.codificacionControl.valueChanges,
+    )
+      .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.cargarResumen());
+
+    this.cargarResumen();
+  }
+
+  /** Devuelve qué falta para que el período sea válido, o null si está completo. */
+  private validarPeriodo(): string | null {
+    if (this.periodoModoControl.value === 'fechas')
+      return this.fechaDesdeControl.value || this.fechaHastaControl.value
+        ? null
+        : 'Indica al menos una fecha del rango';
+    if (!this.anioControl.value) return 'Indica la gestión';
+    if (!this.mesControl.value) return 'Elige el mes';
+    return null;
+  }
+
+  cargarResumen(): void {
+    this.resumenSub?.unsubscribe();
+    const falta = this.validarPeriodo();
+    this.periodoIncompleto.set(falta);
+    if (falta) {
+      this.resumen.set(null);
+      this.cargandoResumen.set(false);
+      return;
+    }
+
+    this.cargandoResumen.set(true);
+    this.resumenSub = this.promedioService
+      .resumenReporte(this.construirFiltros())
+      .subscribe({
+        next: (res) => {
+          this.resumen.set(res);
+          this.cargandoResumen.set(false);
+        },
+        error: async (err) => {
+          this.resumen.set(null);
+          this.cargandoResumen.set(false);
+          this.avisar(
+            err?.error?.message ?? 'No se pudo calcular el resumen',
+          );
+        },
+      });
+  }
+
+  /** Solo se descarga con período válido, resumen al día y al menos un lote. */
+  puedeDescargar(): boolean {
+    return (
+      !this.periodoIncompleto() &&
+      !this.cargandoResumen() &&
+      (this.resumen()?.cantidad ?? 0) > 0
+    );
   }
 
   limpiarFiltros(): void {
-    this.periodoControl.setValue('diario');
-    this.fechaControl.setValue(ahoraServidor());
-    this.estadoControl.setValue('todos');
-    this.codificacionLoteControl.setValue(null);
-    this.codificacionControl.setValue(null);
+    this.periodoModoControl.setValue('mes', { emitEvent: false });
+    this.anioControl.setValue(this.hoy.getFullYear(), { emitEvent: false });
+    this.mesControl.setValue(this.hoy.getMonth() + 1, { emitEvent: false });
+    this.fechaDesdeControl.setValue(null, { emitEvent: false });
+    this.fechaHastaControl.setValue(null, { emitEvent: false });
+    this.estadoControl.setValue('todos', { emitEvent: false });
+    this.codificacionLoteControl.setValue(null, { emitEvent: false });
+    this.codificacionControl.setValue(null, { emitEvent: false });
+    this.cargarResumen();
   }
 
   generarExcel(): void {
-    if (!this.fechaControl.value || this.fechaControl.invalid) {
-      this.avisar('Indica una fecha válida (dd/mm/aaaa)');
-      return;
-    }
+    if (!this.puedeDescargar()) return;
     this.generando.set(true);
     this.promedioService.descargarReporteExcel(this.construirFiltros()).subscribe({
       next: (res) => {
@@ -150,12 +225,20 @@ export class ReportePromedioComponent implements OnInit {
     });
   }
 
+  /** El back resuelve el mes con periodo=mensual + cualquier fecha del mes. */
   private construirFiltros(): FiltroReportePromedio {
-    const filtros: FiltroReportePromedio = {
-      periodo: this.periodoControl.value,
-      fecha: formatFechaIso(this.fechaControl.value!),
-      estado: this.estadoControl.value,
-    };
+    const filtros: FiltroReportePromedio = { estado: this.estadoControl.value };
+
+    if (this.periodoModoControl.value === 'mes') {
+      const mes = String(this.mesControl.value).padStart(2, '0');
+      filtros.periodo = 'mensual';
+      filtros.fecha = `${this.anioControl.value}-${mes}-01`;
+    } else {
+      filtros.periodo = 'rango';
+      filtros.fechaDesde = this.fechaFiltro(this.fechaDesdeControl.value);
+      filtros.fechaHasta = this.fechaFiltro(this.fechaHastaControl.value);
+    }
+
     if (this.codificacionLoteControl.value) {
       filtros.idCodificacionLote = this.codificacionLoteControl.value;
     }
@@ -165,19 +248,16 @@ export class ReportePromedioComponent implements OnInit {
     return filtros;
   }
 
+  private fechaFiltro(fecha: Date | null): string | undefined {
+    return fecha ? formatFechaIso(fecha) : undefined;
+  }
+
   /** Nombre que manda el back en Content-Disposition; si no llega (p. ej. el
    *  header no está expuesto por CORS), uno armado con los filtros. */
   private nombreArchivo(disposition: string | null): string {
     const match = disposition?.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
     if (match?.[1]) return decodeURIComponent(match[1]);
-    const fecha = formatFechaIso(this.fechaControl.value ?? ahoraServidor());
-    return `reporte-promedios-${this.periodoControl.value}-${this.estadoControl.value}-${fecha}.xlsx`;
-  }
-
-  private fmt(fecha: Date): string {
-    const dia = String(fecha.getDate()).padStart(2, '0');
-    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-    return `${dia}/${mes}/${fecha.getFullYear()}`;
+    return `reporte-promedios-${this.estadoControl.value}-${formatFechaIso(ahoraServidor())}.xlsx`;
   }
 
   private avisar(mensaje: string): void {

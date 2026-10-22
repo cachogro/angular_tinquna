@@ -310,8 +310,8 @@ export class ValorizacionComponent implements OnInit {
           ? '¿Marcar como entregada?'
           : '¿Quitar la marca de entregada?',
         message: nuevoValor
-          ? 'Se registrará que el material salió del ingenio. ¿Confirmás marcar esta valorización como entregada?'
-          : 'Se revertirá la marca y se borrará la fecha de entrega. ¿Deseás continuar?',
+          ? 'Se registrará que el material salió del ingenio. ¿Confirmas marcar esta valorización como entregada?'
+          : 'Se revertirá la marca y se borrará la fecha de entrega. ¿Deseas continuar?',
         confirmLabel: nuevoValor ? 'Sí, marcar entregada' : 'Sí, quitar marca',
         cancelLabel: 'Cancelar',
         icon: 'local_shipping',

@@ -163,7 +163,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Salario mensual (Bs)</mat-label>
-        <input matInput appMonto formControlName="salarioMensual" />
+        <input matInput appMonto="2" formControlName="salarioMensual" />
         <mat-hint>Base de su boleta de pago</mat-hint>
         @if (f.salarioMensual.hasError('required') && f.salarioMensual.touched) {
         <mat-error>Obligatorio</mat-error>

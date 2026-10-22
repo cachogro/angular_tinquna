@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { MatCardModule } from '@angular/material/card';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ParametricasComercioInternoComponent } from './comercio-interno/parametricas-comercio-interno.component';
@@ -21,4 +22,8 @@ import { ParametricasContabilidadComponent } from './contabilidad/parametricas-c
   templateUrl: './parametricas.component.html',
   styleUrl: './parametricas.component.scss',
 })
-export class ParametricasComponent {}
+export class ParametricasComponent {
+  /** `?tab=contabilidad` abre esa pestaña (p. ej. al volver del plan de cuentas). */
+  readonly pestanaInicial =
+    inject(ActivatedRoute).snapshot.queryParamMap.get('tab') === 'contabilidad' ? 1 : 0;
+}

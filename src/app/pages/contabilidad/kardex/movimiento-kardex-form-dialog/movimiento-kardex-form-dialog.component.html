@@ -58,7 +58,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ simbolo }})</mat-label>
-        <input matInput appMonto formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -83,8 +83,7 @@
       @if (esUsd) {
       <mat-form-field appearance="outline">
         <mat-label>Tipo de cambio (Bs por 1 $us)</mat-label>
-        <input matInput type="text" inputmode="decimal" class="input-monto" formControlName="tipoCambio"
-          placeholder="6.96" (keydown)="restringirEntradaNumerica($event)" />
+        <input matInput appMonto="4" formControlName="tipoCambio" placeholder="6.96" />
         @if (f.tipoCambio.hasError('required') && f.tipoCambio.touched) {
         <mat-error>Obligatorio en dólares</mat-error>
         } @else if (f.tipoCambio.hasError('pattern') && f.tipoCambio.touched) {
@@ -153,10 +152,10 @@
         <mat-label>Plan de cuentas (opcional)</mat-label>
         <input matInput formControlName="planCuentas" [matAutocomplete]="autoDg"
           #dgTrigger="matAutocompleteTrigger" (focus)="dgTrigger.openPanel()"
-          placeholder="Escribe para buscar" />
+          placeholder="Código, nombre o grupo" />
         <mat-autocomplete #autoDg="matAutocomplete" [displayWith]="displayPlanCuentas">
           @for (dg of cuentasPlanOpciones(); track dg.id) {
-          <mat-option [value]="dg">{{ dg.nombre }}</mat-option>
+          <mat-option [value]="dg"><span class="pc-op"><span class="pc-op__principal"><span class="pc-op__codigo">{{ dg.codigo }}</span>{{ dg.nombre }}</span>@if (dg.padre) {<span class="pc-op__grupo">{{ dg.padre.nombre }}</span>}</span></mat-option>
           } @empty {
           <mat-option disabled>{{ f.tipo.value ? 'Sin coincidencias' : 'Elige primero DEBE o HABER' }}</mat-option>
           }

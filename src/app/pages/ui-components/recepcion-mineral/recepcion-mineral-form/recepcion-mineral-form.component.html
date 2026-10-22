@@ -50,19 +50,20 @@
             @if (f.idCodificacion.hasError('required') && f.idCodificacion.touched) {
             <mat-error>Selecciona una codificación</mat-error>
             }
+            @if (tieneValorizacion()) {
+            <mat-hint>Fija: la recepción ya tiene valorización</mat-hint>
+            }
           </mat-form-field>
 
           <mat-form-field appearance="outline">
             <mat-label>N° de sacos</mat-label>
-            <input matInput type="number" step="1" min="0" formControlName="numeroSacos"
-              (keydown)="bloquearDecimales($event)" (input)="limpiarEntradaInvalida($event)" />
+            <input matInput appEntero formControlName="numeroSacos" />
             @if (f.numeroSacos.hasError('required') && f.numeroSacos.touched) {
-            <mat-error>Obligatorio</mat-error>
+            <mat-error>Obligatorio, ingresa 0 si no aplica</mat-error>
             }
             @if (f.numeroSacos.hasError('min') && f.numeroSacos.touched) {
-            <mat-error>Debe ser mayor a 0</mat-error>
+            <mat-error>No puede ser negativo</mat-error>
             }
-            <!-- <mat-hint>No es obligatorio para la codificación de cargas</mat-hint> -->
           </mat-form-field>
 
           <mat-form-field appearance="outline" class="fecha-hora-field">
@@ -94,30 +95,43 @@
           <mat-icon>monitor_weight</mat-icon>
           Pesaje y valores
         </h3>
+        @if (tieneValorizacion()) {
+        <p class="aviso-valorizacion">
+          <mat-icon>lock</mat-icon>
+          La recepción ya tiene una valorización aperturada: los pesos, la humedad y el anticipo no se pueden modificar.
+        </p>
+        }
         <div class="form-grid form-grid--4col">
 
           <mat-form-field appearance="outline">
             <mat-label>Balanza L (kg)</mat-label>
-            <input matInput type="number" step="0.001" min="0" formControlName="balanzaL"
-              (keydown)="bloquearNegativos($event)" (input)="limpiarEntradaInvalida($event)" />
+            <input matInput appMonto="5" formControlName="balanzaL" />
             @if (f.balanzaL.hasError('required') && f.balanzaL.touched) {
             <mat-error>Obligatorio</mat-error>
+            } @else if (f.balanzaL.hasError('pattern') && f.balanzaL.touched) {
+            <mat-error>Máximo 5 decimales</mat-error>
+            } @else if (f.balanzaL.hasError('min') && f.balanzaL.touched) {
+            <mat-error>Debe ser mayor a 0</mat-error>
             }
           </mat-form-field>
 
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Balanza T (kg)</mat-label>
-            <input matInput type="number" step="0.001" min="0" formControlName="balanzaT"
-              (keydown)="bloquearNegativos($event)" (input)="limpiarEntradaInvalida($event)" />
+            <input matInput appMonto="5" formControlName="balanzaT" />
+            @if (f.balanzaT.hasError('pattern') && f.balanzaT.touched) {
+            <mat-error>Máximo 5 decimales</mat-error>
+            }
             <mat-hint>Opcional, si no aplica se envía como 0</mat-hint>
           </mat-form-field>
 
           <mat-form-field appearance="outline">
             <mat-label>Humedad %</mat-label>
-            <input matInput type="number" step="0.01" min="0" max="100" formControlName="humedad"
-              (keydown)="bloquearNegativos($event)" (input)="limpiarEntradaInvalida($event)" />
+            <input matInput appMonto="5" formControlName="humedad" />
             @if (f.humedad.hasError('required') && f.humedad.touched) {
             <mat-error>Obligatorio, ingresa 0 si no aplica</mat-error>
+            }
+            @if (f.humedad.hasError('pattern') && f.humedad.touched) {
+            <mat-error>Máximo 5 decimales</mat-error>
             }
             @if (f.humedad.hasError('max') && f.humedad.touched) {
             <mat-error>No puede superar 100%</mat-error>
@@ -126,10 +140,12 @@
 
           <mat-form-field appearance="outline">
             <mat-label>Anticipo</mat-label>
-            <input matInput type="number" step="0.01" min="0" formControlName="anticipo"
-              (keydown)="bloquearNegativos($event)" (input)="limpiarEntradaInvalida($event)" />
+            <input matInput appMonto="2" formControlName="anticipo" />
             @if (f.anticipo.hasError('required') && f.anticipo.touched) {
             <mat-error>Obligatorio, ingresa 0 si no aplica</mat-error>
+            }
+            @if (f.anticipo.hasError('pattern') && f.anticipo.touched) {
+            <mat-error>Máximo 2 decimales</mat-error>
             }
           </mat-form-field>
 

@@ -58,13 +58,13 @@
   }
 
   <mat-form-field appearance="outline" class="dp-full">
-    <mat-label>{{ esEgreso ? 'Plan de cuentas' : 'Origen del ingreso' }} (opcional)</mat-label>
+    <mat-label>Plan de cuentas (opcional)</mat-label>
     <input matInput formControlName="planCuentas" [matAutocomplete]="autoDg"
       #dgTrigger="matAutocompleteTrigger" (focus)="dgTrigger.openPanel()"
-      placeholder="Escribe para buscar" />
+      placeholder="Código, nombre o grupo" />
     <mat-autocomplete #autoDg="matAutocomplete" [displayWith]="displayPlanCuentas">
       @for (d of destinosFiltrados(); track d.id) {
-      <mat-option [value]="d">{{ d.nombre }}</mat-option>
+      <mat-option [value]="d"><span class="pc-op"><span class="pc-op__principal"><span class="pc-op__codigo">{{ d.codigo }}</span>{{ d.nombre }}</span>@if (d.padre) {<span class="pc-op__grupo">{{ d.padre.nombre }}</span>}</span></mat-option>
       } @empty {
       <mat-option disabled>Sin coincidencias</mat-option>
       }

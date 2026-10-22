@@ -31,6 +31,7 @@ import {
   TipoEntidadAporte,
 } from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 
 /** Mayúsculas, letras (con acentos/ñ), números, espacio y los caracteres
  *  especiales de negocio: # / ° ' " . - _ , */
@@ -41,6 +42,7 @@ const CARACTERES_INVALIDOS_DESCRIPCION = /[^A-ZÁÉÍÓÚÑÜ0-9#/°'".,_\- ]/g;
   selector: 'app-entidad-aporte-form-dialog',
   standalone: true,
   imports: [
+    MontoInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,

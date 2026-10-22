@@ -4,10 +4,10 @@ import { NavItem } from './nav-item/nav-item';
 export const navItems: NavItem[] = [
   // RUTAS PADRE
   {
-    navCap: 'Home',
+    navCap: 'Inicio',
   },
   {
-    displayName: 'Dashboard',
+    displayName: 'Panel principal',
     iconName: 'solar:widget-add-line-duotone',
     route: '/dashboard',
   },
@@ -17,13 +17,13 @@ export const navItems: NavItem[] = [
     divider: true,
   },
   {
-    displayName: 'Recepcion de Minerales',
+    displayName: 'Recepción de Minerales',
     iconName: 'solar:inbox-in-line-duotone',
     route: '/ui-components/recepcion-minerales',
     permisos: [PERMISO.RECEPCION],
   },
   {
-    displayName: 'Valorizacion',
+    displayName: 'Valorización',
     iconName: 'solar:tag-price-line-duotone',
     route: '/ui-components/valorizacion',
     permisos: [PERMISO.VALORIZACION],
@@ -144,14 +144,14 @@ export const navItems: NavItem[] = [
     ],
     children: [
       {
-        displayName: 'Gestion de Usuarios',
+        displayName: 'Gestión de Usuarios',
         subItemIcon: true,
         iconName: 'solar:user-plus-rounded-line-duotone',
         route: '/configuraciones/gestion-usuarios',
         permisos: [PERMISO.USUARIOS],
       },
       {
-        displayName: 'Parametricas',
+        displayName: 'Paramétricas',
         subItemIcon: true,
         iconName: 'solar:tuning-2-line-duotone',
         route: '/configuraciones/parametricas',

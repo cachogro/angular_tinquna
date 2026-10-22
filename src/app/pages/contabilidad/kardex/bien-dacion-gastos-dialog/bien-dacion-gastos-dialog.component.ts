@@ -48,6 +48,7 @@ import {
 } from '../../components/personal-interno.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
 export interface BienDacionGastosDialogData {
   bien: BienDacionPago;
   nombreDestinatario: string;
@@ -57,6 +58,7 @@ export interface BienDacionGastosDialogData {
   selector: 'app-bien-dacion-gastos-dialog',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,

@@ -2,7 +2,7 @@
   <mat-card-header>
     <div>
       <mat-card-title class="m-b-0">Reporte por plan de cuentas</mat-card-title>
-      <mat-card-subtitle class="m-b-0">Contabilidad · lo ganado y lo gastado agrupado por plan de cuentas</mat-card-subtitle>
+      <mat-card-subtitle class="m-b-0">Contabilidad · lo ingresado y lo egresado por cuenta, con subtotales por grupo</mat-card-subtitle>
     </div>
   </mat-card-header>
 
@@ -29,6 +29,15 @@
       </mat-form-field>
 
       <app-rango-fechas [desde]="fechaDesdeControl" [hasta]="fechaHastaControl" />
+
+      <mat-form-field appearance="outline" class="rd-toolbar__sel" subscriptSizing="dynamic">
+        <mat-label>Mostrar hasta</mat-label>
+        <mat-select [ngModel]="nivelMaximo()" (ngModelChange)="nivelMaximo.set($event)">
+          @for (n of niveles; track n) {
+          <mat-option [value]="n">Nivel {{ n }} · {{ nombresNivel[n] }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
 
       <button mat-flat-button color="primary" class="rd-toolbar__gen" [disabled]="cargando()" (click)="generar()">
         <mat-icon>bar_chart</mat-icon> Generar
@@ -75,11 +84,14 @@
     </div>
     } @else {
     <div class="rd-tabla-scroll">
-      <table mat-table [dataSource]="r.planCuentas" class="rd-tabla mat-elevation-z1">
+      <table mat-table [dataSource]="filas()" class="rd-tabla mat-elevation-z1">
 
         <ng-container matColumnDef="destino">
           <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
-          <td mat-cell *matCellDef="let d">{{ d.nombre }}</td>
+          <td mat-cell *matCellDef="let d" [style.padding-left.px]="16 + ((d.nivel ?? 1) - 1) * 16">
+            @if (d.codigo) {<span class="rd-codigo">{{ d.codigo }}</span>}
+            {{ d.nombre }}
+          </td>
         </ng-container>
 
         <ng-container matColumnDef="movimientos">
@@ -117,7 +129,7 @@
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="columnasResumen"></tr>
-        <tr mat-row *matRowDef="let d; columns: columnasResumen"
+        <tr mat-row *matRowDef="let d; columns: columnasResumen" [class]="'rd-nivel-' + (d.nivel ?? 5)"
           [class.rd-row-sel]="d.idPlanCuentas !== null && d.idPlanCuentas === destinoDetalleId()"></tr>
       </table>
     </div>
@@ -134,7 +146,7 @@
     <div class="rd-detalle">
       <div class="rd-detalle__titulo">
         <h3 class="m-0">
-          {{ d.planCuentas.nombre }}
+          {{ d.planCuentas | planCuenta }}
           <small>({{ d.totales.cantidadMovimientos }} movimientos)</small>
         </h3>
         <button mat-button (click)="cerrarDetalle()">
@@ -149,6 +161,48 @@
         </strong>
       </p>
 
+      @if (d.kardex.length) {
+      <h4 class="rd-subtitulo">Kardex con líneas en esta cuenta (Bs)</h4>
+      <div class="rd-tabla-scroll">
+        <table mat-table [dataSource]="d.kardex" class="rd-tabla mat-elevation-z1">
+          <ng-container matColumnDef="titular">
+            <th mat-header-cell *matHeaderCellDef>Titular</th>
+            <td mat-cell *matCellDef="let k">{{ k.titular || '—' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="kardex">
+            <th mat-header-cell *matHeaderCellDef>Kardex</th>
+            <td mat-cell *matCellDef="let k">
+              {{ k.codigo || ('N° ' + k.numero) }}
+              <small class="rd-cpte-nro">{{ k.tipo }} · {{ k.estado }}</small>
+            </td>
+          </ng-container>
+          <ng-container matColumnDef="lineas">
+            <th mat-header-cell *matHeaderCellDef class="rd-num">Líneas</th>
+            <td mat-cell *matCellDef="let k" class="rd-num">{{ k.lineas }}</td>
+          </ng-container>
+          <ng-container matColumnDef="cargos">
+            <th mat-header-cell *matHeaderCellDef class="rd-num">Debe</th>
+            <td mat-cell *matCellDef="let k" class="rd-num">{{ k.cargos | number:'1.2-2' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="abonos">
+            <th mat-header-cell *matHeaderCellDef class="rd-num">Haber</th>
+            <td mat-cell *matCellDef="let k" class="rd-num">{{ k.abonos | number:'1.2-2' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="neto">
+            <th mat-header-cell *matHeaderCellDef class="rd-num">Neto en la cuenta</th>
+            <td mat-cell *matCellDef="let k" class="rd-num">{{ k.neto | number:'1.2-2' }}</td>
+          </ng-container>
+          <ng-container matColumnDef="saldo">
+            <th mat-header-cell *matHeaderCellDef class="rd-num">Saldo del kardex</th>
+            <td mat-cell *matCellDef="let k" class="rd-num">{{ k.saldoActual | number:'1.2-2' }}</td>
+          </ng-container>
+          <tr mat-header-row *matHeaderRowDef="columnasKardex"></tr>
+          <tr mat-row *matRowDef="let k; columns: columnasKardex"></tr>
+        </table>
+      </div>
+      <h4 class="rd-subtitulo">Movimientos de caja y banco</h4>
+      }
+
       <div class="rd-tabla-scroll">
         <table mat-table [dataSource]="d.movimientos" class="rd-tabla mat-elevation-z1">
 
@@ -157,9 +211,17 @@
             <td mat-cell *matCellDef="let m" class="col-fecha">{{ fechaFmt(m.fecha) }}</td>
           </ng-container>
 
-          <ng-container matColumnDef="caja">
-            <th mat-header-cell *matHeaderCellDef>Caja</th>
-            <td mat-cell *matCellDef="let m">{{ m.caja || '—' }}</td>
+          <ng-container matColumnDef="cuenta">
+            <th mat-header-cell *matHeaderCellDef>Caja / Banco</th>
+            <td mat-cell *matCellDef="let m">
+              {{ m.cuenta || '—' }}
+              <small class="rd-cpte-nro">{{ m.origen === 'BANCO' ? 'Banco' : 'Efectivo' }}</small>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="planCuentas">
+            <th mat-header-cell *matHeaderCellDef>Subcuenta</th>
+            <td mat-cell *matCellDef="let m">{{ m.planCuentas | planCuenta }}</td>
           </ng-container>
 
           <ng-container matColumnDef="concepto">
@@ -167,9 +229,9 @@
             <td mat-cell *matCellDef="let m">{{ m.concepto }}</td>
           </ng-container>
 
-          <ng-container matColumnDef="entregaFondosA">
-            <th mat-header-cell *matHeaderCellDef>Entrega a</th>
-            <td mat-cell *matCellDef="let m">{{ m.entregaFondosA || '—' }}</td>
+          <ng-container matColumnDef="contraparte">
+            <th mat-header-cell *matHeaderCellDef>Recibí de / Entregué a</th>
+            <td mat-cell *matCellDef="let m">{{ m.contraparte || '—' }}</td>
           </ng-container>
 
           <ng-container matColumnDef="facturaRecibo">

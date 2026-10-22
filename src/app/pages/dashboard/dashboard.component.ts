@@ -23,6 +23,7 @@ import {
 import { DashboardService } from './services/dashboard.service';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { PlanCuentaPipe } from '../../shared/pipes/plan-cuenta.pipe';
 // Paleta categórica validada (--serie-1..6 en el .scss, claro y oscuro): el
 // color sigue a la codificación, nunca a su posición en el ranking.
 const TOTAL_COLORES_SERIE = 6;
@@ -58,6 +59,7 @@ interface Variacion {
   selector: 'app-dashboard',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     RouterLink,
     MatButtonModule,

@@ -65,6 +65,7 @@ import { KardexService } from '../../services/kardex.service';
 import { PagoValorizacionService } from '../../services/pago-valorizacion.service';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
 export interface PagoValorizacionDialogData {
   idValorizacion: string;
 }
@@ -93,6 +94,7 @@ function kardexDeLaLista(c: AbstractControl) {
   selector: 'app-pago-valorizacion-dialog',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,

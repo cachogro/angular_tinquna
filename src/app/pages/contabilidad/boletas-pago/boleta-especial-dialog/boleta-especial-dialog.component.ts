@@ -56,6 +56,7 @@ import {
 } from '../../components/personal-interno.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 export type TipoBoletaEspecial = 'AGUINALDO' | 'FINIQUITO' | 'RETROACTIVO';
 
 export interface BoletaEspecialDialogData {
@@ -63,11 +64,11 @@ export interface BoletaEspecialDialogData {
   idPersona?: string | null;
 }
 
-/** Plan de cuentas por defecto del recibo (parametrica.plan_cuentas). */
-const PLAN_CUENTAS: Record<TipoBoletaEspecial, number> = {
-  AGUINALDO: 115, // AGUINALDO
-  FINIQUITO: 45, // SUELDOS Y SALARIOS PERSONAL
-  RETROACTIVO: 45,
+/** Cuenta del plan por defecto del recibo, por código (parametrica.plan_cuentas). */
+const PLAN_CUENTAS: Record<TipoBoletaEspecial, string> = {
+  AGUINALDO: '610104001', // Aguinaldos
+  FINIQUITO: '610104002', // Beneficios Sociales
+  RETROACTIVO: '610101001', // Sueldos y Salarios Personal Administrativo
 };
 
 const vacio = (v: unknown) => v === null || v === undefined || `${v}`.trim() === '';
@@ -78,6 +79,7 @@ const montoOpcional = () =>
   selector: 'app-boleta-especial-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
@@ -107,7 +109,7 @@ export class BoletaEspecialDialogComponent implements OnInit {
 
   readonly tipo = this.data.tipo;
   readonly titulo = ETIQUETA_TIPO_BOLETA[this.tipo];
-  readonly idPlanCuentas = PLAN_CUENTAS[this.tipo];
+  readonly codigoPlanCuentas = PLAN_CUENTAS[this.tipo];
 
   readonly personal = signal<PersonaCI[]>([]);
   readonly calculando = signal(false);

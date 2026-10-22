@@ -13,7 +13,13 @@ $sb-texto-tenue: rgb(255 255 255 / 0.55);
   width: $sidenav-desktop;
   flex-shrink: 0;
   transition: width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
-  position: absolute;
+  // Fija al viewport: la página hace scroll en la ventana y con
+  // position absolute la barra se iba con el contenido y quedaba cortada.
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  height: 100vh;
+  height: 100dvh;
   overflow-x: hidden;
   border-right-width: 0;
   color: #fff;
@@ -194,10 +200,8 @@ $sb-texto-tenue: rgb(255 255 255 / 0.55);
 .flex-layout {
   display: flex;
   flex-direction: column;
-  // La barra queda fija al alto de la pantalla (logo arriba, menús con
-  // scroll propio y "Mi cuenta" siempre visible al pie).
-  position: sticky;
-  top: 0;
+  // Ocupa el alto de la barra (fija al viewport): logo arriba y menús
+  // con scroll propio.
   height: 100vh;
   height: 100dvh;
 

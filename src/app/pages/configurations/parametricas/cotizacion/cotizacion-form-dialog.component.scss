@@ -13,6 +13,30 @@ FORMULARIO
     width: 100%;
 }
 
+/* Rango "Vigencia (desde – hasta)": el componente no muestra mat-error,
+   el mensaje va debajo con el mismo tamaño que el hint de Material */
+.cotizacion-form__rango {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.cotizacion-form__rango-hint,
+.cotizacion-form__rango-error {
+    font-size: 12px;
+    line-height: 1.3;
+    padding: 0 16px;
+}
+
+.cotizacion-form__rango-hint {
+    color: var(--mat-sys-on-surface-variant);
+}
+
+.cotizacion-form__rango-error {
+    color: var(--mat-sys-error);
+}
+
 /*==========================
 BOTONES
 ===========================*/

@@ -88,6 +88,23 @@
   height: 20px;
 }
 
+/* Aviso de campos fijos cuando la recepción ya tiene valorización. */
+.aviso-valorizacion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.7);
+}
+
+.aviso-valorizacion mat-icon {
+  color: var(--mat-sys-primary, var(--tk-azul, #1976d2));
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
 /* Selector de proveedor: mismo formato que la contraparte del recibo. */
 .proveedor {
   display: flex;

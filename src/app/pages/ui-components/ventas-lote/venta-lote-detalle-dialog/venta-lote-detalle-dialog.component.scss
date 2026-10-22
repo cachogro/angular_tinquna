@@ -20,15 +20,15 @@
   background: rgb(var(--tk-ink, 0 0 0) / 0.08);
 }
 .vd-estado--liq {
-  background: rgba(25, 118, 210, 0.15);
+  background: color-mix(in srgb, var(--tk-azul, #1976d2) 15%, transparent);
   color: var(--tk-azul, #0d47a1);
 }
 .vd-estado--pagada {
-  background: rgba(46, 125, 50, 0.15);
+  background: color-mix(in srgb, var(--tk-verde, #2e7d32) 15%, transparent);
   color: var(--tk-verde, #1b5e20);
 }
 .vd-estado--anulada {
-  background: rgba(198, 40, 40, 0.12);
+  background: color-mix(in srgb, var(--tk-rojo, #c62828) 12%, transparent);
   color: var(--tk-rojo, #b71c1c);
 }
 .vd-tiles {

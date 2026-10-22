@@ -89,7 +89,7 @@
 
       <ng-container matColumnDef="planCuentas">
         <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
-        <td mat-cell *matCellDef="let d">{{ d.planCuentas?.nombre || '—' }}</td>
+        <td mat-cell *matCellDef="let d">{{ d.planCuentas | planCuenta }}</td>
       </ng-container>
 
       <ng-container matColumnDef="monto">

@@ -28,6 +28,7 @@ import {
   TraspasoDetalleDialogComponent,
   TraspasoDetalleDialogData,
 } from '../../traspasos/traspaso-detalle-dialog/traspaso-detalle-dialog.component';
+import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
 
 export interface MovimientoBancoDetalleDialogData {
   id: string;
@@ -42,6 +43,7 @@ const MESES = [
   selector: 'app-movimiento-banco-detalle-dialog',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     MatDialogModule,
     MatButtonModule,

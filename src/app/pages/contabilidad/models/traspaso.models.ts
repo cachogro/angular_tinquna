@@ -54,7 +54,7 @@ export interface Traspaso {
   idCuentaBancaria: number;
   cuentaBancaria?: CuentaBancariaEnTraspaso | null;
   nroComprobante?: string | null;
-  /** DEPOSITO exige un destino con `esEgreso: true`; RETIRO con `esEgreso: false`.
+  /** Cuenta imputable del plan (tipo D), p. ej. la del banco o la de caja.
    *  Se refleja en el movimiento de caja generado (la libreta bancaria no
    *  tiene esta columna, igual que en recibos). */
   idPlanCuentas?: number | null;

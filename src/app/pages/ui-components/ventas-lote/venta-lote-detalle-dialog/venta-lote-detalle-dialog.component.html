@@ -53,7 +53,7 @@
       @if (editandoEstimado()) {
       <div class="vd-estimado-edit">
         <span>{{ simbolo(v) }}</span>
-        <input appMonto class="vd-estimado-input" [formControl]="estimadoControl" (keydown.enter)="guardarEstimado(v)"
+        <input appMonto="2" class="vd-estimado-input" [formControl]="estimadoControl" (keydown.enter)="guardarEstimado(v)"
           (keydown.escape)="cancelarEstimado(); $event.stopPropagation()" aria-label="Monto estimado" />
         <button mat-icon-button matTooltip="Guardar" [disabled]="guardandoEstimado()" (click)="guardarEstimado(v)">
           <mat-icon>check</mat-icon>

@@ -42,7 +42,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Monto del préstamo (Bs)</mat-label>
-      <input matInput appMonto formControlName="monto" />
+      <input matInput appMonto="2" formControlName="monto" />
       @if (f.monto.hasError('required') && f.monto.touched) {
       <mat-error>Obligatorio</mat-error>
       } @else if (f.monto.hasError('pattern') && f.monto.touched) {
@@ -54,7 +54,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Cuota mensual (Bs)</mat-label>
-      <input matInput appMonto formControlName="cuotaMensual" />
+      <input matInput appMonto="2" formControlName="cuotaMensual" />
       @if (cuotasEstimadas(); as n) {
       <mat-hint>Se descuenta del sueldo cada mes · aprox. {{ n }} {{ n === 1 ? 'mes' : 'meses' }}</mat-hint>
       } @else {

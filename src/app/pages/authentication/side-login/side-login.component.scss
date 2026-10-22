@@ -87,12 +87,8 @@
   font-size: 0.75rem;
   color: var(--login-texto-suave);
   text-align: center;
-
-  a {
-    color: var(--login-naranja);
-    font-weight: 700;
-    text-decoration: none;
-  }
+  // Color del enlace "GLCC" dentro de app-pie-firma.
+  --pie-firma-enlace: var(--login-naranja);
 }
 
 // ---- Formulario ----

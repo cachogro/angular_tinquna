@@ -1,31 +1,70 @@
-import { Directive } from '@angular/core';
+import {
+  Directive,
+  ElementRef,
+  Input,
+  booleanAttribute,
+  forwardRef,
+  inject,
+} from '@angular/core';
+import {
+  AbstractControl,
+  ControlValueAccessor,
+  NG_VALIDATORS,
+  NG_VALUE_ACCESSOR,
+  ValidationErrors,
+  Validator,
+} from '@angular/forms';
+import { validarMinMax } from './numero-input.util';
 
 /**
- * Inputs de monto del sistema (mismo criterio que `restringirEntradaNumerica`
- * de los formularios de contabilidad, pero reutilizable): usar
- * `<input matInput appMonto formControlName="monto" />`.
+ * Input decimal único del sistema (montos, pesos, humedad, leyes, tipo de
+ * cambio, porcentajes...): reemplaza a `type="number"` y a los
+ * `restringirEntradaNumerica` sueltos de cada formulario.
  *
- * - Teclado numérico en móviles (inputmode decimal) y alineado a la
- *   derecha (.input-monto); sin autocompletado del navegador.
- * - Solo deja teclear dígitos y UN punto decimal (nada de "e", "-", "+" ni
- *   comas); al pegar, descarta lo que no sea un número válido.
- * - Las reglas (obligatorio, máx. 2 decimales, > 0) siguen siendo los
- *   validadores del control: `montoDosDecimales` + `Validators.min(...)`.
+ *   <input matInput appMonto="2" formControlName="monto" />        montos
+ *   <input matInput appMonto="5" formControlName="balanzaL" />     pesos / humedad
+ *   <input matInput appMonto="4" formControlName="tipoCambio" />   tipo de cambio
+ *   <input matInput appMonto formControlName="ley" />              sin límite
+ *   <input matInput appMonto="2" permiteNegativo ... />            admite "-"
+ *
+ * - Texto alineado a la derecha (.input-monto), teclado numérico en móviles
+ *   y sin autocompletado del navegador.
+ * - Solo dígitos y UN separador decimal; la coma se convierte en punto. Nada
+ *   de "e", "+" ni "-" (salvo `permiteNegativo`, y solo al inicio).
+ * - El valor de appMonto es el máximo de decimales: no deja teclear más y
+ *   recorta lo que llegue pegado o desde teclados de móviles.
+ * - Es el ControlValueAccessor del control: el formulario recibe un número
+ *   (o null si está vacío), igual que con type="number", así los cálculos
+ *   no cambian. Las reglas de negocio (obligatorio, mínimo, máximo) siguen
+ *   siendo validadores del control.
  */
 @Directive({
   selector: 'input[appMonto]',
   standalone: true,
+  providers: [
+    {
+      provide: NG_VALUE_ACCESSOR,
+      useExisting: forwardRef(() => MontoInputDirective),
+      multi: true,
+    },
+    {
+      provide: NG_VALIDATORS,
+      useExisting: forwardRef(() => MontoInputDirective),
+      multi: true,
+    },
+  ],
   host: {
     type: 'text',
     inputmode: 'decimal',
     autocomplete: 'off',
-    placeholder: '0.00',
     class: 'input-monto',
     '(keydown)': 'alTeclear($event)',
     '(paste)': 'alPegar($event)',
+    '(input)': 'alCambiar()',
+    '(blur)': 'alSalir()',
   },
 })
-export class MontoInputDirective {
+export class MontoInputDirective implements ControlValueAccessor, Validator {
   private static readonly TECLAS_CONTROL = new Set([
     'Backspace',
     'Delete',
@@ -40,21 +79,127 @@ export class MontoInputDirective {
     'End',
   ]);
 
+  private readonly el = inject<ElementRef<HTMLInputElement>>(ElementRef)
+    .nativeElement;
+
+  /** Máximo de decimales (appMonto="2"); vacío = sin límite. */
+  @Input() appMonto: string | number | null = '';
+  /** Deja escribir un "-" al inicio (ej. ajuste de transporte). */
+  @Input({ transform: booleanAttribute }) permiteNegativo = false;
+  /** Igual que min/max de type="number" (Angular solo los valida en ese
+   *  tipo de input): mismos errores `min` / `max`. */
+  @Input() min: string | number | null = null;
+  @Input() max: string | number | null = null;
+
+  private onChange: (valor: number | null) => void = () => {};
+  private onTouched: () => void = () => {};
+
+  private get maxDecimales(): number | null {
+    if (this.appMonto === '' || this.appMonto == null) return null;
+    const n = Number(this.appMonto);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
   alTeclear(event: KeyboardEvent): void {
-    const el = event.target as HTMLInputElement;
+    const el = this.el;
     if (event.ctrlKey || event.metaKey) return;
     if (MontoInputDirective.TECLAS_CONTROL.has(event.key)) return;
-    if (event.key === '.') {
-      // Un solo punto (salvo que se esté reemplazando la selección que lo tiene).
-      const seleccion = el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0);
-      if (el.value.includes('.') && !seleccion.includes('.')) event.preventDefault();
+
+    const inicio = el.selectionStart ?? el.value.length;
+    const fin = el.selectionEnd ?? inicio;
+    const seleccion = el.value.slice(inicio, fin);
+
+    if (event.key === '-') {
+      const yaTiene = el.value.includes('-') && !seleccion.includes('-');
+      if (!this.permiteNegativo || inicio !== 0 || yaTiene) event.preventDefault();
       return;
     }
-    if (!/^\d$/.test(event.key)) event.preventDefault();
+    if (event.key === '.' || event.key === ',') {
+      // Un solo separador (salvo que se reemplace la selección que lo tiene);
+      // la coma la convierte alCambiar en punto.
+      const yaTiene = el.value.includes('.') && !seleccion.includes('.');
+      if (this.maxDecimales === 0 || yaTiene) event.preventDefault();
+      return;
+    }
+    if (!/^\d$/.test(event.key)) {
+      event.preventDefault();
+      return;
+    }
+    // Tope de decimales: no deja agregar uno más detrás del punto.
+    const max = this.maxDecimales;
+    const punto = el.value.indexOf('.');
+    if (max != null && punto >= 0 && inicio > punto && inicio === fin) {
+      if (el.value.length - punto - 1 >= max) event.preventDefault();
+    }
   }
 
   alPegar(event: ClipboardEvent): void {
-    const texto = (event.clipboardData?.getData('text') ?? '').trim().replace(',', '.');
-    if (!/^\d*\.?\d*$/.test(texto)) event.preventDefault();
+    const texto = (event.clipboardData?.getData('text') ?? '')
+      .trim()
+      .replace(',', '.');
+    const patron = this.permiteNegativo ? /^-?\d*\.?\d*$/ : /^\d*\.?\d*$/;
+    if (!patron.test(texto)) event.preventDefault();
+  }
+
+  /** Normaliza lo que haya quedado en el input y avisa al formulario. */
+  alCambiar(): void {
+    const el = this.el;
+    const limpio = this.limpiar(el.value);
+    if (limpio !== el.value) {
+      const cursor = Math.max(
+        (el.selectionStart ?? limpio.length) - (el.value.length - limpio.length),
+        0,
+      );
+      el.value = limpio;
+      el.setSelectionRange(cursor, cursor);
+    }
+    this.onChange(this.aNumero(limpio));
+  }
+
+  alSalir(): void {
+    this.onTouched();
+  }
+
+  /** Coma -> punto; solo dígitos, un punto y (si se permite) un "-" inicial;
+   *  decimales recortados al máximo. */
+  private limpiar(valor: string): string {
+    const texto = valor.replace(/,/g, '.');
+    const negativo = this.permiteNegativo && texto.trimStart().startsWith('-');
+    const [entero, ...resto] = texto.replace(/[^\d.]/g, '').split('.');
+    const max = this.maxDecimales;
+    let decimales = resto.join('');
+    if (max != null) decimales = decimales.slice(0, max);
+    const conPunto = resto.length > 0 && max !== 0;
+    return `${negativo ? '-' : ''}${entero}${conPunto ? `.${decimales}` : ''}`;
+  }
+
+  private aNumero(texto: string): number | null {
+    if (texto === '' || texto === '-' || texto === '.' || texto === '-.') {
+      return null;
+    }
+    const n = Number(texto);
+    return Number.isFinite(n) ? n : null;
+  }
+
+  validate(control: AbstractControl): ValidationErrors | null {
+    return validarMinMax(control.value, this.min, this.max);
+  }
+
+  // ---- ControlValueAccessor ----
+
+  writeValue(valor: unknown): void {
+    this.el.value = valor == null || valor === '' ? '' : String(valor);
+  }
+
+  registerOnChange(fn: (valor: number | null) => void): void {
+    this.onChange = fn;
+  }
+
+  registerOnTouched(fn: () => void): void {
+    this.onTouched = fn;
+  }
+
+  setDisabledState(deshabilitado: boolean): void {
+    this.el.disabled = deshabilitado;
   }
 }

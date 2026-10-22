@@ -39,6 +39,7 @@ import { ParametricasService } from '../../services/parametricas.service';
 import { ParametricaDialogShellComponent } from '../shared/parametrica-dialog-shell.component';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
+import { RangoFechasComponent } from '../../../../shared/components/rango-fechas/rango-fechas.component';
 import {
   estaVigente,
   fechaBoliviaAInputDate,
@@ -46,6 +47,7 @@ import {
 } from 'src/app/shared/utils/fecha-bolivia.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -63,7 +65,9 @@ export interface CotizacionDialogData {
   selector: 'app-cotizacion-form-dialog',
   standalone: true,
   imports: [
+    MontoInputDirective,
     FechaInputDirective,
+    RangoFechasComponent,
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
@@ -138,16 +142,27 @@ export class CotizacionFormDialogComponent implements OnInit {
     return !!this.cotizacionEditando;
   }
 
-  /** Hoy a las 00:00 (hora local). Sirve como mínimo del datepicker y para
-   *  validar que fechaVigenciaFinal no sea anterior a hoy (el back rechaza
-   *  esas fechas con 400). */
+  /** Hoy a las 00:00 (hora local). Al editar es el mínimo de fechaVigenciaFinal
+   *  (el back solo edita cotizaciones vigentes y rechaza fechas pasadas). Al
+   *  crear se admiten fechas pasadas para migrar el registro manual. */
   readonly fechaMinima = this.obtenerFechaHoyLocal();
 
   private validarFechaNoAnteriorAHoy = (
     control: AbstractControl,
   ): ValidationErrors | null => {
-    if (!control.value) return null;
+    if (!control.value || !this.modoEdicion) return null;
     return control.value < this.fechaMinima ? { fechaPasada: true } : null;
+  };
+
+  /** Al crear, el "desde" del rango es obligatorio y no puede ser posterior a
+   *  hoy (hoy = rige desde que se crea; un día anterior = cotización pasada).
+   *  Al editar no aplica: el inicio de una cotización no se modifica. */
+  private validarDesde = (
+    control: AbstractControl,
+  ): ValidationErrors | null => {
+    if (this.modoEdicion) return null;
+    if (!control.value) return { required: true };
+    return control.value > this.fechaMinima ? { desdeFutura: true } : null;
   };
 
   form: FormGroup = this.fb.group({
@@ -160,7 +175,31 @@ export class CotizacionFormDialogComponent implements OnInit {
       null as Date | null,
       [Validators.required, this.validarFechaNoAnteriorAHoy],
     ],
+    // Solo al crear: inicio del rango "Vigencia (desde – hasta)".
+    fechaVigenciaInicial: [null as Date | null, [this.validarDesde]],
   });
+
+  /** Controles tipados para el selector de rango (app-rango-fechas). */
+  get desdeCtrl(): FormControl<Date | null> {
+    return this.form.get('fechaVigenciaInicial') as FormControl<Date | null>;
+  }
+
+  get hastaCtrl(): FormControl<Date | null> {
+    return this.form.get('fechaVigenciaFinal') as FormControl<Date | null>;
+  }
+
+  /** Mensaje bajo el rango (el componente de rango no muestra mat-error). */
+  get errorRango(): string | null {
+    const { desdeCtrl: desde, hastaCtrl: hasta } = this;
+    if (!desde.touched && !hasta.touched) return null;
+    if (desde.hasError('required') || hasta.hasError('required'))
+      return 'Indica desde y hasta cuándo rige la cotización';
+    if (desde.hasError('matStartDateInvalid') || hasta.hasError('matEndDateInvalid'))
+      return 'El "desde" no puede ser posterior al "hasta"';
+    if (desde.hasError('desdeFutura'))
+      return 'El "desde" no puede ser posterior a hoy';
+    return null;
+  }
 
   private obtenerFechaHoyLocal(): Date {
     const hoy = ahoraServidor();
@@ -291,20 +330,6 @@ export class CotizacionFormDialogComponent implements OnInit {
     }
   }
 
-  /** El campo de cotización solo admite dígitos y un único punto decimal:
-   *  bloquea signos, letras y notación "e", incluso tecleados a mano. */
-  soloNumeroDecimal(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key.length > 1) return; // teclas de control: Backspace, Tab, ArrowLeft, etc.
-    if (event.key === '.') {
-      const valorActual = (event.target as HTMLInputElement).value ?? '';
-      if (valorActual.includes('.')) event.preventDefault();
-      return;
-    }
-    if (!/^[0-9]$/.test(event.key)) {
-      event.preventDefault();
-    }
-  }
 
   private recargarTabla(): void {
     this.parametricasService.cargarCotizaciones({
@@ -363,8 +388,12 @@ export class CotizacionFormDialogComponent implements OnInit {
 
   private persistir(): void {
     this.guardando = true;
-    const { idMineral, cotizacionMineralDolares, fechaVigenciaFinal } =
-      this.form.getRawValue();
+    const {
+      idMineral,
+      cotizacionMineralDolares,
+      fechaVigenciaFinal,
+      fechaVigenciaInicial,
+    } = this.form.getRawValue();
 
     const request$ =
       this.modoEdicion && this.cotizacionEditando
@@ -377,6 +406,7 @@ export class CotizacionFormDialogComponent implements OnInit {
             idMineral,
             cotizacionMineralDolares,
             fechaVigenciaFinal: this.aIso(fechaVigenciaFinal),
+            fechaVigenciaInicial: this.aIso(fechaVigenciaInicial),
           });
 
     request$.subscribe({
@@ -415,6 +445,8 @@ export class CotizacionFormDialogComponent implements OnInit {
       fechaVigenciaFinal: this.aInputDate(cotizacion.fechaVigenciaFinal),
     });
     this.form.get('idMineral')!.disable();
+    // El "desde" deja de exigirse en edición.
+    this.desdeCtrl.updateValueAndValidity();
     this.sincronizarMineralCtrl();
   }
 
@@ -424,11 +456,14 @@ export class CotizacionFormDialogComponent implements OnInit {
       idMineral: null,
       cotizacionMineralDolares: null,
       fechaVigenciaFinal: null,
+      fechaVigenciaInicial: null,
     });
     this.form.get('idMineral')!.enable();
     this.mineralCtrl.setValue('');
     this.mineralesFiltrados = this.minerales;
     this.cotizacionEditando = null;
+    // Vuelve a modo creación: el "desde" se exige otra vez.
+    this.desdeCtrl.updateValueAndValidity();
   }
 
   cancelar(): void {

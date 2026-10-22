@@ -41,6 +41,7 @@ import {
 } from '../../components/personal-interno.util';
 import { abrirPdfMemorandum } from '../memorandum-pdf.util';
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 
 export interface MemorandumFormDialogData {
   /** Persona preseleccionada (p. ej. desde el filtro de la bandeja). */
@@ -53,6 +54,7 @@ const ORDINALES = ['PRIMERA', 'SEGUNDA', 'TERCERA', 'CUARTA', 'QUINTA', 'SEXTA',
   selector: 'app-memorandum-form-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
@@ -232,7 +234,7 @@ export class MemorandumFormDialogComponent implements OnInit {
     if (this.form.invalid || this.faltaImporteDias()) {
       this.form.markAllAsTouched();
       if (this.faltaImporteDias()) {
-        this.snackBar.open('La persona no tiene salario registrado: escriba el importe de la sanción.', 'Cerrar', {
+        this.snackBar.open('La persona no tiene salario registrado: escribe el importe de la sanción.', 'Cerrar', {
           duration: 5000,
         });
       }

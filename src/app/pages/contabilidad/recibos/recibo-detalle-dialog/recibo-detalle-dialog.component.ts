@@ -20,6 +20,7 @@ import {
   descripcionMedioPago,
   mediosMixtos,
 } from '../../models/medio-pago.models';
+import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
 
 export interface ReciboDetalleDialogData {
   id: string;
@@ -29,6 +30,7 @@ export interface ReciboDetalleDialogData {
   selector: 'app-recibo-detalle-dialog',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     MatDialogModule,
     MatButtonModule,

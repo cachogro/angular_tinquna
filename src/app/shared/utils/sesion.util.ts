@@ -22,7 +22,7 @@ export function confirmarCerrarSesion(dialog: MatDialog, auth: AuthService): voi
     .open(ConfirmDialogComponent, {
       data: {
         title: 'Cerrar sesión',
-        message: '¿Desea salir del sistema?',
+        message: '¿Deseas salir del sistema?',
         confirmLabel: 'Salir',
         tone: 'danger',
         icon: 'logout',

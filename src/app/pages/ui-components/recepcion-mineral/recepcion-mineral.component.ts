@@ -22,7 +22,6 @@ import { PERMISO } from 'src/app/core/auth/models/permisos';
 import {
   ESTADOS_OPERACION,
   ESTADO_CANCELADO_ID,
-  ESTADO_LIQUIDADO_ID,
   ESTADO_TRANZADO_ID,
   FiltrosRegistroMineral,
   OrdenDireccion,
@@ -91,7 +90,7 @@ export class RecepcionMineralComponent implements OnInit {
   private readonly reciboService = inject(ReciboService);
 
   /** Estados desde los que una recepción puede pasar a valorización. */
-  private readonly ESTADOS_VALORIZABLES = new Set([2, 3, 6]); // APROBADO, RECHAZADO A TOL, REMUESTREO
+  private readonly ESTADOS_VALORIZABLES = new Set([2, 6]); // APROBADO, REMUESTREO (igual que el back)
   /** Ids de recepción para los que ya se está creando el borrador de valorización (evita doble clic). */
   readonly procesandoValorizacion = signal<Set<string>>(new Set());
 
@@ -127,6 +126,7 @@ export class RecepcionMineralComponent implements OnInit {
     'proveedor',
     'detalle',
     'estado',
+    'usuarioRegistro',
     'acciones',
   ];
   readonly estados = ESTADOS_OPERACION;
@@ -325,7 +325,7 @@ export class RecepcionMineralComponent implements OnInit {
     return recepcionImprimible(registro.idEstado);
   }
 
-  /** APROBADO, RECHAZADO A TOL y REMUESTREO ya pueden pasar a valorización. */
+  /** APROBADO y REMUESTREO ya pueden pasar a valorización. */
   puedeValorizar(registro: RegistroMineral): boolean {
     return this.ESTADOS_VALORIZABLES.has(registro.idEstado);
   }
@@ -399,8 +399,6 @@ export class RecepcionMineralComponent implements OnInit {
         return 'estado-chip--tranzado';
       case 6:
         return 'estado-chip--remuestreo'; // REMUESTREO
-      case ESTADO_LIQUIDADO_ID:
-        return 'estado-chip--liquidado';
       default:
         return '';
     }

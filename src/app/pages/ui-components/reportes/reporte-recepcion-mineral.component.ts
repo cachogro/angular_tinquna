@@ -1,55 +1,58 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
-import { FormControl } from '@angular/forms';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
-import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { ReactiveFormsModule } from '@angular/forms';
-import { RouterModule } from '@angular/router';
+import { Subscription, debounceTime, merge } from 'rxjs';
 import {
   CodificacionCatalogo,
   ESTADOS_OPERACION,
   FiltrosRegistroMineral,
   OrdenDireccion,
-  RegistroMineral,
-  detalleProveedorRecepcion,
-  nombreProveedorRecepcion,
+  ResumenReporteRecepcion,
 } from '../models/registro-mineral.models';
-import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { RegistroMineralService } from '../services/registro-mineral.service';
 import { descargarBlob } from 'src/app/shared/utils/descarga-archivo.util';
-import { horaFechaDeIso } from 'src/app/shared/utils/fecha-bolivia.util';
-import { formatNumeroSinCeros } from 'src/app/shared/utils/numero.util';
 import { formatFechaIso } from '../../contabilidad/components/personal-interno.util';
 import { MESES } from './meses';
 import { RangoFechasComponent } from '../../../shared/components/rango-fechas/rango-fechas.component';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 interface OpcionOrden {
   value: string;
   label: string;
 }
 
-type ModoPeriodo = 'fechas' | 'mes' | 'semana';
+/** Mes completo (por defecto el actual) o un rango libre de fechas. */
+type ModoPeriodo = 'mes' | 'fechas';
 
+/** Desde esta cantidad se avisa que el PDF será pesado (el Excel aguanta más). */
+const LIMITE_AVISO_PDF = 2000;
+
+/**
+ * Pantalla de reporte: el usuario elige período y filtros, ve el resumen de
+ * todo el rango y descarga PDF/Excel. El detalle fila por fila va en el
+ * archivo; para revisar registros en pantalla está la bandeja de Recepción.
+ */
 @Component({
   selector: 'app-reporte-recepcion-mineral',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     RangoFechasComponent,
     CommonModule,
     ReactiveFormsModule,
-    RouterModule,
     MatCardModule,
     MatFormFieldModule,
     MatInputModule,
@@ -58,8 +61,6 @@ type ModoPeriodo = 'fechas' | 'mes' | 'semana';
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
-    MatTableModule,
-    MatPaginatorModule,
     MatProgressSpinnerModule,
     MatTooltipModule,
   ],
@@ -69,23 +70,12 @@ type ModoPeriodo = 'fechas' | 'mes' | 'semana';
 export class ReporteRecepcionMineralComponent implements OnInit {
   private readonly registroMineralService = inject(RegistroMineralService);
   private readonly snackBar = inject(MatSnackBar);
-
-  readonly displayedColumns = [
-    'id',
-    'fecha',
-    'operacion',
-    'proveedor',
-    'estado',
-    'sacos',
-    'balanzaL',
-    'balanzaT',
-    'anticipo',
-    'humedad',
-  ];
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly estados = ESTADOS_OPERACION;
   readonly codificaciones = signal<CodificacionCatalogo[]>([]);
   readonly meses = MESES;
+  readonly limiteAvisoPdf = LIMITE_AVISO_PDF;
   readonly opcionesOrden: OpcionOrden[] = [
     { value: 'id', label: 'ID' },
     { value: 'codigoOperacion', label: 'Código de operación' },
@@ -94,125 +84,100 @@ export class ReporteRecepcionMineralComponent implements OnInit {
     { value: 'estado', label: 'Estado' },
   ];
 
-  readonly registros = signal<RegistroMineral[]>([]);
-  readonly total = signal(0);
-  readonly loading = signal(true);
+  readonly resumen = signal<ResumenReporteRecepcion | null>(null);
+  readonly cargandoResumen = signal(false);
   readonly exportando = signal(false);
   readonly exportandoPdf = signal(false);
-
-  pageIndex = 0;
-  pageSize = 10;
+  /** Formato del reporte completo que se está generando (null = ninguno). */
+  readonly exportandoCompleto = signal<'excel' | 'pdf' | null>(null);
+  /** Motivo por el que el período todavía no se puede consultar. */
+  readonly periodoIncompleto = signal<string | null>(null);
 
   /** No se permiten fechas futuras en los filtros. */
   readonly hoy = ahoraServidor();
 
   readonly searchControl = new FormControl('');
-  readonly codigoControl = new FormControl('');
-  readonly documentoControl = new FormControl('');
   readonly estadoControl = new FormControl<number | null>(null);
   readonly codificacionControl = new FormControl<string | null>(null);
-  readonly fechaDesdeControl = new FormControl<Date | null>(null);
-  readonly fechaHastaControl = new FormControl<Date | null>(null);
 
-  /** Alternativa a fechaDesde/fechaHasta: fraccionar por mes o semana ISO
-   *  (útil para exportar Excel de rangos grandes sin acotar por fecha exacta). */
-  readonly periodoModoControl = new FormControl<ModoPeriodo>('fechas', {
+  /** El período es obligatorio y arranca en el mes actual, para no
+   *  descargar sin querer todo el histórico. */
+  readonly periodoModoControl = new FormControl<ModoPeriodo>('mes', {
     nonNullable: true,
   });
-  readonly anioControl = new FormControl<number | null>(null);
-  readonly mesControl = new FormControl<number | null>(null);
-  readonly semanaControl = new FormControl<number | null>(null);
+  readonly fechaDesdeControl = new FormControl<Date | null>(null);
+  readonly fechaHastaControl = new FormControl<Date | null>(null);
+  readonly anioControl = new FormControl<number | null>(this.hoy.getFullYear());
+  readonly mesControl = new FormControl<number | null>(this.hoy.getMonth() + 1);
 
-  readonly orderByControl = new FormControl<string>('fechaRecepcion');
-  readonly orderDirectionControl = new FormControl<OrdenDireccion>('DESC');
+  readonly orderByControl = new FormControl<string>('id');
+  readonly orderDirectionControl = new FormControl<OrdenDireccion>('ASC');
 
-  /** Totales de la página actual (el backend no devuelve agregados globales todavía). */
-  readonly totalSacos = signal(0);
-  readonly totalBalanzaL = signal(0);
-  readonly totalBalanzaT = signal(0);
-  readonly totalAnticipo = signal(0);
+  private resumenSub?: Subscription;
 
   ngOnInit(): void {
-    this.searchControl.valueChanges
-      .pipe(debounceTime(400), distinctUntilChanged())
-      .subscribe(() => this.reiniciarYcargar());
+    this.periodoModoControl.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((modo) => {
+        // Mes y rango son excluyentes para el backend: al cambiar de modo se
+        // limpia el rango y el mes vuelve a la gestión y mes actuales si
+        // quedó vacío.
+        this.fechaDesdeControl.setValue(null, { emitEvent: false });
+        this.fechaHastaControl.setValue(null, { emitEvent: false });
+        if (modo === 'mes') {
+          if (!this.anioControl.value)
+            this.anioControl.setValue(this.hoy.getFullYear(), {
+              emitEvent: false,
+            });
+          if (!this.mesControl.value)
+            this.mesControl.setValue(this.hoy.getMonth() + 1, {
+              emitEvent: false,
+            });
+        }
+      });
 
-    this.codigoControl.valueChanges
-      .pipe(debounceTime(400), distinctUntilChanged())
-      .subscribe(() => this.reiniciarYcargar());
-
-    this.documentoControl.valueChanges
-      .pipe(debounceTime(400), distinctUntilChanged())
-      .subscribe(() => this.reiniciarYcargar());
-
-    this.estadoControl.valueChanges.subscribe(() => this.reiniciarYcargar());
-    this.codificacionControl.valueChanges.subscribe(() =>
-      this.reiniciarYcargar(),
-    );
-    this.fechaDesdeControl.valueChanges.subscribe(() =>
-      this.reiniciarYcargar(),
-    );
-    this.fechaHastaControl.valueChanges.subscribe(() =>
-      this.reiniciarYcargar(),
-    );
-
-    this.periodoModoControl.valueChanges.subscribe(() => {
-      // Los tres modos son mutuamente excluyentes para el backend: al
-      // cambiar de modo se limpian los campos de los otros dos.
-      this.fechaDesdeControl.setValue(null, { emitEvent: false });
-      this.fechaHastaControl.setValue(null, { emitEvent: false });
-      this.anioControl.setValue(null, { emitEvent: false });
-      this.mesControl.setValue(null, { emitEvent: false });
-      this.semanaControl.setValue(null, { emitEvent: false });
-      this.reiniciarYcargar();
-    });
-    this.anioControl.valueChanges.subscribe(() => this.reiniciarYcargar());
-    this.mesControl.valueChanges.subscribe(() => this.reiniciarYcargar());
-    this.semanaControl.valueChanges.subscribe(() => this.reiniciarYcargar());
-
-    this.orderByControl.valueChanges.subscribe(() => this.reiniciarYcargar());
-    this.orderDirectionControl.valueChanges.subscribe(() =>
-      this.reiniciarYcargar(),
-    );
+    // El orden solo afecta al archivo, no al resumen.
+    merge(
+      this.searchControl.valueChanges,
+      this.estadoControl.valueChanges,
+      this.codificacionControl.valueChanges,
+      this.periodoModoControl.valueChanges,
+      this.fechaDesdeControl.valueChanges,
+      this.fechaHastaControl.valueChanges,
+      this.anioControl.valueChanges,
+      this.mesControl.valueChanges,
+    )
+      .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.cargarResumen());
 
     this.registroMineralService
       .getAllCodificaciones()
       .subscribe((data) => this.codificaciones.set(data));
 
-    this.cargarRegistros();
-  }
-
-  private reiniciarYcargar(): void {
-    this.pageIndex = 0;
-    this.cargarRegistros();
+    this.cargarResumen();
   }
 
   private fechaFiltro(fecha: Date | null): string | undefined {
     return fecha ? formatFechaIso(fecha) : undefined;
   }
 
-  /** 'HH:mm - dd-MM-yyyy', tomando los componentes directo del ISO string. */
-  readonly formatFechaTabla = horaFechaDeIso;
-
-  nombreProveedor(registro: RegistroMineral): string {
-    return nombreProveedorRecepcion(registro);
-  }
-
-  detalleProveedor(registro: RegistroMineral): string {
-    return detalleProveedorRecepcion(registro);
-  }
-
-  formatNumero(valor: number | string | null | undefined): string {
-    return formatNumeroSinCeros(valor);
+  /** Devuelve qué falta para que el período sea válido, o null si está completo. */
+  private validarPeriodo(): string | null {
+    const modo = this.periodoModoControl.value;
+    if (modo === 'fechas')
+      return this.fechaDesdeControl.value || this.fechaHastaControl.value
+        ? null
+        : 'Indica al menos una fecha del rango';
+    if (!this.anioControl.value) return 'Indica la gestión';
+    if (!this.mesControl.value) return 'Elige el mes';
+    return null;
   }
 
   private filtrosActuales(): FiltrosRegistroMineral {
     const filtros: FiltrosRegistroMineral = {
-      page: this.pageIndex + 1,
-      limit: this.pageSize,
+      page: 1,
+      limit: 10,
       busqueda: this.searchControl.value || undefined,
-      codigoOperacion: this.codigoControl.value || undefined,
-      numeroDocumento: this.documentoControl.value || undefined,
       idCodificacion: this.codificacionControl.value ?? undefined,
       idEstado: this.estadoControl.value ?? undefined,
       orderBy:
@@ -221,63 +186,52 @@ export class ReporteRecepcionMineralComponent implements OnInit {
       orderDirection: this.orderDirectionControl.value ?? undefined,
     };
 
-    switch (this.periodoModoControl.value) {
-      case 'mes':
-        filtros.anio = this.anioControl.value ?? undefined;
-        filtros.mes = this.mesControl.value ?? undefined;
-        break;
-      case 'semana':
-        filtros.anio = this.anioControl.value ?? undefined;
-        filtros.semana = this.semanaControl.value ?? undefined;
-        break;
-      default:
-        filtros.fechaDesde = this.fechaFiltro(this.fechaDesdeControl.value);
-        filtros.fechaHasta = this.fechaFiltro(this.fechaHastaControl.value);
+    if (this.periodoModoControl.value === 'mes') {
+      filtros.anio = this.anioControl.value ?? undefined;
+      filtros.mes = this.mesControl.value ?? undefined;
+    } else {
+      filtros.fechaDesde = this.fechaFiltro(this.fechaDesdeControl.value);
+      filtros.fechaHasta = this.fechaFiltro(this.fechaHastaControl.value);
     }
 
     return filtros;
   }
 
-  cargarRegistros(): void {
-    this.loading.set(true);
+  cargarResumen(): void {
+    this.resumenSub?.unsubscribe();
+    const falta = this.validarPeriodo();
+    this.periodoIncompleto.set(falta);
+    if (falta) {
+      this.resumen.set(null);
+      this.cargandoResumen.set(false);
+      return;
+    }
 
-    this.registroMineralService
-      .listarRegistros(this.filtrosActuales())
+    this.cargandoResumen.set(true);
+    this.resumenSub = this.registroMineralService
+      .resumenReporte(this.filtrosActuales())
       .subscribe({
         next: (res) => {
-          this.registros.set(res.data);
-          this.total.set(res.total);
-          this.calcularTotalesPagina(res.data);
-          this.loading.set(false);
+          this.resumen.set(res);
+          this.cargandoResumen.set(false);
         },
         error: () => {
-          this.loading.set(false);
-          this.snackBar.open('No se pudo cargar el reporte', 'Cerrar', {
+          this.resumen.set(null);
+          this.cargandoResumen.set(false);
+          this.snackBar.open('No se pudo calcular el resumen', 'Cerrar', {
             duration: 4000,
           });
         },
       });
   }
 
-  private calcularTotalesPagina(registros: RegistroMineral[]): void {
-    this.totalSacos.set(
-      registros.reduce((acc, r) => acc + (r.numeroSacos ?? 0), 0),
+  /** Solo se descarga con período válido, resumen al día y al menos un registro. */
+  puedeDescargar(): boolean {
+    return (
+      !this.periodoIncompleto() &&
+      !this.cargandoResumen() &&
+      (this.resumen()?.cantidad ?? 0) > 0
     );
-    this.totalBalanzaL.set(
-      registros.reduce((acc, r) => acc + Number(r.balanzaL ?? 0), 0),
-    );
-    this.totalBalanzaT.set(
-      registros.reduce((acc, r) => acc + Number(r.balanzaT ?? 0), 0),
-    );
-    this.totalAnticipo.set(
-      registros.reduce((acc, r) => acc + Number(r.anticipo ?? 0), 0),
-    );
-  }
-
-  onPageChange(event: PageEvent): void {
-    this.pageIndex = event.pageIndex;
-    this.pageSize = event.pageSize;
-    this.cargarRegistros();
   }
 
   toggleOrden(): void {
@@ -288,22 +242,20 @@ export class ReporteRecepcionMineralComponent implements OnInit {
 
   limpiarFiltros(): void {
     this.searchControl.setValue('', { emitEvent: false });
-    this.codigoControl.setValue('', { emitEvent: false });
-    this.documentoControl.setValue('', { emitEvent: false });
     this.estadoControl.setValue(null, { emitEvent: false });
     this.codificacionControl.setValue(null, { emitEvent: false });
-    this.periodoModoControl.setValue('fechas', { emitEvent: false });
+    this.periodoModoControl.setValue('mes', { emitEvent: false });
     this.fechaDesdeControl.setValue(null, { emitEvent: false });
     this.fechaHastaControl.setValue(null, { emitEvent: false });
-    this.anioControl.setValue(null, { emitEvent: false });
-    this.mesControl.setValue(null, { emitEvent: false });
-    this.semanaControl.setValue(null, { emitEvent: false });
-    this.orderByControl.setValue('fechaRecepcion', { emitEvent: false });
-    this.orderDirectionControl.setValue('DESC', { emitEvent: false });
-    this.reiniciarYcargar();
+    this.anioControl.setValue(this.hoy.getFullYear(), { emitEvent: false });
+    this.mesControl.setValue(this.hoy.getMonth() + 1, { emitEvent: false });
+    this.orderByControl.setValue('id', { emitEvent: false });
+    this.orderDirectionControl.setValue('ASC', { emitEvent: false });
+    this.cargarResumen();
   }
 
   exportarExcel(): void {
+    if (!this.puedeDescargar()) return;
     this.exportando.set(true);
     this.registroMineralService
       .exportarExcel(this.filtrosActuales())
@@ -324,7 +276,41 @@ export class ReporteRecepcionMineralComponent implements OnInit {
       });
   }
 
+  /** Reporte completo (todos los datos de la recepción), en Excel o PDF. */
+  exportarCompleto(formato: 'excel' | 'pdf'): void {
+    if (!this.puedeDescargar()) return;
+    this.exportandoCompleto.set(formato);
+    const descarga =
+      formato === 'excel'
+        ? this.registroMineralService.exportarReporteCompletoExcel(
+            this.filtrosActuales(),
+          )
+        : this.registroMineralService.exportarReporteCompletoPdf(
+            this.filtrosActuales(),
+          );
+    descarga.subscribe({
+      next: (blob) => {
+        this.exportandoCompleto.set(null);
+        descargarBlob(
+          blob,
+          `recepcion-mineral-completo-${formatFechaIso(ahoraServidor())}.${
+            formato === 'excel' ? 'xlsx' : 'pdf'
+          }`,
+        );
+      },
+      error: () => {
+        this.exportandoCompleto.set(null);
+        this.snackBar.open(
+          `No se pudo generar el ${formato === 'excel' ? 'Excel' : 'PDF'} completo`,
+          'Cerrar',
+          { duration: 4000 },
+        );
+      },
+    });
+  }
+
   exportarPdf(): void {
+    if (!this.puedeDescargar()) return;
     this.exportandoPdf.set(true);
     this.registroMineralService
       .exportarReportePdf(this.filtrosActuales())

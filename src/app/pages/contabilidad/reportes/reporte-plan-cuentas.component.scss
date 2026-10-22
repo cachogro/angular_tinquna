@@ -189,3 +189,30 @@
     flex: 1 1 100%;
   }
 }
+
+/* Árbol del plan de cuentas: grupos en negrita, clases resaltadas. */
+.rd-codigo {
+  font-family: monospace;
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.rd-nivel-1 td {
+  font-weight: 700;
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+}
+
+.rd-nivel-2 td,
+.rd-nivel-3 td {
+  font-weight: 700;
+}
+
+.rd-nivel-4 td {
+  font-weight: 600;
+}
+
+.rd-subtitulo {
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}

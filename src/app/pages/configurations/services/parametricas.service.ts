@@ -9,6 +9,7 @@ import {
   ActualizarCotizacionRequest,
   ActualizarEscalaPrecioRequest,
   Caja,
+  CambioEstadoPlanCuentasResponse,
   Cliente,
   ClientesPaginados,
   Codificacion,
@@ -798,8 +799,8 @@ export class ParametricasService {
 
   private cuentasPlan$?: Observable<PlanCuentas[]>;
 
-  /** Catálogo cacheado de cuentas del plan de cuentas (categoría contable del recibo).
-   *  Trae todos; filtrar por `esEgreso` según el tipo de recibo. */
+  /** Catálogo cacheado: solo cuentas imputables (tipo D) activas, ordenadas por código.
+   *  Filtrar por `esEgreso` según el tipo de recibo. */
   obtenerCuentasPlan(): Observable<PlanCuentas[]> {
     if (!this.cuentasPlan$) {
       this.cuentasPlan$ = this.http
@@ -881,9 +882,12 @@ export class ParametricasService {
       .pipe(tap(() => this.refrescarCuentasPlan()));
   }
 
-  cambiarEstadoPlanCuentas(id: number, activo: boolean): Observable<PlanCuentas> {
+  cambiarEstadoPlanCuentas(
+    id: number,
+    activo: boolean,
+  ): Observable<CambioEstadoPlanCuentasResponse> {
     return this.http
-      .patch<PlanCuentas>(`${this.planCuentasUrl}/cambiar_estado/${id}`, { activo })
+      .patch<CambioEstadoPlanCuentasResponse>(`${this.planCuentasUrl}/cambiar_estado/${id}`, { activo })
       .pipe(tap(() => this.refrescarCuentasPlan()));
   }
 

@@ -41,6 +41,8 @@ import {
 } from './traspaso-detalle-dialog/traspaso-detalle-dialog.component';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+import { PlanCuentaPipe } from '../../../shared/pipes/plan-cuenta.pipe';
 
 interface CuentaOpcion {
   idCuenta: number;
@@ -54,6 +56,8 @@ interface CuentaOpcion {
   selector: 'app-traspaso-list',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
+    EnteroInputDirective,
     CommonModule,
     FormsModule,
     MatCardModule,

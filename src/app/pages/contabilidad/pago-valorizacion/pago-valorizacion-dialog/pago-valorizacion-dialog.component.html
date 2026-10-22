@@ -53,13 +53,13 @@
       <span>
         {{ pago.formaPago?.nombre || 'Efectivo' }}
         @if (pago.nroComprobante) { · N° {{ pago.nroComprobante }} }
-        @if (pago.planCuentas) { · {{ pago.planCuentas.nombre }} }
+        @if (pago.planCuentas) { · {{ pago.planCuentas | planCuenta }} }
       </span>
     </div>
     }
     @if (medios(pago).length && pago.planCuentas) {
     <div class="pv-linea">
-      <span>Plan de cuentas: {{ pago.planCuentas.nombre }}</span>
+      <span>Plan de cuentas: {{ pago.planCuentas | planCuenta }}</span>
     </div>
     }
     }
@@ -157,7 +157,7 @@
 
       <mat-form-field appearance="outline" class="pv-fila__monto">
         <mat-label>Monto (Bs)</mat-label>
-        <input matInput appMonto formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (fila.get('monto')?.hasError('required') && fila.get('monto')?.touched) {
         <mat-error>Obligatorio</mat-error>
         } @else if (fila.get('monto')?.hasError('pattern') && fila.get('monto')?.touched) {

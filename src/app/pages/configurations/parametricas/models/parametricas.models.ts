@@ -94,6 +94,8 @@ export interface CrearCotizacionRequest {
   idMineral: number;
   cotizacionMineralDolares: number;
   fechaVigenciaFinal: string;
+  /** Solo cotizaciones pasadas (migración): inicio del rango, "YYYY-MM-DD". */
+  fechaVigenciaInicial?: string;
 }
 
 /** No se permite cambiar idMineral ni fechaVigenciaInicial.
@@ -610,10 +612,8 @@ export interface KardexSubcuenta {
   activo?: boolean;
 }
 
-/** parametrica.plan_cuentas — categoría contable del recibo.
- *  `esEgreso: true` → se ofrece en recibos de EGRESO; `false` → en INGRESO. */
-/** Cómo cuenta un destino en la ganancia estimada del dashboard: no todo lo
- *  que sale es gasto ni todo lo que entra es ganancia. */
+/** Cómo cuenta una subcuenta en la ganancia estimada del dashboard: no todo
+ *  lo que sale es gasto ni todo lo que entra es ganancia. */
 export type CategoriaPlanCuentas =
   | 'GASTO_OPERATIVO'
   | 'SUELDOS'
@@ -629,20 +629,17 @@ export interface CategoriaPlanCuentasOpcion {
   nombre: string;
   /** Qué hace en la ganancia estimada. */
   efecto: string;
-  /** Se ofrece para destinos de egreso, de ingreso, o ambos. */
-  paraEgreso: boolean;
-  paraIngreso: boolean;
 }
 
 export const CATEGORIAS_PLAN_CUENTAS: ReadonlyArray<CategoriaPlanCuentasOpcion> = [
-  { valor: 'GASTO_OPERATIVO', nombre: 'Gasto operativo', efecto: 'Resta de la ganancia', paraEgreso: true, paraIngreso: false },
-  { valor: 'SUELDOS', nombre: 'Sueldos', efecto: 'Resta de la ganancia', paraEgreso: true, paraIngreso: false },
-  { valor: 'OTRO_INGRESO', nombre: 'Otro ingreso', efecto: 'Suma a la ganancia', paraEgreso: false, paraIngreso: true },
-  { valor: 'COMPRA_MINERAL', nombre: 'Compra de mineral', efecto: 'No cuenta: ya está en lo invertido de cada lote', paraEgreso: true, paraIngreso: false },
-  { valor: 'VENTA_MINERAL', nombre: 'Venta de mineral', efecto: 'No cuenta: ya está en la liquidación de cada lote', paraEgreso: false, paraIngreso: true },
-  { valor: 'INVERSION', nombre: 'Inversión (activos)', efecto: 'No cuenta: terrenos, vehículos, equipos', paraEgreso: true, paraIngreso: true },
-  { valor: 'PRESTAMO_ANTICIPO', nombre: 'Préstamo o anticipo', efecto: 'No cuenta: dinero que debe volver', paraEgreso: true, paraIngreso: true },
-  { valor: 'FINANCIERO', nombre: 'Financiero', efecto: 'No cuenta: bancos, deudas, cambios de cheque', paraEgreso: true, paraIngreso: true },
+  { valor: 'GASTO_OPERATIVO', nombre: 'Gasto operativo', efecto: 'Resta de la ganancia (lo que sale menos lo que se reintegra)' },
+  { valor: 'SUELDOS', nombre: 'Sueldos', efecto: 'Resta de la ganancia' },
+  { valor: 'OTRO_INGRESO', nombre: 'Otro ingreso', efecto: 'Suma a la ganancia' },
+  { valor: 'COMPRA_MINERAL', nombre: 'Compra de mineral', efecto: 'No cuenta: ya está en lo invertido de cada lote' },
+  { valor: 'VENTA_MINERAL', nombre: 'Venta de mineral', efecto: 'No cuenta: ya está en la liquidación de cada lote' },
+  { valor: 'INVERSION', nombre: 'Inversión (activos)', efecto: 'No cuenta: terrenos, vehículos, equipos' },
+  { valor: 'PRESTAMO_ANTICIPO', nombre: 'Préstamo o anticipo', efecto: 'No cuenta: dinero que debe volver' },
+  { valor: 'FINANCIERO', nombre: 'Financiero', efecto: 'No cuenta: caja, bancos, deudas, impuestos por pagar' },
 ];
 
 export function nombreCategoriaPlanCuentas(categoria: string | null | undefined): string {
@@ -652,12 +649,49 @@ export function nombreCategoriaPlanCuentas(categoria: string | null | undefined)
   );
 }
 
-export interface PlanCuentas {
+/** R = resumen (agrupa, niveles 1-4, con subcuentas); D = imputable, sin
+ *  subcuentas: nivel 5, o nivel 4 cuando la persona la da el kardex (p. ej.
+ *  110205 ANTICIPOS PROVEEDORES MINERAL SACOS). */
+export type TipoPlanCuentas = 'R' | 'D';
+/** D = deudora, H = acreedora. */
+export type NaturalezaPlanCuentas = 'D' | 'H';
+
+/** Dígitos que agrega cada nivel al código del padre (1, 11, 1101, 110101, 110101001). */
+export const DIGITOS_POR_NIVEL_PLAN_CUENTAS: Record<number, number> = { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3 };
+export const NIVEL_MAXIMO_PLAN_CUENTAS = 5;
+/** Desde este nivel una cuenta puede ser imputable. */
+export const NIVEL_MINIMO_DETALLE_PLAN_CUENTAS = 4;
+
+export const NOMBRES_NIVEL_PLAN_CUENTAS: Record<number, string> = {
+  1: 'Clase',
+  2: 'Grupo',
+  3: 'Subgrupo',
+  4: 'Cuenta',
+  5: 'Subcuenta',
+};
+
+/** Lo mínimo de una cuenta para mostrarla (como llega dentro de un movimiento). */
+export interface PlanCuentasResumen {
   id: number;
-  /** Único (sin distinguir mayúsculas); repetido -> 409. */
+  codigo: string;
   nombre: string;
-  esEgreso: boolean;
-  categoria: CategoriaPlanCuentas;
+}
+
+/** Plan de cuentas contable jerárquico. El catálogo (sin `todos`) trae solo
+ *  las imputables (tipo D) activas con su `padre`; la administración trae el
+ *  árbol completo. Una cuenta imputable sirve para ingresos y egresos: la
+ *  dirección la da el movimiento. */
+export interface PlanCuentas extends PlanCuentasResumen {
+  nivel: number;
+  tipo: TipoPlanCuentas;
+  naturaleza: NaturalezaPlanCuentas;
+  /** null solo en las clases (nivel 1). */
+  idPadre: number | null;
+  /** Solo en el catálogo de imputables: la cuenta de nivel 4 a la que pertenece. */
+  padre?: PlanCuentasResumen | null;
+  idCuentaAitb: number | null;
+  /** Solo en cuentas de detalle; null en las de resumen. */
+  categoria: CategoriaPlanCuentas | null;
   activo?: boolean;
   usuarioRegistro?: string | null;
   usuarioUltimaModificacion?: string | null;
@@ -665,11 +699,46 @@ export interface PlanCuentas {
   fechaUltimaModificacion?: string | null;
 }
 
+/** "110204001 Eraldio Francisco Vargas" — cómo se muestra una cuenta en todo el sistema. */
+export function textoPlanCuentas(
+  cuenta: Pick<PlanCuentasResumen, 'codigo' | 'nombre'> | null | undefined,
+): string {
+  if (!cuenta) return '';
+  return cuenta.codigo ? `${cuenta.codigo} ${cuenta.nombre}` : cuenta.nombre;
+}
+
+/** Búsqueda de los campos de plan de cuentas: por código (110204...), por
+ *  nombre o por el nombre de su grupo ("anticipos" trae a los proveedores). */
+export function filtrarPlanCuentas<T extends PlanCuentas>(
+  lista: T[],
+  texto: string | null | undefined,
+): T[] {
+  const buscado = (texto ?? '').trim().toLowerCase();
+  if (!buscado) return lista;
+  return lista.filter(
+    (c) =>
+      c.codigo.startsWith(buscado) ||
+      c.nombre.toLowerCase().includes(buscado) ||
+      !!c.padre?.nombre.toLowerCase().includes(buscado),
+  );
+}
+
+/** Sin `id` crea una subcuenta de `idPadre`; con `id` actualiza (el padre no cambia). */
 export interface GuardarPlanCuentasRequest {
   id?: number;
+  idPadre?: number;
   nombre: string;
-  esEgreso: boolean;
-  categoria: CategoriaPlanCuentas;
+  naturaleza?: NaturalezaPlanCuentas;
+  /** Solo decide en el nivel 4: R = con subcuentas, D = imputable sin subcuentas. */
+  tipo?: TipoPlanCuentas;
+  categoria?: CategoriaPlanCuentas;
+  idCuentaAitb?: number | null;
+}
+
+export interface CambioEstadoPlanCuentasResponse {
+  cuenta: PlanCuentas;
+  /** En una cuenta de resumen el cambio se aplica a toda su rama. */
+  cuentasAfectadas: number;
 }
 
 // ==========================================================

@@ -40,6 +40,8 @@ import { PlanillaService } from '../../services/planilla.service';
 import { fechaFmt, formatFechaIso, num } from '../../components/personal-interno.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 export interface PersonalPlanillaDialogData {
   idPersona?: string | null;
   /** Solo la persona de `idPersona`, sin la lista lateral (desde el listado de personal interno). */
@@ -63,6 +65,8 @@ interface FilaAsistencia {
   selector: 'app-personal-planilla-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
+    MontoInputDirective,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,

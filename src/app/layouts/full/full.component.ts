@@ -16,6 +16,7 @@ import { filter } from 'rxjs/operators';
 import { NavigationEnd, Router } from '@angular/router';
 import { RouterModule } from '@angular/router';
 import { MaterialModule } from 'src/app/material.module';
+import { PieFirmaComponent } from 'src/app/shared/components/pie-firma/pie-firma.component';
 
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { TablerIconsModule } from 'angular-tabler-icons';
@@ -47,6 +48,7 @@ const TABLET_VIEW = 'screen and (min-width: 769px) and (max-width: 1024px)';
 @Component({
   selector: 'app-full',
   imports: [
+    PieFirmaComponent,
     RouterModule,
     AppNavItemComponent,
     MaterialModule,

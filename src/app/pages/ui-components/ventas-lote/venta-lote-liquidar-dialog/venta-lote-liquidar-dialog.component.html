@@ -11,7 +11,7 @@
   <form [formGroup]="form" class="vl-form">
     <mat-form-field appearance="outline">
       <mat-label>Monto neto ({{ simbolo }})</mat-label>
-      <input matInput appMonto formControlName="montoVenta" />
+      <input matInput appMonto="2" formControlName="montoVenta" />
       @if (f.montoVenta.hasError('required') && f.montoVenta.touched) {
       <mat-error>Obligatorio</mat-error>
       } @else if (f.montoVenta.hasError('pattern') && f.montoVenta.touched) {

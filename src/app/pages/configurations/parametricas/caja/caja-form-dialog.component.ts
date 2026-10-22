@@ -30,6 +30,7 @@ import { ParametricaDialogShellComponent } from '../shared/parametrica-dialog-sh
 import { Caja } from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 
 /** Mayúsculas, letras (con acentos/ñ), números, espacios y . - */
 const CHARSET_NOMBRE = /^[A-ZÁÉÍÓÚÑÜ0-9 .\-]*$/;
@@ -39,6 +40,7 @@ const CARACTERES_INVALIDOS_NOMBRE = /[^A-ZÁÉÍÓÚÑÜ0-9 .\-]/g;
   selector: 'app-caja-form-dialog',
   standalone: true,
   imports: [
+    MontoInputDirective,
     FechaInputDirective,
     CommonModule,
     ReactiveFormsModule,

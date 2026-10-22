@@ -10,6 +10,7 @@ import {
   GuardarRegistroMineralRequest,
   RegistroMineral,
   RegistrosMineralPaginados,
+  ResumenReporteRecepcion,
 } from '../models/registro-mineral.models';
 
 @Injectable({ providedIn: 'root' })
@@ -44,6 +45,16 @@ export class RegistroMineralService {
     );
   }
 
+  /** Totales de todo el rango filtrado, con los mismos filtros que el Excel/PDF. */
+  resumenReporte(
+    filtros: FiltrosRegistroMineral,
+  ): Observable<ResumenReporteRecepcion> {
+    return this.http.get<ResumenReporteRecepcion>(
+      `${this.baseUrl}/recepcion_mineral/reporte_resumen`,
+      { params: aHttpParams(filtros) },
+    );
+  }
+
   /** Descarga el Excel del listado con los filtros actuales (todas las páginas que apliquen, según el backend). */
   exportarExcel(filtros: FiltrosRegistroMineral): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/recepcion_mineral/excel`, {
@@ -58,6 +69,22 @@ export class RegistroMineralService {
       params: aHttpParams(filtros),
       responseType: 'blob',
     });
+  }
+
+  /** Excel completo: todos los datos de la recepción (menos balanza T), mismos filtros. */
+  exportarReporteCompletoExcel(filtros: FiltrosRegistroMineral): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/recepcion_mineral/reporte_completo_excel`,
+      { params: aHttpParams(filtros), responseType: 'blob' },
+    );
+  }
+
+  /** PDF completo (oficio horizontal) con los mismos datos que el Excel completo. */
+  exportarReporteCompletoPdf(filtros: FiltrosRegistroMineral): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/recepcion_mineral/reporte_completo_pdf`,
+      { params: aHttpParams(filtros), responseType: 'blob' },
+    );
   }
 
   cambiarEstado(id: string, idEstado: number): Observable<RegistroMineral> {

@@ -19,6 +19,17 @@ export const ConfiguracionesRoutes: Routes = [
       },
 
       {
+        // Página propia (no diálogo): el plan de cuentas tiene cientos de cuentas.
+        path: 'plan-cuentas',
+        canActivate: [permisoGuard],
+        data: { permisos: [PERMISO.PARAMETRICAS] },
+        loadComponent: () =>
+          import('./plan-cuentas/plan-cuentas.component').then(
+            (m) => m.PlanCuentasComponent,
+          ),
+      },
+
+      {
         path: 'gestion-usuarios',
         canActivate: [permisoGuard],
         data: { permisos: [PERMISO.USUARIOS] }, // solo administrador

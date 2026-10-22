@@ -8,11 +8,11 @@ import { ReactiveFormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { MarcaLogoComponent } from 'src/app/shared/components/marca-logo/marca-logo.component';
-
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { PieFirmaComponent } from 'src/app/shared/components/pie-firma/pie-firma.component';
 @Component({
   selector: 'app-side-login',
   imports: [
+    PieFirmaComponent,
     RouterModule,
     MaterialModule,
     FormsModule,
@@ -27,7 +27,6 @@ export class AppSideLoginComponent {
   loading = false;
   errorMessage: string | null = null;
   hidePassword = true;
-  readonly anio = ahoraServidor().getFullYear();
   /** Escalas de las curvas de nivel del panel de marca. */
   readonly curvas = [0.35, 0.6, 0.85, 1.1, 1.35, 1.6, 1.85, 2.1, 2.4, 2.7, 3];
 

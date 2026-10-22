@@ -1,0 +1,266 @@
+<mat-card class="cardWithShadow theme-card">
+  <mat-card-header>
+    <div class="encabezado">
+      <button mat-icon-button routerLink="/configuraciones/parametricas" [queryParams]="{ tab: 'contabilidad' }"
+        matTooltip="Volver a Paramétricas">
+        <mat-icon>arrow_back</mat-icon>
+      </button>
+      <div>
+        <mat-card-title class="m-b-0">Plan de Cuentas</mat-card-title>
+        <mat-card-subtitle class="m-b-0">
+          {{ totales().total }} cuentas · {{ totales().imputables }} imputables
+          @if (totales().bajas) { · {{ totales().bajas }} dadas de baja }
+        </mat-card-subtitle>
+      </div>
+      <span class="espaciador"></span>
+      <button mat-flat-button color="primary" type="button" (click)="nuevaSubcuenta(seleccionada()?.tipo === 'R' ? seleccionada() : null)">
+        <mat-icon>add</mat-icon> Nueva cuenta
+      </button>
+    </div>
+  </mat-card-header>
+
+  <mat-card-content class="b-t-1">
+    <div class="pc-layout">
+
+      <!-- ==================== ÁRBOL ==================== -->
+      <section class="pc-arbol">
+        <div class="filtros">
+          <mat-form-field appearance="outline" class="filtro-texto" subscriptSizing="dynamic">
+            <mat-label>Buscar</mat-label>
+            <mat-icon matPrefix>search</mat-icon>
+            <input matInput [value]="filtroTexto()" (input)="filtroTexto.set($any($event.target).value)"
+              placeholder="Código o nombre" />
+            @if (filtroTexto()) {
+            <button matSuffix mat-icon-button type="button" (click)="filtroTexto.set('')" matTooltip="Limpiar">
+              <mat-icon>close</mat-icon>
+            </button>
+            }
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" class="filtro-clase" subscriptSizing="dynamic">
+            <mat-label>Clase</mat-label>
+            <mat-select [value]="filtroClase()" (selectionChange)="filtroClase.set($event.value)">
+              <mat-option value="">Todas</mat-option>
+              @for (c of clases(); track c.id) {
+              <mat-option [value]="c.codigo">{{ c.codigo }} · {{ c.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <mat-checkbox [checked]="mostrarInactivas()" (change)="mostrarInactivas.set($event.checked)">
+            Mostrar dadas de baja
+          </mat-checkbox>
+
+          <span class="espaciador"></span>
+          <button mat-icon-button type="button" (click)="expandirTodo()" [disabled]="!!filtroTexto()" matTooltip="Expandir todo">
+            <mat-icon>unfold_more</mat-icon>
+          </button>
+          <button mat-icon-button type="button" (click)="contraerTodo()" [disabled]="!!filtroTexto()" matTooltip="Contraer todo">
+            <mat-icon>unfold_less</mat-icon>
+          </button>
+        </div>
+
+        <div class="tabla-scroll">
+          <table class="tabla-arbol">
+            <thead>
+              <tr>
+                <th class="col-codigo">Código</th>
+                <th>Descripción de la cuenta</th>
+                <th class="col-corta">Tipo</th>
+                <th class="col-corta">Saldo</th>
+                <th class="col-uso">Categoría</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of filas(); track row.id) {
+              <tr [class]="'nivel-' + row.nivel" [class.fila-inactiva]="row.activo === false"
+                [class.fila-seleccionada]="seleccionadaId() === row.id"
+                [class.fila-padre]="modo() === 'nuevo' && padreId() === row.id"
+                (click)="seleccionar(row)">
+                <td class="col-codigo">
+                  <span class="sangria" [style.padding-left.px]="(row.nivel - 1) * 16">
+                    @if (cantidadHijos(row)) {
+                    <button mat-icon-button type="button" class="btn-arbol" [disabled]="!!filtroTexto()"
+                      (click)="alternar(row, $event)">
+                      <mat-icon>{{ estaContraida(row) && !filtroTexto() ? 'chevron_right' : 'expand_more' }}</mat-icon>
+                    </button>
+                    } @else {
+                    <span class="btn-arbol-vacio"></span>
+                    }
+                    {{ row.codigo }}
+                  </span>
+                </td>
+                <td [style.padding-left.px]="8 + (row.nivel - 1) * 16">
+                  {{ row.nombre }}
+                  @if (row.tipo === 'R' && estaContraida(row) && !filtroTexto()) {
+                  <span class="conteo">({{ cantidadHijos(row) }})</span>
+                  }
+                </td>
+                <td class="col-corta">
+                  <span class="chip" [class.chip--detalle]="row.tipo === 'D'">{{ row.tipo }}</span>
+                </td>
+                <td class="col-corta">{{ row.naturaleza }}</td>
+                <td class="col-uso">
+                  @if (row.tipo === 'D') {
+                  {{ nombreCategoria(row.categoria) }}
+                  }
+                </td>
+              </tr>
+              }
+            </tbody>
+          </table>
+
+          @if (cargando) {
+          <p class="sin-datos">Cargando plan de cuentas...</p>
+          } @else if (filas().length === 0) {
+          <p class="sin-datos">No hay cuentas que coincidan.</p>
+          }
+        </div>
+      </section>
+
+      <!-- ==================== PANEL ==================== -->
+      <aside class="pc-panel">
+
+        @if (modo() === 'ver') {
+          @if (seleccionada(); as c) {
+          <div class="panel-titulo">
+            <span class="panel-codigo">{{ c.codigo }}</span>
+            <span class="badge" [class.badge--vigente]="c.activo !== false" [class.badge--vencida]="c.activo === false">
+              {{ c.activo !== false ? 'Activa' : 'Baja' }}
+            </span>
+          </div>
+          <h3 class="panel-nombre">{{ c.nombre }}</h3>
+
+          @if (rutaSeleccionada().length) {
+          <ol class="ruta">
+            @for (a of rutaSeleccionada(); track a.id) {
+            <li><span class="ruta-codigo">{{ a.codigo }}</span> {{ a.nombre }}</li>
+            }
+          </ol>
+          }
+
+          <dl class="datos">
+            <dt>Nivel</dt>
+            <dd>{{ c.nivel }} · {{ nombresNivel[c.nivel] }}</dd>
+            <dt>Tipo</dt>
+            <dd>{{ c.tipo === 'D' ? 'D · Detalle (imputable en movimientos)' : 'R · Resumen (solo agrupa)' }}</dd>
+            <dt>Naturaleza</dt>
+            <dd>{{ c.naturaleza === 'D' ? 'D · Deudora' : 'H · Acreedora' }}</dd>
+            @if (c.tipo === 'D') {
+            <dt>Categoría</dt>
+            <dd>{{ nombreCategoria(c.categoria) }}</dd>
+            } @else {
+            <dt>Subcuentas</dt>
+            <dd>{{ cantidadHijos(c) }}</dd>
+            }
+          </dl>
+
+          <div class="panel-acciones">
+            @if (c.tipo === 'R') {
+            <button mat-flat-button color="primary" type="button" [disabled]="c.activo === false"
+              (click)="nuevaSubcuenta(c)">
+              <mat-icon>add_circle_outline</mat-icon> Nueva subcuenta
+            </button>
+            }
+            <button mat-stroked-button type="button" (click)="editar(c)">
+              <mat-icon>edit</mat-icon> Editar
+            </button>
+            <button mat-stroked-button type="button" [color]="c.activo !== false ? 'warn' : 'primary'"
+              (click)="cambiarEstado(c)">
+              <mat-icon>{{ c.activo !== false ? 'toggle_off' : 'toggle_on' }}</mat-icon>
+              {{ c.activo !== false ? 'Dar de baja' : 'Reactivar' }}
+            </button>
+          </div>
+          } @else {
+          <div class="panel-vacio">
+            <mat-icon>account_tree</mat-icon>
+            <p>Seleccione una cuenta del árbol para ver su detalle, agregarle subcuentas, editarla o darla de baja.</p>
+            <p class="ayuda">El código lo asigna el sistema (código del padre + correlativo). Solo las cuentas imputables (D) se usan en movimientos; a quién corresponde lo dice el kardex o la contraparte, no una subcuenta por persona.</p>
+          </div>
+          }
+        } @else {
+        <!-- ===== Alta / edición ===== -->
+        <h3 class="panel-nombre">{{ modoEdicion ? 'Editar cuenta' : 'Nueva cuenta' }}</h3>
+
+        <form [formGroup]="form" (ngSubmit)="guardar()" class="cuenta-form">
+          <mat-form-field appearance="outline">
+            <mat-label>Cuenta padre</mat-label>
+            <input matInput [matAutocomplete]="autoPadre" [value]="modoEdicion ? textoCuenta(padreDeSeleccionada()) : textoPadre()"
+              [disabled]="modoEdicion" (input)="textoPadre.set($any($event.target).value)"
+              placeholder="Código o nombre, ej: 110204" />
+            <mat-autocomplete #autoPadre="matAutocomplete" [displayWith]="textoCuenta"
+              (optionSelected)="nuevaSubcuenta($event.option.value)">
+              @for (c of padresDisponibles(); track c.id) {
+              <mat-option [value]="c"><span class="opcion-codigo">{{ c.codigo }}</span> {{ c.nombre }}</mat-option>
+              }
+            </mat-autocomplete>
+            @if (modoEdicion) {
+            <mat-hint>El padre no se cambia al editar</mat-hint>
+            }
+          </mat-form-field>
+
+          @if (codigoPrevisto) {
+          <div class="codigo-previsto">
+            <span class="codigo-previsto__etiqueta">{{ modoEdicion ? 'Código' : 'Código a asignar' }}</span>
+            <span class="codigo-previsto__valor">{{ codigoPrevisto }}</span>
+            <span class="codigo-previsto__nivel">
+              Nivel {{ nivelFormulario }} · {{ nombresNivel[nivelFormulario!] }}{{ esImputable ? ' (imputable)' : ' (resumen)' }}
+            </span>
+          </div>
+          }
+
+          <mat-form-field appearance="outline">
+            <mat-label>Nombre</mat-label>
+            <input matInput formControlName="nombre" maxlength="150" placeholder="Ej: Juan Perez Mamani" />
+            @if (form.get('nombre')?.hasError('required')) {
+            <mat-error>El nombre es obligatorio</mat-error>
+            } @else if (form.get('nombre')?.hasError('minlength')) {
+            <mat-error>Mínimo 3 caracteres</mat-error>
+            }
+          </mat-form-field>
+
+          @if (eligeTipo) {
+          <mat-form-field appearance="outline">
+            <mat-label>Tipo de cuenta</mat-label>
+            <mat-select formControlName="tipo">
+              <mat-option value="R">Con subcuentas (resumen)</mat-option>
+              <mat-option value="D">Imputable, sin subcuentas</mat-option>
+            </mat-select>
+            <mat-hint>Imputable: la persona la da el kardex (p. ej. anticipos a proveedores)</mat-hint>
+          </mat-form-field>
+          }
+
+          <mat-form-field appearance="outline">
+            <mat-label>Naturaleza (saldo)</mat-label>
+            <mat-select formControlName="naturaleza">
+              <mat-option value="D">D · Deudora</mat-option>
+              <mat-option value="H">H · Acreedora</mat-option>
+            </mat-select>
+            <mat-hint>Por defecto la del padre</mat-hint>
+          </mat-form-field>
+
+          @if (esImputable) {
+          <mat-form-field appearance="outline">
+            <mat-label>Categoría (ganancia estimada)</mat-label>
+            <mat-select formControlName="categoria">
+              @for (c of categoriasDisponibles; track c.valor) {
+              <mat-option [value]="c.valor">{{ c.nombre }}</mat-option>
+              }
+            </mat-select>
+            <mat-hint>{{ efectoCategoria }}</mat-hint>
+          </mat-form-field>
+          }
+        </form>
+
+        <div class="panel-acciones">
+          <button mat-stroked-button type="button" (click)="cancelar()" [disabled]="guardando">Cancelar</button>
+          <button mat-flat-button color="primary" type="button" (click)="guardar()"
+            [disabled]="guardando || (!modoEdicion && !padre())">
+            {{ modoEdicion ? 'Actualizar' : 'Guardar' }}
+          </button>
+        </div>
+        }
+      </aside>
+    </div>
+  </mat-card-content>
+</mat-card>

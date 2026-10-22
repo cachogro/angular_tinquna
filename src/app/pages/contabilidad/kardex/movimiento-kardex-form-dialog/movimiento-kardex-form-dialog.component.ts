@@ -39,6 +39,8 @@ import { PersonaCI } from '../../../configurations/models/persona.models';
 import {
   CuentaFinanciera,
   PlanCuentas,
+  filtrarPlanCuentas,
+  textoPlanCuentas,
   EntidadFinanciera,
   FormaPago,
   KardexSubcuenta,
@@ -181,34 +183,19 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     return this.form.controls;
   }
 
-  /** Plan de cuentas según el signo de la línea: DEBE (anticipo, sale plata)
-   *  → `esEgreso === true`; HABER (pago/descuento, se recupera) → `false`.
-   *  Vacío hasta elegir DEBE/HABER. */
+  /** Todas las cuentas imputables: el signo lo da DEBE/HABER de la línea. */
   get cuentasPlanFiltrados(): PlanCuentas[] {
-    if (this.f.tipo.value === 'DEBE') {
-      return this.cuentasPlan().filter((d) => d.esEgreso);
-    }
-    if (this.f.tipo.value === 'HABER') {
-      return this.cuentasPlan().filter((d) => !d.esEgreso);
-    }
-    return [];
+    return this.cuentasPlan();
   }
 
-  displayPlanCuentas = (v: PlanCuentasControlValue): string => {
-    if (!v) return '';
-    return typeof v === 'string' ? v : v.nombre;
-  };
+  displayPlanCuentas = (v: PlanCuentasControlValue): string =>
+    !v ? '' : typeof v === 'string' ? v : textoPlanCuentas(v);
 
-  /** Opciones del autocomplete de plan de cuentas según lo tecleado. */
+  /** Opciones del autocomplete por código, nombre o grupo; con una cuenta ya
+   *  elegida se muestran todas. */
   cuentasPlanOpciones(): PlanCuentas[] {
     const v = this.f.planCuentas.value;
-    const texto = (typeof v === 'string' ? v : v ? v.nombre : '')
-      .trim()
-      .toLowerCase();
-    const lista = this.cuentasPlanFiltrados;
-    return texto
-      ? lista.filter((d) => d.nombre.toLowerCase().includes(texto))
-      : lista;
+    return filtrarPlanCuentas(this.cuentasPlanFiltrados, typeof v === 'string' ? v : '');
   }
 
   private formaPagoSeleccionada(): FormaPago | undefined {
@@ -328,16 +315,6 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     return Math.round(monto * this.tipoCambio() * 100) / 100;
   }
 
-  restringirEntradaNumerica(event: KeyboardEvent): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    if (event.ctrlKey || event.metaKey || event.key.length > 1) return;
-    if (event.key === '.') {
-      if (target.value.includes('.')) event.preventDefault();
-      return;
-    }
-    if (!/^\d$/.test(event.key)) event.preventDefault();
-  }
 
   etiquetaCuenta(c: CuentaFinanciera): string {
     return `${c.numeroCuenta} · ${SIMBOLO_MONEDA[c.moneda]}${c.alias ? ` · ${c.alias}` : ''}`;
@@ -663,7 +640,7 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
       error: async (err) => {
         this.snackBar.open(
           (await mensajeErrorBlob(err)) ??
-            'El pago se registró, pero no se pudo abrir el PDF del recibo. Imprimilo desde Recibos.',
+            'El pago se registró, pero no se pudo abrir el PDF del recibo. Imprímelo desde Recibos.',
           'Cerrar',
           { duration: 6000 },
         );

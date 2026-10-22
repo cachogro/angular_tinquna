@@ -55,7 +55,7 @@ export interface Paginado<T> {
 // ==========================================================
 
 /** diario = ese día; semanal = su semana de lunes a domingo; mensual = su mes. */
-export type PeriodoReportePromedio = 'diario' | 'semanal' | 'mensual';
+export type PeriodoReportePromedio = 'diario' | 'semanal' | 'mensual' | 'rango';
 
 /** Estado de venta del lote (ver Ventas de Lote). */
 export type EstadoVentaReportePromedio =
@@ -71,12 +71,38 @@ export interface FiltroReportePromedio {
   periodo?: PeriodoReportePromedio;
   /** 'YYYY-MM-DD'; por defecto hoy. Fecha de referencia del período. */
   fecha?: string;
+  /** 'YYYY-MM-DD', con periodo = 'rango'. */
+  fechaDesde?: string;
+  /** 'YYYY-MM-DD', con periodo = 'rango'. */
+  fechaHasta?: string;
   /** Por defecto 'todos'. */
   estado?: EstadoVentaReportePromedio;
   /** Codificación del lote (MC, TM, C, RV...). */
   idCodificacionLote?: string;
   /** Lotes con valorizaciones de esa codificación (ICC, AC, BCL...). */
   idCodificacion?: number;
+}
+
+/** Totales de un grupo del resumen (por estado o por codificación de lote). */
+export interface GrupoResumenPromedio {
+  nombre: string;
+  cantidad: number;
+  totalPesoKg: number;
+  totalEfectivoInvertido: number;
+}
+
+/** GET promedio_mineral/reporte/resumen: mismos lotes que el Excel, sin filas. */
+export interface ResumenReportePromedio {
+  rango: { desde: string; hasta: string; etiqueta: string };
+  cantidad: number;
+  totalValorizaciones: number;
+  totalSacos: number;
+  totalPesoKg: number;
+  totalEfectivoInvertido: number;
+  /** Ley ponderada por peso, como la fila TOTAL DEL PERÍODO del Excel. */
+  leyes: { mineral: string; leyPromedio: number | null }[];
+  porEstado: GrupoResumenPromedio[];
+  porCodificacionLote: GrupoResumenPromedio[];
 }
 
 export const ESTADOS_REPORTE_PROMEDIO: {

@@ -58,6 +58,8 @@ import {
   Cliente,
   CuentaFinanciera,
   PlanCuentas,
+  filtrarPlanCuentas,
+  textoPlanCuentas,
   EntidadFinanciera,
   FormaPago,
   MonedaCuenta,
@@ -234,7 +236,7 @@ export class ReciboFormDialogComponent implements OnInit {
   }
 
   get labelPlanCuentas(): string {
-    return this.esIngreso ? 'Origen del ingreso' : 'Plan de cuentas';
+    return 'Plan de cuentas';
   }
 
   get titulo(): string {
@@ -636,43 +638,27 @@ export class ReciboFormDialogComponent implements OnInit {
     return Number.isFinite(n) ? n : 0;
   }
 
-  /** Plan de cuentas de la porción de EFECTIVO: `esEgreso` según el tipo de
-   *  recibo (un egreso saca plata de caja; un ingreso la mete). */
+  /** Todas las cuentas imputables, para el efectivo y para las filas de
+   *  reparto: si entra o sale lo dice el recibo, no la cuenta. */
   get cuentasPlanFiltrados(): PlanCuentas[] {
-    const quiero = this.data.tipo === 'EGRESO';
-    return this.cuentasPlan().filter((d) => d.esEgreso === quiero);
+    return this.cuentasPlan();
   }
 
-  /** Plan de cuentas de las filas de reparto a kardex: siempre "de ingreso"
-   *  (`esEgreso === false`), porque esas porciones generan un INGRESO en caja
-   *  (valor recuperado), sin importar el tipo del recibo. */
-  private get cuentasPlanIngreso(): PlanCuentas[] {
-    return this.cuentasPlan().filter((d) => !d.esEgreso);
-  }
+  displayPlanCuentas = (v: PlanCuentasControlValue): string =>
+    !v ? '' : typeof v === 'string' ? v : textoPlanCuentas(v);
 
-  displayPlanCuentas = (v: PlanCuentasControlValue): string => {
-    if (!v) return '';
-    return typeof v === 'string' ? v : v.nombre;
-  };
-
+  /** Por código, nombre o grupo; con una cuenta ya elegida se muestran todas. */
   private filtrarCuentasPlan(
     lista: PlanCuentas[],
     valor: PlanCuentasControlValue,
   ): PlanCuentas[] {
-    const texto = (
-      typeof valor === 'string' ? valor : valor ? valor.nombre : ''
-    )
-      .trim()
-      .toLowerCase();
-    return texto
-      ? lista.filter((d) => d.nombre.toLowerCase().includes(texto))
-      : lista;
+    return filtrarPlanCuentas(lista, typeof valor === 'string' ? valor : '');
   }
 
-  /** Opciones del plan de cuentas de una fila de reparto (solo ingresos). */
+  /** Opciones del plan de cuentas de una fila de reparto. */
   planCuentasFilaOpciones(fila: AbstractControl): PlanCuentas[] {
     return this.filtrarCuentasPlan(
-      this.cuentasPlanIngreso,
+      this.cuentasPlanFiltrados,
       (fila as FormGroup).controls['planCuentas'].value as PlanCuentasControlValue,
     );
   }
@@ -969,32 +955,6 @@ export class ReciboFormDialogComponent implements OnInit {
     this.dialogRef.close();
   }
 
-  restringirEntradaNumerica(event: KeyboardEvent): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    if (event.ctrlKey || event.metaKey) return;
-    const teclasControl = [
-      'Backspace',
-      'Delete',
-      'Tab',
-      'Escape',
-      'Enter',
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-      'Home',
-      'End',
-    ];
-    if (teclasControl.includes(event.key)) return;
-    if (event.key === '.') {
-      if (target.value.includes('.')) event.preventDefault();
-      return;
-    }
-    if (!/^\d$/.test(event.key)) {
-      event.preventDefault();
-    }
-  }
 
   /** Resuelve la contraparte del formulario o devuelve un mensaje de error. */
   private resolverContraparte(): ContraparteReciboRequest | string {

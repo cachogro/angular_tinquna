@@ -32,7 +32,7 @@
 
         <mat-form-field appearance="outline" [formGroup]="filaVbv">
           <mat-label>Alícuota sobre el VBV (%)</mat-label>
-          <input matInput type="number" step="0.01" min="0" max="100" formControlName="alicuota" />
+          <input matInput appMonto min="0" max="100" formControlName="alicuota" />
           <mat-error *ngIf="filaVbv.get('alicuota')?.hasError('required')">
             La alícuota es obligatoria
           </mat-error>

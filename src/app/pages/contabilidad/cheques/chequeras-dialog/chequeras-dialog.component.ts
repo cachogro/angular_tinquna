@@ -35,6 +35,7 @@ import {
 import { ChequeService } from '../../services/cheque.service';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 export interface ChequerasDialogData {
   idCuentaBancaria: number;
   /** Texto para el título, ej. "BANCO UNIÓN · 1000002925 (Bs)". */
@@ -47,6 +48,7 @@ type FiltroEstado = EstadoCheque | 'TODOS';
   selector: 'app-chequeras-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,

@@ -46,6 +46,15 @@ export const montoDosDecimales: ValidatorFn = Validators.pattern(
 );
 
 /**
+ * Pesos (kg) y humedad (%), que van al backend como numeric(…,5): número
+ * positivo con punto decimal y hasta 5 decimales. Error: `pattern`.
+ * Ej. válidos: 4526, 4526.12345 · inválidos: 4526.123456.
+ */
+export const cincoDecimales: ValidatorFn = Validators.pattern(
+  /^\d+(\.\d{1,5})?$/,
+);
+
+/**
  * Tipo de cambio (Bs por 1 USD) de recibos y movimientos de kardex en USD:
  * número positivo con hasta 4 decimales (ej. 6.96, 6.9650). Error: `pattern`.
  */

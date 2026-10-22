@@ -31,6 +31,7 @@ import { PlanillaService } from '../../services/planilla.service';
 import { fechaFmt } from '../../components/personal-interno.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
@@ -40,6 +41,7 @@ const MESES = [
   selector: 'app-planilla-mensual-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     FormsModule,
     MatDialogModule,

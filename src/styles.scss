@@ -82,3 +82,26 @@ html.cdk-global-scrollblock {
 html .mat-mdc-dialog-container .mat-mdc-dialog-title + .mat-mdc-dialog-content {
   padding-top: 10px;
 }
+
+/* Opciones de plan de cuentas en los autocompletes (código · nombre · grupo). */
+.pc-op {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+  padding: 2px 0;
+}
+
+.pc-op__principal {
+  white-space: normal;
+}
+
+.pc-op__codigo {
+  font-family: monospace;
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.pc-op__grupo {
+  font-size: 11px;
+  opacity: .65;
+}

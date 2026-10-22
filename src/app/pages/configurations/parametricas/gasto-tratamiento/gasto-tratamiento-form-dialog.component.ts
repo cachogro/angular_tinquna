@@ -29,11 +29,13 @@ import {
   TipoCalculoValorizacion,
 } from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 
 @Component({
   selector: 'app-gasto-tratamiento-form-dialog',
   standalone: true,
   imports: [
+    MontoInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,

@@ -296,11 +296,10 @@ export class TraspasoFormDialogComponent implements OnInit {
     return `${c.nombreEntidad} · ${c.numeroCuenta} (${etiquetaMonedaCuenta(c.moneda)})`;
   }
 
-  /** DEPOSITO (sale de caja) exige un destino de egreso; RETIRO (entra a
-   *  caja) exige uno de ingreso — mismo criterio que la pantalla de recibos. */
+  /** Todas las cuentas imputables (p. ej. la del banco o la de caja): la
+   *  dirección la da el tipo de traspaso. */
   get cuentasPlanFiltrados(): PlanCuentas[] {
-    const quiero = this.data.tipo === 'DEPOSITO';
-    return this.cuentasPlan().filter((d) => d.esEgreso === quiero);
+    return this.cuentasPlan();
   }
 
   // ---------- Guardar ----------

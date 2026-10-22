@@ -125,7 +125,7 @@
 
         <div class="login__titulo">
           <h1>Bienvenido</h1>
-          <p>Ingrese con su usuario asignado</p>
+          <p>Ingresa con tu usuario asignado</p>
         </div>
 
         <form class="login__form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
@@ -176,15 +176,13 @@
 
         <p class="login__ayuda">
           <mat-icon>info_outline</mat-icon>
-          ¿Olvidó su contraseña? Pida al administrador que la restablezca.
+          ¿Olvidaste tu contraseña? Pide al administrador que la restablezca.
         </p>
       </div>
     </div>
 
     <footer class="acceso__pie">
-      Tinkuriquna © {{ anio }} · Diseñado y desarrollado por:
-      <a href="https://wa.me/59160453323" target="_blank" rel="noopener noreferrer"
-        title="WhatsApp +591 60453323">GLCC</a>
+      <app-pie-firma />
     </footer>
   </section>
 </div>

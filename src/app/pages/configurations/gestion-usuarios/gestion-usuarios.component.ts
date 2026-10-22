@@ -38,6 +38,8 @@ const AVATAR_PALETTE = [
   '#5E5873',
 ];
 
+import { nombrePersona } from 'src/app/pages/contabilidad/components/personal-interno.util';
+
 @Component({
   selector: 'app-gestion-usuarios',
   imports: [
@@ -185,8 +187,8 @@ export class GestionUsuariosComponent implements OnInit {
   }
 
   nombreCompleto(usuario: UsuarioAdmin): string {
-    const p = usuario.persona;
-    return `${p.nombres} ${p.apellidoPaterno} ${p.apellidoMaterno}`.trim();
+    // Sin "null" cuando falta un apellido (el materno es opcional).
+    return nombrePersona(usuario.persona);
   }
 
   iniciales(usuario: UsuarioAdmin): string {

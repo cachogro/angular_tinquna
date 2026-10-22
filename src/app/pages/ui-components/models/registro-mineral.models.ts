@@ -16,6 +16,7 @@ export interface CodificacionCatalogo {
   id: string;
   codigo: string;
   nombre: string;
+  activo?: boolean;
   /** Minerales que integran esta codificación (ej. BZL -> Zinc, Plata) */
   minerales: MineralResumen[];
 }
@@ -39,7 +40,6 @@ export const ESTADOS_OPERACION: EstadoOperacion[] = [
 
 export const ESTADO_CANCELADO_ID = 4;
 export const ESTADO_TRANZADO_ID = 5;
-export const ESTADO_LIQUIDADO_ID = 7;
 
 /** Estados con comprobante RM- para imprimir: se emite desde que el proveedor
  *  deja el mineral (EN RECEPCIÓN, APROBADO, RECHAZADO A TOL, TRANZADO y
@@ -91,6 +91,8 @@ export interface LaboratorioResumen {
 
 export interface RegistroMineral {
   activo: boolean;
+  /** Login del usuario que registró la recepción. */
+  usuarioRegistro?: string | null;
   usuarioUltimaModificacion?: string | null;
   fechaUltimaModificacion: string | null;
   id: string;
@@ -129,6 +131,8 @@ export interface RegistroMineral {
   observaciones?: string | null;
   idEstado: number;
   estado?: EstadoOperacion;
+  /** Valorización aperturada de la recepción (null si aún no tiene). */
+  idValorizacion?: string | null;
   /** Una fila por cada mineral que integra la codificación, con su ley individual */
   detalles: DetalleMineralRegistro[];
 }
@@ -245,6 +249,25 @@ export interface FiltrosRegistroMineral {
   orderBy?: 'id' | 'codigoOperacion' | 'fechaRecepcion' | 'numeroDocumento' | 'estado';
   /** Por defecto 'DESC' (más nuevos primero) */
   orderDirection?: OrdenDireccion;
+}
+
+/** Totales de recepción (general o de un grupo) en el resumen del reporte. */
+export interface TotalesRecepcion {
+  cantidad: number;
+  totalSacos: number;
+  totalBalanzaL: number;
+  totalBalanzaT: number;
+  totalAnticipo: number;
+}
+
+/** GET recepcion_mineral/reporte_resumen: todo el rango filtrado, sin filas. */
+export interface ResumenReporteRecepcion extends TotalesRecepcion {
+  porCodificacion: (TotalesRecepcion & {
+    idCodificacion: string;
+    codigo: string;
+    nombre: string;
+  })[];
+  porEstado: (TotalesRecepcion & { idEstado: number; nombre: string })[];
 }
 
 export interface RegistrosMineralPaginados {

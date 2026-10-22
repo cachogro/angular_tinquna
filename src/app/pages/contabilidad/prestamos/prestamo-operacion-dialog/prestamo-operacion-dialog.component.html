@@ -27,7 +27,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Monto del abono (Bs)</mat-label>
-      <input matInput appMonto formControlName="monto" />
+      <input matInput appMonto="2" formControlName="monto" />
       <mat-hint>Máximo el saldo: Bs {{ num(p.saldo) | number: '1.2-2' }}</mat-hint>
       @if (formAbono.controls.monto.hasError('required') && formAbono.controls.monto.touched) { <mat-error>Obligatorio</mat-error> }
       @if (formAbono.controls.monto.hasError('pattern') && formAbono.controls.monto.touched) { <mat-error>Número con hasta 2 decimales</mat-error> }
@@ -42,7 +42,7 @@
   <form [formGroup]="formCuota" class="po-form">
     <mat-form-field appearance="outline">
       <mat-label>Nueva cuota mensual (Bs)</mat-label>
-      <input matInput appMonto formControlName="cuotaMensual" />
+      <input matInput appMonto="2" formControlName="cuotaMensual" />
       @if (formCuota.controls.cuotaMensual.hasError('required') && formCuota.controls.cuotaMensual.touched) { <mat-error>Obligatorio</mat-error> }
       @if (formCuota.controls.cuotaMensual.hasError('pattern') && formCuota.controls.cuotaMensual.touched) { <mat-error>Número con hasta 2 decimales</mat-error> }
       @if (formCuota.controls.cuotaMensual.hasError('min') && formCuota.controls.cuotaMensual.touched) { <mat-error>Debe ser mayor a 0</mat-error> }

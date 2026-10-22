@@ -36,6 +36,7 @@ import { ReciboService } from '../../services/recibo.service';
 import { mensajeErrorBlob } from '../../../../shared/utils/descarga-archivo.util';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
+import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
 
 export interface FondoRendirDetalleDialogData {
   id: string | number;
@@ -45,6 +46,7 @@ export interface FondoRendirDetalleDialogData {
   selector: 'app-fondo-rendir-detalle-dialog',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     MatDialogModule,
     MatButtonModule,

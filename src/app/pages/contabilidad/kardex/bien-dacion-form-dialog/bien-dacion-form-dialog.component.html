@@ -61,7 +61,7 @@
       @if (data.modo === 'REGISTRAR' || data.modo === 'VENDER') {
       <mat-form-field appearance="outline">
         <mat-label>{{ data.modo === 'REGISTRAR' ? 'Valor acordado (Bs)' : 'Precio de venta (Bs)' }}</mat-label>
-        <input matInput appMonto formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -96,7 +96,7 @@
     <ng-template #campoAmortizar>
       <mat-form-field appearance="outline">
         <mat-label>Amortiza su deuda (Bs)</mat-label>
-        <input matInput appMonto formControlName="montoAmortizar" />
+        <input matInput appMonto="2" formControlName="montoAmortizar" />
         @if (f.montoAmortizar.hasError('required') && f.montoAmortizar.touched) {
         <mat-error>Obligatorio</mat-error>
         }

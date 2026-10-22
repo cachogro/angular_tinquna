@@ -39,6 +39,7 @@ import {
   Cliente,
   FormaPago,
   MonedaCuenta,
+  PlanCuentas,
   SIMBOLO_MONEDA,
 } from '../../../configurations/parametricas/models/parametricas.models';
 import {
@@ -52,6 +53,7 @@ import { ReciboService } from '../../services/recibo.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
+import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
 
 export interface MovimientoFormDialogData {
   idCuentaBancaria: number;
@@ -76,6 +78,7 @@ type ContraparteTipo = 'PERSONA' | 'ACTOR' | 'CLIENTE' | 'TEXTO';
     MontoInputDirective,
     MayusculasDirective,
     ChequeHintComponent,
+    PlanCuentasFieldComponent,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
@@ -107,6 +110,8 @@ export class MovimientoFormDialogComponent implements OnInit {
   readonly personas = signal<PersonaCI[]>([]);
   /** Sugerencias de concepto: cuentas del plan de cuentas + conceptos de recibos procesados. */
   readonly sugerenciasConcepto = signal<string[]>([]);
+  /** Cuentas imputables del plan de cuentas (catálogo). */
+  readonly cuentasPlan = signal<PlanCuentas[]>([]);
   /** Mismo catálogo de "Forma de pago" que usa Recibos, reutilizado acá como
    *  "Tipo de transacción" (el back no valida contra ningún catálogo, pero
    *  el front sí ofrece opciones fijas en vez de texto libre). */
@@ -184,6 +189,7 @@ export class MovimientoFormDialogComponent implements OnInit {
     idActorContraparte: new FormControl<string | null>(null),
     idClienteContraparte: new FormControl<string | null>(null),
     textoContraparte: new FormControl<string | null>(null, [Validators.maxLength(255)]),
+    idPlanCuentas: new FormControl<number | null>(null),
   });
 
   /** Egreso nuevo con cheque: consume un cheque del talonario de la cuenta. */
@@ -281,6 +287,7 @@ export class MovimientoFormDialogComponent implements OnInit {
         tipoTransaccion: m.tipoTransaccion ?? null,
         nroTransaccion: m.nroTransaccion ?? '',
         facturaRecibo: m.facturaRecibo ?? '',
+        idPlanCuentas: m.idPlanCuentas ?? null,
       });
       this.precargarContraparte(m);
     } else if (this.data.fechaSugerida) {
@@ -290,20 +297,16 @@ export class MovimientoFormDialogComponent implements OnInit {
 
   // ---------- Autocomplete concepto ----------
 
-  /** Junta el catálogo de plan de cuentas con los conceptos de recibos ya
-   *  procesados, como sugerencias; el campo sigue siendo texto libre. */
+  /** Catálogo del plan de cuentas y, como sugerencias de concepto, los
+   *  conceptos de recibos ya procesados; el concepto sigue siendo texto libre. */
   private cargarSugerenciasConcepto(): void {
     combineLatest([
       this.parametricasService.obtenerCuentasPlan(),
       this.reciboService.listar({ estado: 'PROCESADO', limit: 500 }),
     ]).subscribe({
       next: ([destinos, recibos]) => {
+        this.cuentasPlan.set(destinos.filter((d) => d.activo !== false));
         const set = new Set<string>();
-        for (const d of destinos) {
-          if (d.activo === false) continue;
-          const nombre = d.nombre?.trim();
-          if (nombre) set.add(nombre);
-        }
         for (const r of recibos.data ?? []) {
           const concepto = r.concepto?.trim();
           if (concepto) set.add(concepto);
@@ -446,6 +449,8 @@ export class MovimientoFormDialogComponent implements OnInit {
       monto: Number(v.monto),
     };
     if (this.esUsd) request.tipoCambio = Number(v.tipoCambio);
+    // El back lo resuelve siempre: sin él (también al editar) queda sin cuenta.
+    if (v.idPlanCuentas != null) request.idPlanCuentas = v.idPlanCuentas;
 
     const nroTransaccion = (v.nroTransaccion ?? '').trim();
     if (nroTransaccion) request.nroTransaccion = nroTransaccion;

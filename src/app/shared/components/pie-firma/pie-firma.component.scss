@@ -1,0 +1,25 @@
+// El tamaño y el color del texto los define el contenedor; aquí solo el enlace.
+.pie-firma__autor {
+  color: var(--pie-firma-enlace, var(--mat-sys-primary));
+  font-weight: 700;
+  text-decoration: none;
+  transition: text-shadow 0.25s ease;
+}
+
+// Resplandor del mismo color del enlace (currentColor sigue al color asignado).
+.pie-firma__autor:hover,
+.pie-firma__autor:focus-visible {
+  text-shadow:
+    0 0 4px color-mix(in srgb, currentColor 70%, transparent),
+    0 0 10px color-mix(in srgb, currentColor 45%, transparent);
+  outline: none;
+}
+
+// Primero el sistema y la versión; debajo, el autor.
+.pie-firma__linea {
+  display: block;
+}
+
+.pie-firma__version {
+  font-variant-numeric: tabular-nums;
+}

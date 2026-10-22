@@ -41,10 +41,12 @@ import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 @Component({
   selector: 'app-kardex-list',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatCardModule,

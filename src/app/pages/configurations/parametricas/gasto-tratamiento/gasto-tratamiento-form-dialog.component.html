@@ -15,7 +15,7 @@
       <div class="fila-triple">
         <mat-form-field appearance="outline">
           <mat-label>Cargo base</mat-label>
-          <input matInput type="number" step="0.01" formControlName="base" />
+          <input matInput appMonto="2" formControlName="base" />
           <mat-error *ngIf="form.get('base')?.hasError('required')">Obligatorio</mat-error>
         </mat-form-field>
 
@@ -27,7 +27,7 @@
 
         <mat-form-field appearance="outline">
           <mat-label>Escalador</mat-label>
-          <input matInput type="number" step="0.01" formControlName="escalador" />
+          <input matInput appMonto formControlName="escalador" />
           <mat-hint>Ajuste sobre el cargo base real vs. acordado; 0 si no aplica</mat-hint>
         </mat-form-field>
       </div>

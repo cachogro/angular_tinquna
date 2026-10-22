@@ -45,6 +45,8 @@ interface OpcionOrden {
  *  el resto: proveedores, choferes, socios, etc. de otros actores. */
 const ID_ACTOR_EMPRESA = '1';
 
+import { nombrePersona } from 'src/app/pages/contabilidad/components/personal-interno.util';
+
 @Component({
   selector: 'app-gestion-clientes',
   imports: [
@@ -222,9 +224,8 @@ export class GestionClientesComponent implements OnInit {
       : this.total() - offset;
   }
 
-  nombreCompleto(persona: PersonaCI): string {
-    return `${persona.nombres} ${persona.apellidoPaterno} ${persona.apellidoMaterno}`.trim();
-  }
+  /** Sin "null" cuando falta un apellido (el materno es opcional). */
+  readonly nombreCompleto = nombrePersona;
 
   abrirDialogo(persona: PersonaCI | null): void {
     const data: PersonaFormDialogData = { persona };

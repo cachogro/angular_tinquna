@@ -190,6 +190,7 @@ export interface FlujoDinero {
 
 export interface FlujoPorDestino {
   idPlanCuentas: number | null;
+  codigo: string | null;
   nombre: string;
   /** Categoría del plan de cuentas, o 'SIN_PLAN_CUENTAS'. */
   categoria: string;

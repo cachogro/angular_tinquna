@@ -360,3 +360,24 @@ export interface FiltroReporteValorizacion {
   mes?: number; // 1-12
   semana?: number; // 1-53 (ISO)
 }
+
+/** GET reportes/valorizacion_mineral/resumen: mismos filtros que el Excel, sin filas. */
+export interface ResumenReporteValorizacion {
+  cantidad: number;
+  cantidadPreValorizadas: number;
+  cantidadValorizadas: number;
+  cantidadEntregados: number;
+  cantidadNoEntregados: number;
+  totalSacos: number;
+  totalPesoKg: number;
+  totalMontoBrutoBs: number;
+  totalMontoPagarBs: number;
+  totalMontoNetoBs: number;
+  porCodificacion: {
+    codigo: string;
+    cantidad: number;
+    totalSacos: number;
+    totalPesoKg: number;
+    totalMontoPagarBs: number;
+  }[];
+}

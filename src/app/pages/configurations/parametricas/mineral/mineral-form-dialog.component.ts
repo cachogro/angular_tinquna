@@ -28,6 +28,7 @@ import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog
 import { ParametricaDialogShellComponent } from '../shared/parametrica-dialog-shell.component';
 import { Mineral } from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 
 /** Mayúsculas, letras (con acentos/ñ), números, espacio y los caracteres
  *  especiales de negocio: # / ° ' " . - _ , */
@@ -55,6 +56,7 @@ const CARACTERES_INVALIDOS_TIPO = /[^A-ZÁÉÍÓÚÑÜ ]/g;
   selector: 'app-mineral-form-dialog',
   standalone: true,
   imports: [
+    MontoInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -191,20 +193,6 @@ export class MineralFormDialogComponent implements OnInit {
     });
   }
 
-  /** Los campos numéricos decimales solo admiten dígitos y un único punto:
-   *  bloquea signos, letras y notación "e", incluso tecleados a mano. */
-  soloNumeroDecimal(event: KeyboardEvent): void {
-    if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key.length > 1) return; // teclas de control: Backspace, Tab, ArrowLeft, etc.
-    if (event.key === '.') {
-      const valorActual = (event.target as HTMLInputElement).value ?? '';
-      if (valorActual.includes('.')) event.preventDefault();
-      return;
-    }
-    if (!/^[0-9]$/.test(event.key)) {
-      event.preventDefault();
-    }
-  }
 
   private recargarTabla(): void {
     // Máximo ~decenas de minerales esperados: se listan todos sin paginación.

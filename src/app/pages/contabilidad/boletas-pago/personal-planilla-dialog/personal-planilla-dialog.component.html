@@ -242,7 +242,7 @@
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>Meses</mat-label>
-              <input matInput type="number" min="1" max="120" formControlName="meses" />
+              <input matInput appEntero min="1" max="120" formControlName="meses" />
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>Se calcula por</mat-label>
@@ -254,12 +254,12 @@
             @if (beneficioForm.controls.tipoValor.value === 'PORCENTAJE') {
             <mat-form-field appearance="outline">
               <mat-label>% de su salario</mat-label>
-              <input matInput type="number" step="0.01" min="0" formControlName="porcentaje" />
+              <input matInput appMonto="2" min="0" formControlName="porcentaje" />
             </mat-form-field>
             } @else {
             <mat-form-field appearance="outline">
               <mat-label>Monto mensual (Bs)</mat-label>
-              <input matInput type="number" step="0.01" min="0" formControlName="monto" />
+              <input matInput appMonto="2" min="0" formControlName="monto" />
             </mat-form-field>
             }
             <mat-checkbox formControlName="cotiza" matTooltip="Entra en la base de AFP y CNS">Cotiza</mat-checkbox>
@@ -347,7 +347,7 @@
             </mat-form-field>
             <mat-form-field appearance="outline">
               <mat-label>Días hábiles</mat-label>
-              <input matInput type="number" step="0.5" formControlName="dias" />
+              <input matInput appMonto="1" formControlName="dias" />
               @if (vacacionForm.controls.tipo.value === 'AJUSTE') { <mat-hint>Negativo para restar</mat-hint> }
             </mat-form-field>
             <mat-form-field appearance="outline" class="pp-vac-form__obs">

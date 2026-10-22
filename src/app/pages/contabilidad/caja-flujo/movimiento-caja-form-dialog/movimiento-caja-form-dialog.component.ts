@@ -257,13 +257,9 @@ export class MovimientoCajaFormDialogComponent implements OnInit {
     }
   }
 
-  /** EGRESO pide un destino de egreso; INGRESO, uno de ingreso — mismo
-   *  criterio que recibos y traspasos. Sin tipo elegido se listan todos. */
+  /** Todas las cuentas imputables: si entra o sale lo dice el tipo del movimiento. */
   get cuentasPlanFiltrados(): PlanCuentas[] {
-    const tipo = this.f.tipo.value;
-    if (!tipo) return this.cuentasPlan();
-    const quiero = tipo === 'EGRESO';
-    return this.cuentasPlan().filter((d) => d.esEgreso === quiero);
+    return this.cuentasPlan();
   }
 
   // ---------- Autocomplete beneficiario ----------

@@ -25,6 +25,8 @@ import {
   FormaPago,
   MonedaCuentaBancaria,
   etiquetaMonedaCuenta,
+  filtrarPlanCuentas,
+  textoPlanCuentas,
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { PersonaService } from '../../../configurations/services/persona.service';
@@ -138,12 +140,14 @@ interface CuentaOpcion {
 })
 export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
   @Input({ required: true }) form!: FormDatosPago;
-  /** true = egreso (otorgar, boleta); false = ingreso (abono). Filtra los
-   *  cuentas del plan de cuentas por su `esEgreso`. */
+  /** true = egreso (otorgar, boleta); false = ingreso (abono). Solo cambia
+   *  textos y el cheque: el plan de cuentas ofrece todas las imputables. */
   @Input() esEgreso = true;
-  /** Destino que se preselecciona al cargar el catálogo, si el campo está
-   *  vacío (p. ej. 45 = "SUELDOS Y SALARIOS PERSONAL" en la boleta). */
+  /** Cuenta que se preselecciona al cargar el catálogo, si el campo está vacío. */
   @Input() idDestinoPorDefecto?: number | null;
+  /** Igual que `idDestinoPorDefecto` pero por código (p. ej. "610101001"
+   *  Sueldos y Salarios Personal Administrativo en la boleta). */
+  @Input() codigoDestinoPorDefecto?: string | null;
   /** Lo que se paga. Si se indica, se ofrece el pago mixto: repartirlo entre
    *  la forma de pago elegida y otros medios (efectivo + QR, etc.). */
   @Input() montoTotal: number | null = null;
@@ -162,16 +166,13 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
    *  ngOnInit porque el form llega por @Input. */
   private textoDestino = signal<PlanCuentasControlValue>(null);
   readonly destinosFiltrados = computed(() => {
+    // Con una cuenta ya elegida se muestran todas, para poder cambiarla.
     const v = this.textoDestino();
-    const texto = (typeof v === 'string' ? v : v ? v.nombre : '').trim().toLowerCase();
-    const lista = this.cuentasPlan();
-    return texto ? lista.filter((d) => d.nombre.toLowerCase().includes(texto)) : lista;
+    return filtrarPlanCuentas(this.cuentasPlan(), typeof v === 'string' ? v : '');
   });
 
-  displayPlanCuentas = (v: PlanCuentasControlValue): string => {
-    if (!v) return '';
-    return typeof v === 'string' ? v : v.nombre;
-  };
+  displayPlanCuentas = (v: PlanCuentasControlValue): string =>
+    !v ? '' : typeof v === 'string' ? v : textoPlanCuentas(v);
 
   /** Formas de pago que no pasan por banco. */
   private readonly CODIGOS_SIN_BANCO = new Set(['EFECTIVO']);
@@ -205,15 +206,12 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
         this.formasPago.set(
           formasPago.filter((f) => f.activo !== false && f.afectaFondo !== false),
         );
-        this.cuentasPlan.set(
-          destinos.filter(
-            (d) => d.activo !== false && (d.esEgreso === undefined || d.esEgreso === this.esEgreso),
-          ),
-        );
-        const porDefecto =
+        this.cuentasPlan.set(destinos.filter((d) => d.activo !== false));
+        const porDefecto = this.cuentasPlan().find((d) =>
           this.idDestinoPorDefecto != null
-            ? this.cuentasPlan().find((d) => d.id === this.idDestinoPorDefecto)
-            : undefined;
+            ? d.id === this.idDestinoPorDefecto
+            : !!this.codigoDestinoPorDefecto && d.codigo === this.codigoDestinoPorDefecto,
+        );
         if (porDefecto && !this.form.controls.planCuentas.value) {
           this.form.controls.planCuentas.setValue(porDefecto);
         }

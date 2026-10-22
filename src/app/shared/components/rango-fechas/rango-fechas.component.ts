@@ -55,6 +55,9 @@ export class RangoFechasComponent implements OnInit {
   readonly max = input<Date | null>(null);
   /** false oculta los botones de atajo (queda solo el campo). */
   readonly atajos = input(true);
+  /** true: si se elige solo el inicio (un clic y Aceptar, o el "hasta" queda
+   *  vacío al salir), el rango se toma como ese único día (hasta = desde). */
+  readonly unDiaSiFaltaFin = input(false);
 
   readonly listaAtajos = ATAJOS;
   readonly atajoActivo = signal<AtajoId | null>(null);
@@ -66,6 +69,16 @@ export class RangoFechasComponent implements OnInit {
     merge(this.desde().valueChanges, this.hasta().valueChanges)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(() => this.actualizarAtajoActivo());
+  }
+
+  /** Con unDiaSiFaltaFin: completa el "hasta" con el "desde" si quedó vacío. */
+  completarFin(): void {
+    if (!this.unDiaSiFaltaFin()) return;
+    const desde = this.desde().value;
+    if (desde && !this.hasta().value) {
+      this.hasta().setValue(desde);
+      this.hasta().markAsTouched();
+    }
   }
 
   aplicarAtajo(id: AtajoId): void {

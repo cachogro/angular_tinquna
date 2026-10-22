@@ -328,15 +328,15 @@
         <div class="db-cuenta db-cuenta--tenue">
           @for (m of fl.mayoresEgresos; track m.nombre) {
           <div class="db-cuenta__linea">
-            <span>{{ m.nombre }} <small>{{ nombreCategoria(m.categoria) }}</small></span>
+            <span>{{ m | planCuenta }} <small>{{ nombreCategoria(m.categoria) }}</small></span>
             <strong>{{ bs(m.egresoBs) }}</strong>
           </div>
           }
         </div>
         }
 
-        <a mat-button routerLink="/configuraciones/parametricas" class="db-enlace-pie">
-          Revisar categorías de los cuentas del plan de cuentas <mat-icon iconPositionEnd>chevron_right</mat-icon>
+        <a mat-button routerLink="/configuraciones/plan-cuentas" class="db-enlace-pie">
+          Revisar categorías del plan de cuentas <mat-icon iconPositionEnd>chevron_right</mat-icon>
         </a>
       </mat-card>
     </section>

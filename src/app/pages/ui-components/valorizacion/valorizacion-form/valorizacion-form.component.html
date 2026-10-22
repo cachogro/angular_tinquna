@@ -189,7 +189,7 @@
       </div>
 
       @if (form; as f) {
-      <form [formGroup]="f" (ngSubmit)="guardarComoPrevalorizado()" (keydown)="restringirEntradaNumerica($event)"
+      <form [formGroup]="f" (ngSubmit)="guardarComoPrevalorizado()"
         class="valorizacion-form">
         <mat-stepper orientation="vertical" #stepper class="valorizacion-form__stepper"
           (selectionChange)="onCambioStep($event)">
@@ -211,7 +211,7 @@
               <div class="valorizacion-form__peso-bruto">
                 <mat-form-field appearance="outline">
                   <mat-label>Peso bruto húmedo (kg)</mat-label>
-                  <input matInput type="number" [value]="pesoBrutoHumedo()" disabled />
+                  <input matInput appMonto="5" [value]="pesoBrutoHumedo()" disabled />
                   <mat-hint>{{ usarBalanzaT() ? 'Balanza T' : 'Balanza L' }}</mat-hint>
                 </mat-form-field>
                 <mat-checkbox [checked]="usarBalanzaT()" (change)="onCambioBalanza($event.checked)"
@@ -222,30 +222,30 @@
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo-porcentaje">
                 <mat-label>Humedad (%)</mat-label>
-                <input matInput type="number" step="0.01" min="0" max="100" formControlName="humedadPorcentaje" />
+                <input matInput appMonto="5" min="0" max="100" formControlName="humedadPorcentaje" />
               </mat-form-field>
 
               <mat-form-field appearance="outline">
                 <mat-label>Peso bruto seco (kg)</mat-label>
-                <input matInput type="number" formControlName="pesoBrutoSecoKilogramos" />
+                <input matInput appMonto="5" formControlName="pesoBrutoSecoKilogramos" />
                 <!-- <mat-hint>Calculado: peso bruto húmedo − (peso bruto húmedo × humedad%)</mat-hint> -->
               </mat-form-field>
 
               <mat-form-field appearance="outline"
                 class="valorizacion-form__campo-porcentaje valorizacion-form__campo-porcentaje--merma">
                 <mat-label>Merma (%)</mat-label>
-                <input matInput type="number" step="0.01" min="0" max="9" formControlName="mermaPorcentaje" />
+                <input matInput appMonto="5" min="0" max="9" formControlName="mermaPorcentaje" />
               </mat-form-field>
 
               <mat-form-field appearance="outline">
                 <mat-label>Merma (kg)</mat-label>
-                <input matInput type="number" formControlName="mermaKilogramos" />
+                <input matInput appMonto="5" formControlName="mermaKilogramos" />
                 <!-- <mat-hint>Calculado: peso bruto seco × merma%</mat-hint> -->
               </mat-form-field>
 
               <mat-form-field appearance="outline">
                 <mat-label>Peso neto seco (kg)</mat-label>
-                <input matInput type="number" step="0.001" formControlName="pesoNetoSecoKilogramos" />
+                <input matInput appMonto="5" formControlName="pesoNetoSecoKilogramos" />
                 <!-- <mat-hint>Calculado: peso bruto seco − merma</mat-hint> -->
               </mat-form-field>
             </div>
@@ -254,7 +254,7 @@
               <div class="valorizacion-form__peso-bruto">
                 <mat-form-field appearance="outline">
                   <mat-label>Peso bruto húmedo (kg)</mat-label>
-                  <input matInput type="number" [value]="pesoBrutoHumedo()" disabled />
+                  <input matInput appMonto="5" [value]="pesoBrutoHumedo()" disabled />
                   <mat-hint>{{ usarBalanzaT() ? 'Balanza T' : 'Balanza L' }} de la recepción</mat-hint>
                 </mat-form-field>
                 <mat-checkbox [checked]="usarBalanzaT()" (change)="onCambioBalanza($event.checked)"
@@ -265,12 +265,12 @@
 
               <mat-form-field appearance="outline">
                 <mat-label>Humedad (%)</mat-label>
-                <input matInput type="number" step="0.01" formControlName="humedadPorcentaje" />
+                <input matInput appMonto="5" formControlName="humedadPorcentaje" />
               </mat-form-field>
 
               <mat-form-field appearance="outline">
                 <mat-label>Peso neto seco (kg)</mat-label>
-                <input matInput type="number" step="0.001" formControlName="pesoNetoSecoKilogramos" />
+                <input matInput appMonto="5" formControlName="pesoNetoSecoKilogramos" />
                 <!-- <mat-hint>Calculado: peso bruto húmedo − (peso bruto húmedo × humedad%)</mat-hint> -->
               </mat-form-field>
             </div>
@@ -280,7 +280,7 @@
             <div class="form-grid">
               <mat-form-field appearance="outline">
                 <mat-label>Tipo de cambio (Bs/USD)</mat-label>
-                <input matInput type="number" step="0.01" formControlName="tipoCambio" />
+                <input matInput appMonto="4" formControlName="tipoCambio" />
                 <!-- <mat-hint>Ingrésalo antes de cargar la ley: lo usa el Precio por kilo de cada fila</mat-hint> -->
               </mat-form-field>
 
@@ -295,7 +295,7 @@
 
               <!-- <mat-form-field appearance="outline">
             <mat-label>Precio por kilo final (a pagar)</mat-label>
-            <input matInput type="number" step="0.01" formControlName="precioKiloFinal" />
+            <input matInput appMonto="2" formControlName="precioKiloFinal" />
             <mat-hint>Decisión del liquidador</mat-hint>
           </mat-form-field> -->
             </div>
@@ -336,7 +336,7 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley">
                   <mat-label>Ley</mat-label>
-                  <input matInput type="number" step="0.01" formControlName="ley" (input)="recalcularFilaLey(i)" />
+                  <input matInput appMonto formControlName="ley" (input)="recalcularFilaLey(i)" />
                   <button matSuffix mat-icon-button type="button" matTooltip="Ver tabla de precio vigente"
                     [disabled]="!fila.get('idMineral')?.value" (click)="verTablaPrecioVigente(i)">
                     <mat-icon>table_chart</mat-icon>
@@ -356,7 +356,7 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ajuste-puntos">
                   <mat-label>Ajuste de puntos</mat-label>
-                  <input matInput type="number" step="1" formControlName="ajustePuntosLey"
+                  <input matInput appMonto formControlName="ajustePuntosLey"
                     (input)="recalcularFilaLey(i)" />
                   <mat-hint>Entero que se resta a la ley (negativo para sumar)</mat-hint>
                 </mat-form-field>
@@ -364,19 +364,19 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley-ajustada">
                   <mat-label>Ley ajustada</mat-label>
-                  <input matInput type="number" formControlName="leyAjustada" />
+                  <input matInput appMonto formControlName="leyAjustada" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--precio-punto-escala">
                   <mat-label>USD/Punto (tabla)</mat-label>
-                  <input matInput type="number" formControlName="precioPuntoEscala" />
+                  <input matInput appMonto formControlName="precioPuntoEscala" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--precio-kilo">
                   <mat-label>USD/TM (tabla)</mat-label>
-                  <input matInput type="number" formControlName="precioTmEscala" />
+                  <input matInput appMonto formControlName="precioTmEscala" />
                 </mat-form-field>
 
                 <button mat-icon-button color="warn" type="button" (click)="quitarMineralLey(i)"
@@ -417,13 +417,13 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley">
                   <mat-label>Ley</mat-label>
-                  <input matInput type="number" step="0.01" formControlName="ley" (input)="recalcularFilaLey(i)" />
+                  <input matInput appMonto formControlName="ley" (input)="recalcularFilaLey(i)" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--cotizacion">
                   <mat-label>{{ etiquetaCotizacion(fila.get('idMineral')?.value) }}</mat-label>
-                  <input matInput type="number" formControlName="cotizacionAplicada" />
+                  <input matInput appMonto formControlName="cotizacionAplicada" />
                   @if (esEditable) {
                   <button matSuffix mat-icon-button type="button" matTooltip="Elegir otra cotización del mineral"
                     [disabled]="!fila.get('idMineral')?.value" (click)="elegirCotizacion(fila.get('idMineral')?.value)">
@@ -438,7 +438,7 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--descuento-ley">
                   <mat-label>Ajuste Puntos</mat-label>
-                  <input matInput type="number" step="0.001" formControlName="ajustePuntosLey"
+                  <input matInput appMonto formControlName="ajustePuntosLey"
                     (input)="recalcularFilaLey(i)" />
                   <mat-hint>Se resta a la ley aplicada (ej. 0.05)</mat-hint>
                 </mat-form-field>
@@ -463,14 +463,14 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--factor-conversion">
                   <mat-label>Factor de conversión</mat-label>
-                  <input matInput type="number" [value]="factorConversionMineral(fila.get('idMineral')?.value)"
+                  <input matInput appMonto [value]="factorConversionMineral(fila.get('idMineral')?.value)"
                     disabled />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--adicion">
                   <mat-label>Factor (%)</mat-label>
-                  <input matInput type="number" step="0.01" min="0" max="100" formControlName="factorPorsentaje"
+                  <input matInput appMonto min="0" max="100" formControlName="factorPorsentaje"
                     (input)="recalcularFilaLey(i)" />
                   <mat-hint>Porcentaje, ej. 95 = 95%</mat-hint>
                 </mat-form-field>
@@ -492,7 +492,7 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley">
                   <mat-label>Ley</mat-label>
-                  <input matInput type="number" step="0.01" formControlName="ley" (input)="recalcularFilaLey(i)" />
+                  <input matInput appMonto formControlName="ley" (input)="recalcularFilaLey(i)" />
                   @if (filaUsaEscalaPrecio(i)) {
                   <button matSuffix mat-icon-button type="button" matTooltip="Ver tabla de precio vigente"
                     [disabled]="!fila.get('idMineral')?.value" (click)="verTablaPrecioVigente(i)">
@@ -514,7 +514,7 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--cotizacion">
                   <mat-label>{{ etiquetaCotizacion(fila.get('idMineral')?.value) }}</mat-label>
-                  <input matInput type="number" [value]="cotizacionUSDMineral(fila.get('idMineral')?.value)" disabled />
+                  <input matInput appMonto [value]="cotizacionUSDMineral(fila.get('idMineral')?.value)" disabled />
                   @if (esEditable && !filaUsaEscalaPrecio(i)) {
                   <button matSuffix mat-icon-button type="button" matTooltip="Elegir otra cotización del mineral"
                     [disabled]="!fila.get('idMineral')?.value" (click)="elegirCotizacion(fila.get('idMineral')?.value)">
@@ -529,14 +529,14 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--factor-conversion">
                   <mat-label>Factor de conversión</mat-label>
-                  <input matInput type="number" [value]="factorConversionMineral(fila.get('idMineral')?.value)"
+                  <input matInput appMonto [value]="factorConversionMineral(fila.get('idMineral')?.value)"
                     disabled />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--pct-cotizacion">
                   <mat-label>Descuento cotización</mat-label>
-                  <input matInput type="number" step="1" min="0" formControlName="porcentajeCotizacion"
+                  <input matInput appMonto min="0" formControlName="porcentajeCotizacion"
                     (input)="recalcularFilaLey(i)" />
                   <mat-hint>Entero que se resta a la cotización vigente</mat-hint>
                 </mat-form-field>
@@ -544,32 +544,32 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--cotizacion-aplicada">
                   <mat-label>Cotización aplicada</mat-label>
-                  <input matInput type="number" formControlName="cotizacionAplicada" />
+                  <input matInput appMonto formControlName="cotizacionAplicada" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--precio">
                   <mat-label>Precio</mat-label>
-                  <input matInput type="number" step="1" formControlName="precio" (input)="recalcularFilaLey(i)" />
+                  <input matInput appMonto formControlName="precio" (input)="recalcularFilaLey(i)" />
                   <mat-hint>Entero, ej. 45 → factor 0.000045</mat-hint>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley-pagable">
                   <mat-label>Ley Pagable</mat-label>
-                  <input matInput type="number" formControlName="leyPagable" />
+                  <input matInput appMonto formControlName="leyPagable" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--precio-kilo">
                   <mat-label>Precio por kilo</mat-label>
-                  <input matInput type="number" formControlName="precioPorKilo" />
+                  <input matInput appMonto formControlName="precioPorKilo" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--pkl">
                   <mat-label>P/KL</mat-label>
-                  <input matInput type="number" formControlName="pKl" />
+                  <input matInput appMonto formControlName="pKl" />
                 </mat-form-field>
 
                 @if (filaUsaEscalaPrecio(i) && filaSinTablaPrecioVigente(i)) {
@@ -663,7 +663,7 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" data-permite-negativo="true"
+                        <input matInput appMonto="2" permiteNegativo
                           [value]="gastoImporteSimpleTexto(g.id)"
                           (input)="onGastoImporteSimpleChange(g.id, $any($event.target).value)"
                           matTooltip="Es un costo: resta al resultado final. En negativo, suma (actúa como descuento a favor)." />
@@ -673,14 +673,14 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" [value]="gastoActual(g.id)"
+                        <input matInput appMonto="2" [value]="gastoActual(g.id)"
                           (input)="onGastoActualChange(g.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" [value]="gastoBase(g)"
+                        <input matInput appMonto="2" [value]="gastoBase(g)"
                           (input)="onGastoBaseChange(g.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
@@ -688,7 +688,7 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" [value]="gastoEscalador(g)"
+                        <input matInput appMonto [value]="gastoEscalador(g)"
                           (input)="onGastoEscaladorChange(g.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
@@ -724,35 +724,35 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" [value]="leyPenalidad(p.id)"
+                        <input matInput appMonto [value]="leyPenalidad(p.id)"
                           (input)="onLeyPenalidadChange(p.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.000001" [value]="penalidadLeyLibre(p)"
+                        <input matInput appMonto [value]="penalidadLeyLibre(p)"
                           (input)="onPenalidadLeyLibreChange(p.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" [value]="penalidadCargo(p)"
+                        <input matInput appMonto="2" [value]="penalidadCargo(p)"
                           (input)="onPenalidadCargoChange(p.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.000001" [value]="penalidadCada(p)"
+                        <input matInput appMonto [value]="penalidadCada(p)"
                           (input)="onPenalidadCadaChange(p.id, $any($event.target).value)" />
                       </mat-form-field>
                     </td>
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" step="0.01" [value]="calcularPenalidadBcl(p).importeBs"
+                        <input matInput appMonto="2" [value]="calcularPenalidadBcl(p).importeBs"
                           (input)="onPenalidadImporteChange(p.id, $any($event.target).value)"
                           matTooltip="Editable: pisa el resultado de la fórmula" />
                       </mat-form-field>
@@ -801,7 +801,7 @@
                   <td>
                     <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                       <mat-label>AL (%)</mat-label>
-                      <input matInput type="number" step="0.01" min="0" formControlName="factorAlPorcentaje" />
+                      <input matInput appMonto min="0" formControlName="factorAlPorcentaje" />
                     </mat-form-field>
                   </td>
                   <td class="valorizacion-form__ley-totales-valor" matTooltip="Resultado = Valoración del Lote × AL%">{{
@@ -813,7 +813,7 @@
                   <td>
                     <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                       <mat-label>Rollback</mat-label>
-                      <input matInput type="number" step="0.01" min="0" formControlName="rollback" />
+                      <input matInput appMonto="2" min="0" formControlName="rollback" />
                     </mat-form-field>
                   </td>
                   <td class="valorizacion-form__ley-totales-valor"
@@ -826,7 +826,7 @@
                   <td>
                     <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                       <mat-label>Flete Transporte</mat-label>
-                      <input matInput type="number" step="0.01" min="0" formControlName="fleteTransporte" />
+                      <input matInput appMonto="2" min="0" formControlName="fleteTransporte" />
                     </mat-form-field>
                   </td>
                   <td class="valorizacion-form__ley-totales-valor"
@@ -894,7 +894,7 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--porcentaje">
-                        <input matInput type="number" formControlName="porcentajeAporte" (input)="recalcularAporte(i)"
+                        <input matInput appMonto formControlName="porcentajeAporte" (input)="recalcularAporte(i)"
                           [matTooltip]="fila.get('idEntidadAporte')?.value === ID_REGALIA_MINERA ? tooltipRegaliaMinera() : ''" />
                       </mat-form-field>
                     </td>
@@ -902,14 +902,14 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" formControlName="baseCalculo" />
+                        <input matInput appMonto="2" formControlName="baseCalculo" />
                       </mat-form-field>
                     </td>
 
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
-                        <input matInput type="number" formControlName="importeBolivianos" />
+                        <input matInput appMonto="2" formControlName="importeBolivianos" />
                       </mat-form-field>
                     </td>
 
@@ -977,7 +977,7 @@
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                 <mat-label>Otros anticipos</mat-label>
-                <input matInput type="number" step="0.01" min="0" formControlName="otrosAnticipo" />
+                <input matInput appMonto="2" min="0" formControlName="otrosAnticipo" />
                 <!-- <mat-hint>Resta al saldo a pagar</mat-hint> -->
               </mat-form-field>
 
@@ -985,14 +985,13 @@
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                 <mat-label>Transporte</mat-label>
-                <input matInput type="number" step="0.01" formControlName="ajusteTransporte"
-                  data-permite-negativo="true" matTooltip="Positivo suma, negativo resta al VLV" />
+                <input matInput appMonto="2" permiteNegativo formControlName="ajusteTransporte" matTooltip="Positivo suma, negativo resta al VLV" />
               </mat-form-field>
 
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo valorizacion-form__saldo-pagar"
                 subscriptSizing="dynamic">
-                <mat-label>Liquido Pagable (VLV)</mat-label>
+                <mat-label>Líquido Pagable (VLV)</mat-label>
                 <input matInput type="text" [value]="formatTotal(valorLiquidoVentaBs())" disabled />
                 <!-- <mat-hint>
                   Líquido pagable − anticipo − otros anticipos − total aportes ± transporte

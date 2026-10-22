@@ -17,7 +17,7 @@ export interface OpcionTipoEvento {
 }
 
 export const OPCIONES_TIPO_EVENTO: OpcionTipoEvento[] = [
-  { value: TipoEventoBitacora.LOGIN_EXITOSO, label: 'Login exitoso', tono: 'exito' },
+  { value: TipoEventoBitacora.LOGIN_EXITOSO, label: 'Inicio de sesión exitoso', tono: 'exito' },
   { value: TipoEventoBitacora.LOGIN_FALLIDO_USUARIO, label: 'Usuario no existe', tono: 'advertencia' },
   { value: TipoEventoBitacora.LOGIN_FALLIDO_CONTRASENA, label: 'Contraseña incorrecta', tono: 'advertencia' },
   { value: TipoEventoBitacora.LOGIN_BLOQUEADO, label: 'Intento con cuenta bloqueada', tono: 'peligro' },

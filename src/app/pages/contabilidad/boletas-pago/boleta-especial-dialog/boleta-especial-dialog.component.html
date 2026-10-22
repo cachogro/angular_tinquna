@@ -23,16 +23,16 @@
       @case ('AGUINALDO') {
       <mat-form-field appearance="outline">
         <mat-label>Gestión</mat-label>
-        <input matInput type="number" formControlName="gestion" />
+        <input matInput appEntero formControlName="gestion" />
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Promedio mensual (opcional)</mat-label>
-        <input matInput appMonto formControlName="promedio" />
+        <input matInput appMonto="2" formControlName="promedio" />
         <mat-hint>Vacío = promedio de las últimas boletas</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Días trabajados en la gestión (opcional)</mat-label>
-        <input matInput type="number" formControlName="diasTrabajados" placeholder="360" />
+        <input matInput appEntero formControlName="diasTrabajados" placeholder="360" />
         <mat-hint>Vacío = desde su ingreso (máx. 360)</mat-hint>
       </mat-form-field>
       }
@@ -50,7 +50,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Promedio indemnizable (opcional)</mat-label>
-        <input matInput appMonto formControlName="promedio" />
+        <input matInput appMonto="2" formControlName="promedio" />
         <mat-hint>Vacío = últimas boletas</mat-hint>
       </mat-form-field>
 
@@ -84,7 +84,7 @@
             </mat-form-field>
             <mat-form-field appearance="outline" subscriptSizing="dynamic">
               <mat-label>Monto (Bs)</mat-label>
-              <input matInput appMonto formControlName="monto" />
+              <input matInput appMonto="2" formControlName="monto" />
             </mat-form-field>
             <button mat-icon-button type="button" color="warn" matTooltip="Quitar" (click)="quitarOtroIngreso(i)"><mat-icon>delete</mat-icon></button>
           </div>
@@ -108,7 +108,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Nuevo salario mensual (opcional)</mat-label>
-        <input matInput appMonto formControlName="nuevoSalario" />
+        <input matInput appMonto="2" formControlName="nuevoSalario" />
         <mat-hint>Vacío = solo el bono por el nuevo salario mínimo</mat-hint>
       </mat-form-field>
       <p class="be-nota be-span3">Toma las boletas de sueldo pagadas cuyo fin de periodo cae en el rango y paga la diferencia, con sus descuentos y aportes.</p>
@@ -183,7 +183,7 @@
             <td>{{ p.numero }}</td>
             <td>{{ p.descripcion }}</td>
             <td class="be-num"><button type="button" mat-button class="be-link" (click)="descontarSaldo(i, p.saldo)" title="Descontar todo el saldo">{{ p.saldo | number: '1.2-2' }}</button></td>
-            <td class="be-num"><input appMonto class="be-input" [formControlName]="i" /></td>
+            <td class="be-num"><input appMonto="2" class="be-input" [formControlName]="i" /></td>
           </tr>
           }
         </tbody>
@@ -226,7 +226,7 @@
 
   @if (calculo()) {
   <h3>Datos de pago</h3>
-  <app-datos-pago-fields [form]="pago" [esEgreso]="true" [idDestinoPorDefecto]="idPlanCuentas"
+  <app-datos-pago-fields [form]="pago" [esEgreso]="true" [codigoDestinoPorDefecto]="codigoPlanCuentas"
     [montoTotal]="resumen().neto" />
   }
 </mat-dialog-content>

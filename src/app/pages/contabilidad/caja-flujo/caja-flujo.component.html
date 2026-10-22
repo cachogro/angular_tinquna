@@ -21,7 +21,7 @@
     } @else if (cajas().length === 0) {
     <div class="cf-empty">
       <mat-icon>savings</mat-icon>
-      <p>No hay cajas registradas. Créalas en Parametricas › Caja.</p>
+      <p>No hay cajas registradas. Créalas en Paramétricas › Caja.</p>
     </div>
     } @else {
 
@@ -73,7 +73,7 @@
     @if (!saldoInicialConfigurado()) {
     <div class="cf-aviso cf-aviso--warn">
       <mat-icon>info</mat-icon>
-      <span>Esta caja todavía no fue <strong>aperturada en {{ monedaSel() }}</strong>. Configura el saldo inicial y su fecha en Parametricas › Caja antes de cargar movimientos.</span>
+      <span>Esta caja todavía no fue <strong>aperturada en {{ monedaSel() }}</strong>. Configura el saldo inicial y su fecha en Paramétricas › Caja antes de cargar movimientos.</span>
     </div>
     } @else if (resp(); as r) {
     <div class="cf-aviso">

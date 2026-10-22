@@ -98,6 +98,7 @@ import {
 } from '../pago-valorizacion.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 /** Unidades disponibles para expresar la ley de un mineral. */
 const LEY_UNIDADES: LeyUnidad[] = ['%', 'g/TM'];
 const LEY_UNIDAD_POR_DEFECTO: LeyUnidad = '%';
@@ -226,6 +227,7 @@ interface EscalaPrecioMineralEstado {
 @Component({
   selector: 'app-valorizacion-form',
   imports: [
+    MontoInputDirective,
     CommonModule,
     RouterModule,
     ReactiveFormsModule,
@@ -3484,54 +3486,6 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     return Math.round((valor + Number.EPSILON) * factor) / factor;
   }
 
-  /** Delegado en el <form> (ver template): bloquea cualquier tecla que no
-   *  sea dígito o punto decimal en CUALQUIER input numérico del formulario
-   *  — evita notación científica ("e"), signo ("-", "+") y cualquier otro
-   *  carácter que "type=number" deja teclear igual. Un solo listener en el
-   *  form en vez de uno por input (el keydown burbujea). Deja pasar teclas
-   *  de control (Backspace, Delete, flechas, Tab, etc.) y atajos con
-   *  Ctrl/Cmd (copiar/pegar/seleccionar todo). No hace nada si la tecla no
-   *  vino de un input numérico (ej. un <mat-select>).
-   *  Excepción: los inputs marcados con [data-permite-negativo="true"]
-   *  (ej. Transporte, que suma si es positivo y resta si es negativo) sí
-   *  dejan pasar el "-", pero solo como primer carácter y una sola vez —
-   *  igual que el resto del formulario respecto al ".". */
-  restringirEntradaNumerica(event: KeyboardEvent): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement) || target.type !== 'number') {
-      return;
-    }
-    if (event.ctrlKey || event.metaKey) return;
-    const teclasControl = [
-      'Backspace',
-      'Delete',
-      'Tab',
-      'Escape',
-      'Enter',
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-      'Home',
-      'End',
-    ];
-    if (teclasControl.includes(event.key)) return;
-    if (event.key === '.') {
-      if (target.value.includes('.')) event.preventDefault();
-      return;
-    }
-    if (event.key === '-') {
-      const permiteNegativo = target.dataset['permiteNegativo'] === 'true';
-      const yaTieneSigno = target.value.includes('-');
-      const cursorAlInicio = (target.selectionStart ?? 0) === 0;
-      if (permiteNegativo && !yaTieneSigno && cursorAlInicio) return;
-      event.preventDefault();
-      return;
-    }
-    if (!/^\d$/.test(event.key)) {
-      event.preventDefault();
-    }
-  }
 
   /** Trunca (no redondea) a `decimales` posiciones. Solo se usa para
    *  mostrar Valor Tonelada (Bs): el cálculo se guarda sin redondeo, pero en

@@ -20,7 +20,7 @@
       <!-- Apertura en Bs. -->
       <mat-form-field appearance="outline">
         <mat-label>Saldo inicial (Bs)</mat-label>
-        <input matInput type="number" step="0.01" class="input-monto" formControlName="saldoInicialBs" />
+        <input matInput appMonto="2" permiteNegativo formControlName="saldoInicialBs" />
         <mat-error *ngIf="form.get('saldoInicialBs')?.hasError('pattern')">
           Máximo 2 decimales
         </mat-error>
@@ -38,7 +38,7 @@
       <!-- Apertura en $us. -->
       <mat-form-field appearance="outline">
         <mat-label>Saldo inicial ($us)</mat-label>
-        <input matInput type="number" step="0.01" class="input-monto" formControlName="saldoInicialUsd" />
+        <input matInput appMonto="2" permiteNegativo formControlName="saldoInicialUsd" />
         <mat-error *ngIf="form.get('saldoInicialUsd')?.hasError('pattern')">
           Máximo 2 decimales
         </mat-error>

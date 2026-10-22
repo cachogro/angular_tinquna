@@ -18,6 +18,7 @@ import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog
 import {
   Caja,
   MonedaCuenta,
+  textoPlanCuentas,
 } from '../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../configurations/services/parametricas.service';
 import {
@@ -638,6 +639,6 @@ export class CajaFlujoComponent implements OnInit {
   planCuentasLabel(m: MovimientoCaja): string {
     const d = m.planCuentas;
     if (!d) return '—';
-    return typeof d === 'string' ? d : d.nombre || '—';
+    return typeof d === 'string' ? d : textoPlanCuentas(d) || '—';
   }
 }

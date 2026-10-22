@@ -46,7 +46,7 @@
   border-radius: 8px;
   font-size: 12px;
   color: var(--tk-rojo, #b71c1c);
-  background: rgba(198, 40, 40, 0.08);
+  background: color-mix(in srgb, var(--tk-rojo, #c62828) 8%, transparent);
 }
 .cc-acciones {
   display: flex;
@@ -119,10 +119,10 @@
   background: rgb(var(--tk-ink, 0 0 0) / 0.08);
 }
 .cc-estado--pagada {
-  background: rgba(46, 125, 50, 0.15);
+  background: color-mix(in srgb, var(--tk-verde, #2e7d32) 15%, transparent);
   color: var(--tk-verde, #1b5e20);
 }
 .cc-estado--falta {
-  background: rgba(198, 40, 40, 0.12);
+  background: color-mix(in srgb, var(--tk-rojo, #c62828) 12%, transparent);
   color: var(--tk-rojo, #b71c1c);
 }

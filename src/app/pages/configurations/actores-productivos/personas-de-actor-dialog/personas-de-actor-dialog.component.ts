@@ -31,6 +31,8 @@ export interface PersonasDeActorDialogData {
  * editarlas o agregar una nueva ya asociada a él. Reutiliza
  * `PersonaFormDialogComponent` para el alta/edición.
  */
+import { nombrePersona } from 'src/app/pages/contabilidad/components/personal-interno.util';
+
 @Component({
   selector: 'app-personas-de-actor-dialog',
   standalone: true,
@@ -92,9 +94,8 @@ export class PersonasDeActorDialogComponent implements OnInit {
     });
   }
 
-  nombreCompleto(p: PersonaCI): string {
-    return `${p.nombres} ${p.apellidoPaterno} ${p.apellidoMaterno}`.trim();
-  }
+  /** Sin "null" cuando falta un apellido (el materno es opcional). */
+  readonly nombreCompleto = nombrePersona;
 
   editarPersona(persona: PersonaCI): void {
     const dialogData: PersonaFormDialogData = { persona };

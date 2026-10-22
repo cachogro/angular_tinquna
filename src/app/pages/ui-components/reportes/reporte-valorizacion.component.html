@@ -1,107 +1,194 @@
 <mat-card class="cardWithShadow theme-card">
   <mat-card-header>
     <div>
-      <mat-card-title class="m-b-0">Reportes Valorización</mat-card-title>
+      <mat-card-title class="m-b-0">Reporte de valorizaciones</mat-card-title>
       <mat-card-subtitle class="m-b-0">
-        Elige los filtros y genera el Excel — no se muestran resultados en pantalla
+        Elige el período y los filtros, revisa el resumen y descarga el detalle
       </mat-card-subtitle>
-    </div>
-    <div class="reporte-header__acciones">
-      <button mat-button (click)="limpiarFiltros()" class="reporte-toolbar__clear" [disabled]="generando()">
-        <mat-icon>filter_alt_off</mat-icon>
-        Limpiar
-      </button>
-      <button mat-flat-button color="primary" (click)="generarExcel()" [disabled]="generando()">
-        @if (generando()) {
-        <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
-        <span>Generando...</span>
-        } @else {
-        <ng-container>
-          <mat-icon>grid_on</mat-icon>
-          <span>Generar Excel</span>
-        </ng-container>
-        }
-      </button>
     </div>
   </mat-card-header>
 
   <mat-card-content class="b-t-1">
     <div class="reporte-page">
 
-      <div class="reporte-toolbar">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Estado</mat-label>
-          <mat-select [formControl]="estadoControl">
-            <mat-option value="ambas">Pre-valorizadas y valorizadas</mat-option>
-            <mat-option value="pre_valorizadas">Solo pre-valorizadas</mat-option>
-            <mat-option value="valorizadas">Solo valorizadas</mat-option>
-          </mat-select>
-        </mat-form-field>
+      <section class="reporte-paso">
+        <h3 class="reporte-paso__titulo"><span class="reporte-paso__num">1</span> Período</h3>
+        <div class="reporte-toolbar">
+          <mat-button-toggle-group [formControl]="periodoModoControl" aria-label="Tipo de período">
+            <mat-button-toggle value="mes">Mes</mat-button-toggle>
+            <mat-button-toggle value="fechas">Rango de fechas</mat-button-toggle>
+          </mat-button-toggle-group>
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Entregado</mat-label>
-          <mat-select [formControl]="entregadoControl">
-            <mat-option value="ambos">Entregados y no entregados</mat-option>
-            <mat-option value="entregados">Solo entregados</mat-option>
-            <mat-option value="no_entregados">Solo no entregados</mat-option>
-          </mat-select>
-        </mat-form-field>
+          @if (periodoModoControl.value === 'mes') {
+          <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reporte-toolbar__anio">
+            <mat-label>Gestión</mat-label>
+            <input matInput appEntero [formControl]="anioControl" />
+          </mat-form-field>
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Mes</mat-label>
+            <mat-select [formControl]="mesControl">
+              @for (m of meses; track m.value) {
+              <mat-option [value]="m.value">{{ m.label }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+          } @else {
+          <app-rango-fechas [desde]="fechaDesdeControl" [hasta]="fechaHastaControl" [max]="hoy" />
+          }
+        </div>
+      </section>
 
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Codificación</mat-label>
-          <mat-select [formControl]="codificacionControl">
-            <mat-option [value]="null">Todas</mat-option>
-            @for (c of codificaciones(); track c.id) {
-            <mat-option [value]="c.id">{{ c.codigo }} — {{ c.nombre }}</mat-option>
+      <section class="reporte-paso">
+        <h3 class="reporte-paso__titulo"><span class="reporte-paso__num">2</span> Filtros</h3>
+        <div class="reporte-toolbar">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Estado</mat-label>
+            <mat-select [formControl]="estadoControl">
+              <mat-option value="ambas">Pre-valorizadas y valorizadas</mat-option>
+              <mat-option value="pre_valorizadas">Solo pre-valorizadas</mat-option>
+              <mat-option value="valorizadas">Solo valorizadas</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Entregado</mat-label>
+            <mat-select [formControl]="entregadoControl">
+              <mat-option value="ambos">Entregados y no entregados</mat-option>
+              <mat-option value="entregados">Solo entregados</mat-option>
+              <mat-option value="no_entregados">Solo no entregados</mat-option>
+            </mat-select>
+          </mat-form-field>
+
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-label>Codificación</mat-label>
+            <mat-select [formControl]="codificacionControl">
+              <mat-option [value]="null">Todas</mat-option>
+              @for (c of codificaciones(); track c.id) {
+              <mat-option [value]="c.id">{{ c.codigo }} — {{ c.nombre }}</mat-option>
+              }
+            </mat-select>
+          </mat-form-field>
+
+          <button mat-button (click)="limpiarFiltros()" class="reporte-toolbar__clear" [disabled]="generando()">
+            <mat-icon>filter_alt_off</mat-icon>
+            Limpiar
+          </button>
+        </div>
+      </section>
+
+      <section class="reporte-paso">
+        <h3 class="reporte-paso__titulo">
+          <span class="reporte-paso__num">3</span> Resumen del período
+          @if (cargandoResumen()) {
+          <mat-spinner diameter="16"></mat-spinner>
+          }
+        </h3>
+
+        @if (periodoIncompleto(); as falta) {
+        <div class="reporte-aviso">
+          <mat-icon>event</mat-icon>
+          <span>{{ falta }} para ver el resumen.</span>
+        </div>
+        } @else if (resumen(); as r) {
+        <div class="reporte-resumen" [class.reporte-resumen--cargando]="cargandoResumen()">
+          <div class="resumen-card">
+            <span class="resumen-card__label">Valorizaciones</span>
+            <span class="resumen-card__valor">{{ r.cantidad | number }}</span>
+            <span class="resumen-card__sub">{{ r.cantidadPreValorizadas }} pre-valorizadas · {{ r.cantidadValorizadas }} valorizadas</span>
+          </div>
+          <div class="resumen-card">
+            <span class="resumen-card__label">Entregados</span>
+            <span class="resumen-card__valor">{{ r.cantidadEntregados }} / {{ r.cantidad }}</span>
+            <span class="resumen-card__sub">{{ r.cantidadNoEntregados }} sin entregar</span>
+          </div>
+          <div class="resumen-card">
+            <span class="resumen-card__label">N° de sacos</span>
+            <span class="resumen-card__valor">{{ r.totalSacos | number }}</span>
+          </div>
+          <div class="resumen-card">
+            <span class="resumen-card__label">Peso (kg)</span>
+            <span class="resumen-card__valor">{{ r.totalPesoKg | number: '1.2-2' }}</span>
+          </div>
+          <div class="resumen-card">
+            <span class="resumen-card__label">Monto a pagar (Bs)</span>
+            <span class="resumen-card__valor">{{ r.totalMontoPagarBs | number: '1.2-2' }}</span>
+          </div>
+        </div>
+
+        @if (r.cantidad > 0) {
+        <div class="reporte-desglose" [class.reporte-resumen--cargando]="cargandoResumen()">
+          <div class="desglose">
+            <h4 class="desglose__titulo">Por codificación (con la que se valorizó)</h4>
+            <table class="desglose__tabla">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th class="num">Valoriz.</th>
+                  <th class="num">Sacos</th>
+                  <th class="num">Peso (kg)</th>
+                  <th class="num">Monto a pagar (Bs)</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (g of r.porCodificacion; track g.codigo) {
+                <tr>
+                  <td><strong>{{ g.codigo }}</strong></td>
+                  <td class="num">{{ g.cantidad | number }}</td>
+                  <td class="num">{{ g.totalSacos | number }}</td>
+                  <td class="num">{{ g.totalPesoKg | number: '1.2-2' }}</td>
+                  <td class="num">{{ g.totalMontoPagarBs | number: '1.2-2' }}</td>
+                </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+        } @else {
+        <div class="reporte-aviso">
+          <mat-icon>inventory_2</mat-icon>
+          <span>No hay valorizaciones con estos filtros en el período elegido.</span>
+        </div>
+        }
+        }
+      </section>
+
+      <section class="reporte-paso reporte-descarga">
+        <h3 class="reporte-paso__titulo"><span class="reporte-paso__num">4</span> Descargar</h3>
+        <div class="reporte-descarga__fila">
+          <div class="reporte-descarga__info">
+            @if (resumen(); as r) {
+            <span><strong>{{ r.cantidad | number }}</strong> {{ r.cantidad === 1 ? 'valorización' : 'valorizaciones' }} en el archivo</span>
             }
-          </mat-select>
-        </mat-form-field>
-      </div>
+          </div>
 
-      <div class="reporte-toolbar">
-        <mat-button-toggle-group [formControl]="periodoModoControl" aria-label="Tipo de período">
-          <mat-button-toggle value="todos">Todo el histórico</mat-button-toggle>
-          <mat-button-toggle value="fechas">Rango de fechas</mat-button-toggle>
-          <mat-button-toggle value="mes">Mes</mat-button-toggle>
-          <mat-button-toggle value="semana">Semana</mat-button-toggle>
-        </mat-button-toggle-group>
-
-        @if (periodoModoControl.value === 'fechas') {
-        <app-rango-fechas [desde]="fechaDesdeControl" [hasta]="fechaHastaControl" [max]="hoy" />
-        }
-
-        @if (periodoModoControl.value === 'mes') {
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reporte-toolbar__anio">
-          <mat-label>Año</mat-label>
-          <input matInput type="number" [formControl]="anioControl" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Mes</mat-label>
-          <mat-select [formControl]="mesControl">
-            @for (m of meses; track m.value) {
-            <mat-option [value]="m.value">{{ m.label }}</mat-option>
-            }
-          </mat-select>
-        </mat-form-field>
-        }
-
-        @if (periodoModoControl.value === 'semana') {
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reporte-toolbar__anio">
-          <mat-label>Año</mat-label>
-          <input matInput type="number" [formControl]="anioControl" />
-        </mat-form-field>
-        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="reporte-toolbar__anio">
-          <mat-label>Semana (1-53)</mat-label>
-          <input matInput type="number" min="1" max="53" [formControl]="semanaControl" />
-        </mat-form-field>
-        }
-      </div>
-
-      <p class="reporte-nota">
-        <mat-icon inline="true">info</mat-icon>
-        El Excel lo arma el servidor con todas las valorizaciones que cumplan estos filtros.
-        Sin filtro de fecha se incluye todo el histórico.
-      </p>
+          <div class="reporte-header__acciones">
+            <button mat-stroked-button color="primary" (click)="generarPdf()"
+              [disabled]="!puedeDescargar() || generandoPdf()">
+              @if (generandoPdf()) {
+              <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+              <span>Generando...</span>
+              } @else {
+              <ng-container>
+                <mat-icon>picture_as_pdf</mat-icon>
+                <span>Descargar PDF</span>
+              </ng-container>
+              }
+            </button>
+            <button mat-flat-button color="primary" (click)="generarExcel()"
+              [disabled]="!puedeDescargar() || generando()">
+              @if (generando()) {
+              <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+              <span>Generando...</span>
+              } @else {
+              <ng-container>
+                <mat-icon>grid_on</mat-icon>
+                <span>Descargar Excel</span>
+              </ng-container>
+              }
+            </button>
+          </div>
+        </div>
+      </section>
 
     </div>
   </mat-card-content>

@@ -2,10 +2,10 @@
   <mat-label>{{ label() }}</mat-label>
   <mat-date-range-input class="input-fecha" [rangePicker]="picker" [min]="min()" [max]="max()">
     <input matStartDate placeholder="Desde" [formControl]="desde()" />
-    <input matEndDate placeholder="Hasta" [formControl]="hasta()" />
+    <input matEndDate placeholder="Hasta" [formControl]="hasta()" (blur)="completarFin()" />
   </mat-date-range-input>
   <mat-datepicker-toggle matIconSuffix [for]="picker"></mat-datepicker-toggle>
-  <mat-date-range-picker #picker panelClass="panel-calendario-color">
+  <mat-date-range-picker #picker panelClass="panel-calendario-color" (closed)="completarFin()">
     <mat-date-range-picker-actions>
       <button mat-button matDateRangePickerCancel>Cancelar</button>
       <button mat-flat-button matDateRangePickerApply>Aceptar</button>

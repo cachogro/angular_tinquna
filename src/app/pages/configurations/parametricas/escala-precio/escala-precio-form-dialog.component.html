@@ -41,8 +41,7 @@
 
         <mat-form-field appearance="outline" *ngIf="!esEstano">
           <mat-label>Ley inicial</mat-label>
-          <input matInput type="number" step="1" min="0" formControlName="leyInicial"
-            (keydown)="bloquearNegativos($event)" placeholder="Ej: 6" />
+          <input matInput appMonto min="0" formControlName="leyInicial" placeholder="Ej: 6" />
           <mat-error *ngIf="form.get('leyInicial')?.hasError('required')">
             La ley inicial es obligatoria
           </mat-error>
@@ -50,8 +49,7 @@
 
         <mat-form-field appearance="outline" *ngIf="!esEstano">
           <mat-label>Ley final</mat-label>
-          <input matInput type="number" step="1" min="0" formControlName="leyFinal"
-            (keydown)="bloquearNegativos($event)" placeholder="Ej: 30" />
+          <input matInput appMonto min="0" formControlName="leyFinal" placeholder="Ej: 30" />
           <mat-hint>La tabla se genera sola con este rango</mat-hint>
           <mat-error *ngIf="form.get('leyFinal')?.hasError('required')">
             La ley final es obligatoria
@@ -94,14 +92,12 @@
               <tr *ngFor="let fila of filas.controls; let i = index" [formGroupName]="i">
                 <td class="col-ley">
                   <ng-container *ngIf="esEstano; else leyCalculada">
-                    <input class="input-inline" type="number" step="0.01" min="0" formControlName="ley"
-                      (keydown)="bloquearNegativos($event)" />
+                    <input class="input-inline" appMonto min="0" formControlName="ley" />
                   </ng-container>
                   <ng-template #leyCalculada>{{ leyFila(i) }}</ng-template>
                 </td>
                 <td class="col-precio">
-                  <input class="input-inline" type="number" step="0.01" min="0" formControlName="precioPunto"
-                    (keydown)="bloquearNegativos($event)" />
+                  <input class="input-inline" appMonto="2" min="0" formControlName="precioPunto" />
                 </td>
                 <td class="col-precio">{{ usdTmFila(i) || '—' }}</td>
               </tr>
@@ -159,9 +155,8 @@
               <th mat-header-cell *matHeaderCellDef>USD/Punto</th>
               <td mat-cell *matCellDef="let row">
                 <ng-container *ngIf="filaEditandoId === row.id; else soloPrecioPunto">
-                  <input class="input-inline" type="number" step="0.01" min="0"
-                    [(ngModel)]="edicion.precioPunto" [ngModelOptions]="{ standalone: true }"
-                    (keydown)="bloquearNegativos($event)" />
+                  <input class="input-inline" appMonto="2" min="0"
+                    [(ngModel)]="edicion.precioPunto" [ngModelOptions]="{ standalone: true }" />
                 </ng-container>
                 <ng-template #soloPrecioPunto>{{ row.precioPunto }}</ng-template>
               </td>

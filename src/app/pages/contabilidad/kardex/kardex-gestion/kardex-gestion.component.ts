@@ -61,6 +61,7 @@ import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 export interface KardexGestionData {
   tipo: TipoKardex;
   idActorProductivoMinero?: string;
@@ -91,6 +92,7 @@ export function irAGestionKardex(router: Router, d: KardexGestionData): void {
   selector: 'app-kardex-gestion',
   standalone: true,
   imports: [
+    MontoInputDirective,
     FechaInputDirective,
     MayusculasDirective,
     CommonModule,

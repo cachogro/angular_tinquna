@@ -106,7 +106,7 @@
         <div class="actor-form__secciones-agregar">
           <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Nueva sección</mat-label>
-            <input matInput [formControl]="nuevaSeccionControl" maxlength="60" placeholder="Ej: SOCAVON 1"
+            <input matInput [formControl]="nuevaSeccionControl" maxlength="60" placeholder="Ej: SOCAVÓN 1"
               (keydown.enter)="$event.preventDefault(); agregarSeccion()" />
           </mat-form-field>
           <button mat-stroked-button type="button" color="primary" [disabled]="!nuevaSeccionControl.value?.trim()"

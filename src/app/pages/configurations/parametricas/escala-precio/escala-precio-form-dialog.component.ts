@@ -41,6 +41,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { formatearFechaBolivia } from 'src/app/shared/utils/fecha-bolivia.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 export interface EscalaPrecioDialogData {
   /** Preselecciona este mineral al abrir. Útil cuando el modal se abre
    *  desde valorización (RAM) porque un mineral no tiene tabla vigente. */
@@ -51,6 +52,7 @@ export interface EscalaPrecioDialogData {
   selector: 'app-escala-precio-form-dialog',
   standalone: true,
   imports: [
+    MontoInputDirective,
     FechaInputDirective,
     CommonModule,
     ReactiveFormsModule,
@@ -373,12 +375,6 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
     return this.redondear(ley * precioPunto);
   }
 
-  /** Evita el signo "-" (y notación "e") en los campos numéricos */
-  bloquearNegativos(event: KeyboardEvent): void {
-    if (['-', '+', 'e', 'E'].includes(event.key)) {
-      event.preventDefault();
-    }
-  }
 
   guardar(): void {
     if (this.form.invalid) {

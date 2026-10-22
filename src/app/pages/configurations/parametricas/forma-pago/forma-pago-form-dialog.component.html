@@ -18,7 +18,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Nombre</mat-label>
-        <input matInput formControlName="nombre" maxlength="40" placeholder="Ej: TARJETA DE DEBITO" />
+        <input matInput formControlName="nombre" maxlength="40" placeholder="Ej: TARJETA DE DÉBITO" />
         <mat-error *ngIf="form.get('nombre')?.hasError('required')">
           El nombre es obligatorio
         </mat-error>

@@ -36,7 +36,7 @@
 
         <mat-form-field appearance="outline" class="campo-tipo">
           <mat-label>Tipo</mat-label>
-          <input matInput formControlName="tipo" maxlength="50" placeholder="Ej: METALICO"
+          <input matInput formControlName="tipo" maxlength="50" placeholder="Ej: METÁLICO"
             class="input-mayusculas" />
           <mat-error *ngIf="form.get('tipo')?.hasError('pattern')">
             Solo letras y espacios
@@ -48,8 +48,8 @@
       <div class="fila-dos">
         <mat-form-field appearance="outline" class="campo-factor">
           <mat-label>Factor de conversión</mat-label>
-          <input matInput type="number" step="0.0001" min="0" formControlName="factorConversion"
-            placeholder="Ej: 31.1035" (keydown)="soloNumeroDecimal($event)" />
+          <input matInput appMonto min="0" formControlName="factorConversion"
+            placeholder="Ej: 31.1035" />
           <mat-error *ngIf="form.get('factorConversion')?.hasError('numeroPositivo')">
             Debe ser un número positivo
           </mat-error>
@@ -68,8 +68,7 @@
       <div class="fila-tres">
         <mat-form-field appearance="outline" class="campo-alicuota">
           <mat-label>Alícuota interna</mat-label>
-          <input matInput type="number" step="0.00001" min="0" formControlName="alicuotaInterna"
-            (keydown)="soloNumeroDecimal($event)" />
+          <input matInput appMonto="5" min="0" formControlName="alicuotaInterna" />
           <mat-error *ngIf="form.get('alicuotaInterna')?.hasError('min')">
             Debe ser mayor o igual a 0
           </mat-error>
@@ -80,8 +79,7 @@
 
         <mat-form-field appearance="outline" class="campo-alicuota">
           <mat-label>Alícuota externa</mat-label>
-          <input matInput type="number" step="0.00001" min="0" formControlName="alicuotaExterna"
-            (keydown)="soloNumeroDecimal($event)" />
+          <input matInput appMonto="5" min="0" formControlName="alicuotaExterna" />
           <mat-error *ngIf="form.get('alicuotaExterna')?.hasError('min')">
             Debe ser mayor o igual a 0
           </mat-error>

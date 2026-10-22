@@ -32,6 +32,8 @@ import {
   TipoEscalaPlanilla,
 } from '../../../contabilidad/models/planilla.models';
 import { PlanillaService } from '../../../contabilidad/services/planilla.service';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 
 interface DiaEditable {
   diaSemana: number;
@@ -67,6 +69,8 @@ const AYUDA_PARAMETROS: Record<string, string> = {
   selector: 'app-planilla-config-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
+    MontoInputDirective,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,

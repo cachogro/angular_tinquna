@@ -8,5 +8,5 @@ import { LoadingOverlayComponent } from './core/loading/loading-overlay.componen
     templateUrl: './app.component.html'
 })
 export class AppComponent {
-  title = 'Modernize Angular Admin Tempplate';
+  title = 'Tinkuriquna';
 }

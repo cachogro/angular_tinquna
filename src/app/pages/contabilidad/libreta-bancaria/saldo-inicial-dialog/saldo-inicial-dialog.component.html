@@ -7,14 +7,7 @@
   <form [formGroup]="form" class="si-form">
     <mat-form-field appearance="outline">
       <mat-label>Saldo inicial ({{ etiquetaMoneda }})</mat-label>
-      <input
-        matInput
-        type="text"
-        inputmode="decimal"
-        class="si-input-derecha"
-        formControlName="saldoInicial"
-        (keydown)="restringirEntradaNumerica($event)"
-      />
+      <input matInput appMonto="2" formControlName="saldoInicial" />
       @if (f.saldoInicial.hasError('required') && f.saldoInicial.touched) {
       <mat-error>Obligatorio</mat-error>
       }

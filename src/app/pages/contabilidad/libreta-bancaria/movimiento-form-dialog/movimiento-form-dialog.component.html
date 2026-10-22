@@ -29,7 +29,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ simbolo }})</mat-label>
-        <input matInput appMonto formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -46,7 +46,7 @@
     <div class="mov-form__row2">
       <mat-form-field appearance="outline">
         <mat-label>Tipo de cambio (Bs por 1 $us)</mat-label>
-        <input matInput appMonto formControlName="tipoCambio" placeholder="6.96" />
+        <input matInput appMonto="4" formControlName="tipoCambio" placeholder="6.96" />
         @if (f.tipoCambio.hasError('required') && f.tipoCambio.touched) {
         <mat-error>Obligatorio en dólares</mat-error>
         } @else if (f.tipoCambio.hasError('pattern') && f.tipoCambio.touched) {
@@ -81,6 +81,9 @@
       <mat-error>Obligatorio</mat-error>
       }
     </mat-form-field>
+
+    <app-plan-cuentas-field class="mov-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlan()"
+      hint="Cuenta imputable del plan a la que corresponde el movimiento" />
 
     <div class="mov-form__row2">
       <mat-form-field appearance="outline">

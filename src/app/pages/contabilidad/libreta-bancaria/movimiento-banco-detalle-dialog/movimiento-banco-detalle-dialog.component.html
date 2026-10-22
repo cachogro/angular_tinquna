@@ -53,7 +53,7 @@
     </div>
     <div class="md-tile">
       <small>Plan de cuentas</small>
-      <strong>{{ m.planCuentas?.nombre || '—' }}</strong>
+      <strong>{{ m.planCuentas | planCuenta }}</strong>
     </div>
     <div class="md-tile md-tile--destacado">
       <small>{{ esHaber(m) ? 'HABER (ingreso)' : 'DEBE (egreso)' }}</small>

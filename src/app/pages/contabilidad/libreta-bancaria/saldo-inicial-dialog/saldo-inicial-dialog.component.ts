@@ -25,6 +25,7 @@ import {
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
+import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 
 export interface SaldoInicialDialogData {
   idEntidad: number;
@@ -42,6 +43,7 @@ export interface SaldoInicialDialogData {
   standalone: true,
   imports: [
     FechaInputDirective,
+    MontoInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
@@ -96,32 +98,6 @@ export class SaldoInicialDialogComponent implements OnInit {
     this.dialogRef.close();
   }
 
-  restringirEntradaNumerica(event: KeyboardEvent): void {
-    const target = event.target;
-    if (!(target instanceof HTMLInputElement)) return;
-    if (event.ctrlKey || event.metaKey) return;
-    const teclasControl = [
-      'Backspace',
-      'Delete',
-      'Tab',
-      'Escape',
-      'Enter',
-      'ArrowLeft',
-      'ArrowRight',
-      'ArrowUp',
-      'ArrowDown',
-      'Home',
-      'End',
-    ];
-    if (teclasControl.includes(event.key)) return;
-    if (event.key === '.') {
-      if (target.value.includes('.')) event.preventDefault();
-      return;
-    }
-    if (!/^\d$/.test(event.key)) {
-      event.preventDefault();
-    }
-  }
 
   guardar(): void {
     if (this.form.invalid) {

@@ -44,6 +44,12 @@ import {
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+import {
+  cincoDecimales,
+  montoDosDecimales,
+} from 'src/app/shared/utils/numero.util';
 import { sinSoloEspacios } from 'src/app/shared/utils/texto.util';
 import { abrirBlobEnPestana } from 'src/app/shared/utils/descarga-archivo.util';
 import { nombrePersona } from '../../../contabilidad/components/personal-interno.util';
@@ -63,15 +69,6 @@ const ID_ACTOR_EMPRESA = '1';
  *  actor productivo o un externo del que solo se anota el nombre. */
 type ProveedorTipo = 'PERSONA' | 'ACTOR' | 'TEXTO';
 
-/** Palabra clave para identificar, por código o nombre, la codificación de tipo "cargas"
- *  (para esa codificación el N° de sacos no es obligatorio) */
-const CLAVE_CODIFICACION_CARGAS = 'CARGA';
-
-/** La codificación "RAM" (id '5' en el catálogo, ver también valorizacion-form.component.ts)
- *  tampoco exige N° de sacos: se identifica igual que ahí, por id o por nombre. */
-const ID_CODIFICACION_RAM = '5';
-const CLAVE_CODIFICACION_RAM = 'RAM';
-
 @Component({
   selector: 'app-recepcion-mineral-form',
   imports: [
@@ -90,6 +87,8 @@ const CLAVE_CODIFICACION_RAM = 'RAM';
     MatDialogModule,
     MatTooltipModule,
     MayusculasDirective,
+    MontoInputDirective,
+    EnteroInputDirective,
   ],
   templateUrl: './recepcion-mineral-form.component.html',
   styleUrl: './recepcion-mineral-form.component.scss',
@@ -116,6 +115,10 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
   /** Laboratorio con el que se cargó la recepción al editar: solo se envía
    *  idLaboratorio si cambió (sin enviarlo, el back conserva el que tenía). */
   private idLaboratorioInicial: string | null = null;
+  /** true si la recepción que se edita ya tiene una valorización aperturada:
+   *  codificación, pesos, humedad y anticipo quedan fijos (el back también lo
+   *  valida); el resto sigue editable. */
+  readonly tieneValorizacion = signal(false);
   readonly cargandoCatalogos = signal(true);
   readonly cargandoRegistro = signal(false);
   readonly guardando = signal(false);
@@ -136,23 +139,33 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
     return this.formatDatetimeLocal(ahoraServidor());
   }
 
+  // Campos numéricos con appEntero/appMonto: el control recibe un número (o
+  // null); al precargar puede llegar el string del back ('4526.00000'), por
+  // eso al enviar se pasa igual por Number().
   readonly form = new FormGroup({
     idCodificacion: new FormControl<string | null>(null, [Validators.required]),
-    numeroSacos: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(1),
-    ]),
-    balanzaL: new FormControl<number | null>(null, [
-      Validators.required,
-      Validators.min(0.001),
-    ]),
-    balanzaT: new FormControl<number | null>(null, [Validators.min(0)]),
-    anticipo: new FormControl<number | null>(null, [
+    /** Obligatorio para toda codificación; 0 si no aplica (ej. RAM o cargas). */
+    numeroSacos: new FormControl<number | string | null>(null, [
       Validators.required,
       Validators.min(0),
     ]),
-    humedad: new FormControl<number | null>(null, [
+    balanzaL: new FormControl<number | string | null>(null, [
       Validators.required,
+      cincoDecimales,
+      Validators.min(0.00001),
+    ]),
+    balanzaT: new FormControl<number | string | null>(null, [
+      cincoDecimales,
+      Validators.min(0),
+    ]),
+    anticipo: new FormControl<number | string | null>(null, [
+      Validators.required,
+      montoDosDecimales,
+      Validators.min(0),
+    ]),
+    humedad: new FormControl<number | string | null>(null, [
+      Validators.required,
+      cincoDecimales,
       Validators.min(0),
       Validators.max(100),
     ]),
@@ -257,11 +270,6 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       }),
     );
 
-    // El N° de sacos no es obligatorio para la codificación "cargas" ni RAM.
-    this.form.controls.idCodificacion.valueChanges.subscribe((id) =>
-      this.actualizarValidadorSacos(id),
-    );
-
     // Todo lo que se escriba en observaciones se normaliza a mayúsculas.
     this.form.controls.observaciones.valueChanges.subscribe((valor) => {
       if (valor && valor !== valor.toUpperCase()) {
@@ -301,7 +309,9 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       }) => {
         this.laboratorios.set(laboratorios.filter((l) => l.activo));
         this.lugaresAcopio.set(lugaresAcopio);
-        this.codificaciones.set(codificaciones);
+        // Solo activas: el back rechaza una inactiva (al editar se conserva la
+        // guardada, ver precargarRegistro).
+        this.codificaciones.set(codificaciones.filter((c) => c.activo !== false));
         this.proveedores.set(proveedores.data);
         this.muestreros.set(muestreros.data);
         this.actoresMinero.set(
@@ -370,6 +380,28 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       idLaboratorio: registro.idLaboratorio ?? null,
     });
     this.idLaboratorioInicial = registro.idLaboratorio ?? null;
+
+    // Si la codificación guardada ya no está activa, se conserva como opción.
+    const codGuardada = registro.codificacion;
+    if (
+      codGuardada &&
+      !this.codificaciones().some((c) => String(c.id) === String(codGuardada.id))
+    ) {
+      this.codificaciones.update((lista) => [...lista, codGuardada]);
+    }
+
+    if (registro.idValorizacion) {
+      this.tieneValorizacion.set(true);
+      for (const control of [
+        this.f.idCodificacion,
+        this.f.balanzaL,
+        this.f.balanzaT,
+        this.f.humedad,
+        this.f.anticipo,
+      ]) {
+        control.disable({ emitEvent: false });
+      }
+    }
 
     // Igual que el lugar de acopio: si el laboratorio guardado ya no está activo,
     // se conserva como opción para no perderlo al editar.
@@ -519,62 +551,6 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
     return fecha.getTime() > ahoraServidor().getTime() ? { fechaFutura: true } : null;
   }
 
-  /** Impide escribir el signo negativo, "+" o notación científica ("e") en un campo numérico.
-   *  Se complementa con el atributo [min]="0" en el input, que evita que las flechitas
-   *  del spinner bajen de 0. */
-  bloquearNegativos(event: KeyboardEvent): void {
-    if (['-', '+', 'e', 'E'].includes(event.key)) {
-      event.preventDefault();
-    }
-  }
-
-  /** Igual que bloquearNegativos, pero además impide el punto decimal: para
-   *  campos numéricos que solo aceptan enteros (ej. N° de sacos). */
-  bloquearDecimales(event: KeyboardEvent): void {
-    if (['-', '+', 'e', 'E', '.'].includes(event.key)) {
-      event.preventDefault();
-    }
-  }
-
-  /** Refuerza el bloqueo de letras/símbolos en campos numéricos ante lo que el
-   *  bloqueo por teclado no alcanza a cubrir: pegar texto, autocompletado o
-   *  teclados de algunos dispositivos móviles. Cuando el navegador marca el
-   *  contenido tecleado como no numérico (badInput), su valor real ya queda
-   *  vacío, pero el texto puede seguir mostrándose en pantalla; esto fuerza a
-   *  limpiar también lo que se ve. */
-  limpiarEntradaInvalida(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    if (input.validity.badInput) {
-      input.value = '';
-    }
-  }
-
-  /** true si la codificación (por id, código o nombre) corresponde al tipo "cargas"
-   *  o a RAM, para las cuales el N° de sacos no es obligatorio */
-  private codificacionEsCargas(idCodificacion: string | null): boolean {
-    if (!idCodificacion) return false;
-    if (String(idCodificacion) === ID_CODIFICACION_RAM) return true;
-    const codificacion = this.codificaciones().find(
-      (c) => String(c.id) === String(idCodificacion),
-    );
-    if (!codificacion) return false;
-    const texto = `${codificacion.codigo} ${codificacion.nombre}`.toUpperCase();
-    return (
-      texto.includes(CLAVE_CODIFICACION_CARGAS) ||
-      texto.includes(CLAVE_CODIFICACION_RAM)
-    );
-  }
-
-  /** Ajusta si el control de N° de sacos es obligatorio según la codificación elegida */
-  private actualizarValidadorSacos(idCodificacion: string | null): void {
-    const control = this.form.controls.numeroSacos;
-    const validadores = this.codificacionEsCargas(idCodificacion)
-      ? [Validators.min(1)]
-      : [Validators.required, Validators.min(1)];
-    control.setValidators(validadores);
-    control.updateValueAndValidity({ emitEvent: false });
-  }
-
   /** true si el laboratorio elegido difiere del que tenía la recepción
    *  (en una nueva, del vacío). */
   private laboratorioCambio(idLaboratorio: string | null): boolean {
@@ -625,11 +601,11 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       ...(this.esEdicion ? { id: this.registroId! } : {}),
       idCodificacion: v.idCodificacion!,
       ...this.proveedorRequest(),
-      numeroSacos: v.numeroSacos ?? null,
-      balanzaL: v.balanzaL!,
-      balanzaT: v.balanzaT ?? 0,
-      anticipo: v.anticipo ?? 0,
-      humedad: v.humedad ?? 0,
+      numeroSacos: Number(v.numeroSacos),
+      balanzaL: Number(v.balanzaL),
+      balanzaT: Number(v.balanzaT || 0),
+      anticipo: Number(v.anticipo || 0),
+      humedad: Number(v.humedad || 0),
       idPersonalInterno: v.idMuestrero!,
       lugarAcopio: v.lugarAcopio!,
       // Al crear solo va si se eligió; al editar solo si cambió (null lo quita).

@@ -10,7 +10,7 @@
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-gestion">
       <mat-label>Gestión</mat-label>
-      <input matInput type="number" [(ngModel)]="gestion" (change)="cargar()" />
+      <input matInput appEntero [(ngModel)]="gestion" (change)="cargar()" />
     </mat-form-field>
     <mat-form-field appearance="outline" subscriptSizing="dynamic" class="pf-contrato">
       <mat-label>Tipo de contrato</mat-label>

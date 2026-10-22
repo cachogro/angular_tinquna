@@ -78,7 +78,7 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="tl-toolbar__gestion" subscriptSizing="dynamic">
-        <input matInput type="number" placeholder="Gestión" [ngModel]="gestionFiltro()"
+        <input matInput appEntero placeholder="Gestión" [ngModel]="gestionFiltro()"
           (ngModelChange)="onGestionFiltroChange($event)" />
       </mat-form-field>
 
@@ -137,7 +137,7 @@
           <ng-container matColumnDef="planCuentas">
             <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
             <td mat-cell *matCellDef="let t">
-              <span class="tl-truncar tl-truncar--corto" [title]="t.planCuentas?.nombre || ''">{{ t.planCuentas?.nombre || '—' }}</span>
+              <span class="tl-truncar tl-truncar--corto" [title]="t.planCuentas | planCuenta: ''">{{ t.planCuentas | planCuenta }}</span>
             </td>
           </ng-container>
 

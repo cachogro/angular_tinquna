@@ -12,7 +12,6 @@ import { MaterialModule } from 'src/app/material.module';
 import { RouterModule } from '@angular/router';
 
 import { NgScrollbarModule } from 'ngx-scrollbar';
-import { MatBadgeModule } from '@angular/material/badge';
 import { MatDialog } from '@angular/material/dialog';
 import { RelojServidorComponent } from './reloj-servidor/reloj-servidor.component';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
@@ -28,7 +27,6 @@ import {
     NgScrollbarModule,
     TablerIconsModule,
     MaterialModule,
-    MatBadgeModule,
     RelojServidorComponent,
   ],
   templateUrl: './header.component.html',

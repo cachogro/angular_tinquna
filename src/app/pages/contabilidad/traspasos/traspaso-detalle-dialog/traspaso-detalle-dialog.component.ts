@@ -13,6 +13,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { etiquetaMonedaCuenta } from '../../../configurations/parametricas/models/parametricas.models';
 import { Traspaso } from '../../models/traspaso.models';
 import { TraspasoService } from '../../services/traspaso.service';
+import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
 
 export interface TraspasoDetalleDialogData {
   id: string;
@@ -22,6 +23,7 @@ export interface TraspasoDetalleDialogData {
   selector: 'app-traspaso-detalle-dialog',
   standalone: true,
   imports: [
+    PlanCuentaPipe,
     CommonModule,
     MatDialogModule,
     MatButtonModule,

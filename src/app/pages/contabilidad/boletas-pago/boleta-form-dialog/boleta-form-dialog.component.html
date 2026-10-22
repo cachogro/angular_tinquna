@@ -104,7 +104,7 @@
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Valor de cada hora extra (Bs)</mat-label>
-            <input matInput appMonto formControlName="valorHoraExtra" />
+            <input matInput appMonto="2" formControlName="valorHoraExtra" />
             @if (calculo(); as c) {
             @if (c.montoHorasExtra > 0) {
             <mat-hint>Importe: {{ num(f.horasExtra.value) }} × {{ num(f.valorHoraExtra.value) | number: '1.2-2' }} = <strong>{{ c.montoHorasExtra | number: '1.2-2' }}</strong></mat-hint>
@@ -123,7 +123,7 @@
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Valor de cada dominical (Bs)</mat-label>
-            <input matInput appMonto formControlName="valorDominical" />
+            <input matInput appMonto="2" formControlName="valorDominical" />
             @if (calculo(); as c) {
             @if (c.montoDominicales > 0) {
             <mat-hint>Importe: {{ num(f.diasDominicales.value) }} × {{ num(f.valorDominical.value) | number: '1.2-2' }} = <strong>{{ c.montoDominicales | number: '1.2-2' }}</strong></mat-hint>
@@ -137,7 +137,7 @@
 
         <mat-form-field appearance="outline" class="bf-full">
           <mat-label>Otros ingresos: bonos, comisiones (Bs)</mat-label>
-          <input matInput appMonto formControlName="otrosIngresos" />
+          <input matInput appMonto="2" formControlName="otrosIngresos" />
         </mat-form-field>
 
         @if (beneficios().lineas.length || beneficios().omitidos.length) {
@@ -176,14 +176,14 @@
         @if (pr.configuracionSueldo?.aplicaRcIva) {
         <mat-form-field appearance="outline" class="bf-full">
           <mat-label>RC-IVA (Bs)</mat-label>
-          <input matInput appMonto formControlName="rcIva" />
+          <input matInput appMonto="2" formControlName="rcIva" />
           <mat-hint>La empresa no es agente de retención: solo si corresponde</mat-hint>
         </mat-form-field>
         }
         @if (pr.configuracionSueldo?.aplicaOtrosDescuentosLey) {
         <mat-form-field appearance="outline" class="bf-full">
           <mat-label>Otros descuentos de ley (Bs)</mat-label>
-          <input matInput appMonto formControlName="otrosDescuentosLey" />
+          <input matInput appMonto="2" formControlName="otrosDescuentosLey" />
         </mat-form-field>
         }
         @if (patronales().length) {
@@ -274,7 +274,7 @@
             </button>
           </td>
           <td class="bf-num">
-            <input appMonto class="bf-input" [formControlName]="i"
+            <input appMonto="2" class="bf-input" [formControlName]="i"
               [class.bf-input--error]="controlDescuento(i).invalid" />
           </td>
         </tr>
@@ -318,7 +318,7 @@
   @if (prep()) {
   <h3>Datos de pago del neto</h3>
   <!-- 45 = "SUELDOS Y SALARIOS PERSONAL" (parametrica.plan_cuentas). -->
-  <app-datos-pago-fields [form]="pago" [esEgreso]="true" [idDestinoPorDefecto]="45"
+  <app-datos-pago-fields [form]="pago" [esEgreso]="true" codigoDestinoPorDefecto="610101001"
     [montoTotal]="resumen().montoPagado" />
   }
 </mat-dialog-content>

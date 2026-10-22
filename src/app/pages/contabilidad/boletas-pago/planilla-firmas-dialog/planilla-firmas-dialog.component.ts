@@ -29,6 +29,7 @@ import { FilaPlanillaFirmas, PlanillaFirmas, TipoContrato } from '../../models/p
 import { PlanillaService } from '../../services/planilla.service';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
@@ -38,6 +39,7 @@ const MESES = [
   selector: 'app-planilla-firmas-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     FormsModule,
     MatDialogModule,

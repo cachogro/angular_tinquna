@@ -34,8 +34,7 @@
       <!-- Cotización en dólares -->
       <mat-form-field appearance="outline">
         <mat-label>Cotización (USD)</mat-label>
-        <input matInput type="number" step="0.00001" min="0" formControlName="cotizacionMineralDolares"
-          (keydown)="soloNumeroDecimal($event)" />
+        <input matInput appMonto="5" min="0" formControlName="cotizacionMineralDolares" />
         <mat-error *ngIf="form.get('cotizacionMineralDolares')?.hasError('required')">
           La cotización es obligatoria
         </mat-error>
@@ -47,7 +46,8 @@
         </mat-error>
       </mat-form-field>
 
-      <!-- Vigencia final -->
+      @if (modoEdicion) {
+      <!-- Edición: el inicio no cambia, solo se ajusta hasta cuándo rige -->
       <mat-form-field appearance="outline">
         <mat-label>Vigencia hasta</mat-label>
         <input matInput [matDatepicker]="pickerVigencia" formControlName="fechaVigenciaFinal" [min]="fechaMinima" />
@@ -60,6 +60,18 @@
           La fecha no puede ser anterior a hoy
         </mat-error>
       </mat-form-field>
+      } @else {
+      <!-- Creación: rango en un solo calendario; admite fechas pasadas (migración) -->
+      <div class="cotizacion-form__rango">
+        <app-rango-fechas [desde]="desdeCtrl" [hasta]="hastaCtrl" label="Vigencia (desde – hasta)"
+          [atajos]="false" [unDiaSiFaltaFin]="true" />
+        @if (errorRango; as error) {
+        <small class="cotizacion-form__rango-error">{{ error }}</small>
+        } @else {
+        <small class="cotizacion-form__rango-hint">Un solo clic = solo ese día. Desde hoy = rige desde que se crea; un día anterior = cotización pasada</small>
+        }
+      </div>
+      }
 
     </form>
 

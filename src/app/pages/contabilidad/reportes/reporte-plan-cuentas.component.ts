@@ -14,12 +14,15 @@ import { MatTableModule } from '@angular/material/table';
 import {
   Caja,
   MonedaCuenta,
+  NOMBRES_NIVEL_PLAN_CUENTAS,
 } from '../../configurations/parametricas/models/parametricas.models';
+import { PlanCuentaPipe } from '../../../shared/pipes/plan-cuenta.pipe';
 import { ParametricasService } from '../../configurations/services/parametricas.service';
 import {
   DetallePlanCuentas,
   FilaPlanCuentas,
   FiltroReportePlanCuentas,
+  GrupoPlanCuentas,
   ResumenCuentasPlan,
 } from '../models/reporte-plan-cuentas.models';
 import { ReportePlanCuentasService } from '../services/reporte-plan-cuentas.service';
@@ -31,6 +34,7 @@ import { ahoraServidor } from 'src/app/services/hora-servidor.service';
   standalone: true,
   imports: [
     RangoFechasComponent,
+    PlanCuentaPipe,
     CommonModule,
     FormsModule,
     MatCardModule,
@@ -60,14 +64,30 @@ export class ReportePlanCuentasComponent implements OnInit {
   ];
   readonly columnasDetalle = [
     'fecha',
-    'caja',
+    'cuenta',
+    'planCuentas',
     'concepto',
-    'entregaFondosA',
+    'contraparte',
     'facturaRecibo',
     'formaPago',
     'ingreso',
     'egreso',
   ];
+
+  readonly columnasKardex = [
+    'titular',
+    'kardex',
+    'lineas',
+    'cargos',
+    'abonos',
+    'neto',
+    'saldo',
+  ];
+
+  readonly nombresNivel = NOMBRES_NIVEL_PLAN_CUENTAS;
+  readonly niveles = [1, 2, 3, 4, 5];
+  /** Profundidad del árbol: 5 = hasta las subcuentas. */
+  readonly nivelMaximo = signal(5);
 
   readonly cajas = signal<Caja[]>([]);
   readonly cajasActivas = computed(() =>
@@ -88,6 +108,17 @@ export class ReportePlanCuentasComponent implements OnInit {
   readonly resumen = signal<ResumenCuentasPlan | null>(null);
   readonly detalle = signal<DetallePlanCuentas | null>(null);
   readonly destinoDetalleId = signal<number | null>(null);
+
+  /** Árbol: subtotales de los grupos y las subcuentas, por código, hasta el
+   *  nivel elegido. "SIN PLAN DE CUENTAS" (sin código) va al final. */
+  readonly filas = computed<(FilaPlanCuentas | GrupoPlanCuentas)[]>(() => {
+    const r = this.resumen();
+    if (!r) return [];
+    const max = this.nivelMaximo();
+    return [...(r.grupos ?? []), ...r.planCuentas]
+      .filter((f) => f.nivel === null || f.nivel <= max)
+      .sort((a, b) => (a.codigo ?? '~').localeCompare(b.codigo ?? '~'));
+  });
 
   ngOnInit(): void {
     this.parametricasService.obtenerCajas().subscribe({
@@ -126,7 +157,7 @@ export class ReportePlanCuentasComponent implements OnInit {
     });
   }
 
-  verDetalle(fila: FilaPlanCuentas): void {
+  verDetalle(fila: FilaPlanCuentas | GrupoPlanCuentas): void {
     if (fila.idPlanCuentas === null) return;
     this.error.set(null);
     this.cargandoDetalle.set(true);

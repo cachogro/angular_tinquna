@@ -11,6 +11,7 @@ import {
   EstadoValorizacion,
   FiltroReporteValorizacion,
   FiltrosValorizacionMineral,
+  ResumenReporteValorizacion,
   ValorizacionMineral,
   ValorizacionesMineralPaginadas,
 } from '../models/valorizacion-mineral.models';
@@ -122,6 +123,22 @@ export class ValorizacionMineralService {
    *  El backend arma el archivo completo (no paginado); acá solo se dispara
    *  la descarga (el nombre real del archivo lo fija el backend). Las 3
    *  formas de acotar por fecha son excluyentes (ver FiltroReporteValorizacion). */
+  resumenReporte(
+    filtros: FiltroReporteValorizacion,
+  ): Observable<ResumenReporteValorizacion> {
+    return this.http.get<ResumenReporteValorizacion>(
+      `${this.baseUrl}/reportes/valorizacion_mineral/resumen`,
+      { params: aHttpParams(filtros) },
+    );
+  }
+
+  descargarReportePdf(filtros: FiltroReporteValorizacion): Observable<Blob> {
+    return this.http.get(
+      `${this.baseUrl}/reportes/valorizacion_mineral/pdf`,
+      { params: aHttpParams(filtros), responseType: 'blob' },
+    );
+  }
+
   descargarReporteExcel(filtros: FiltroReporteValorizacion): Observable<Blob> {
     return this.http.get(
       `${this.baseUrl}/reportes/valorizacion_mineral/excel`,

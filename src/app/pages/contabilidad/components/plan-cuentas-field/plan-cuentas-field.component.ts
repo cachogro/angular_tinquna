@@ -21,7 +21,11 @@ import { ErrorStateMatcher } from '@angular/material/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { Subscription } from 'rxjs';
-import { PlanCuentas } from '../../../configurations/parametricas/models/parametricas.models';
+import {
+  PlanCuentas,
+  filtrarPlanCuentas,
+  textoPlanCuentas,
+} from '../../../configurations/parametricas/models/parametricas.models';
 
 /** Objeto elegido del autocomplete, o el texto que se está escribiendo. */
 type PlanCuentasTexto = PlanCuentas | string | null;
@@ -57,13 +61,10 @@ export class PlanCuentasFieldComponent implements OnInit, OnDestroy {
   /** Lo que se ve en el input: el destino elegido o el texto tecleado. */
   readonly texto = new FormControl<PlanCuentasTexto>(null);
 
+  /** Por código, nombre o grupo; con una cuenta ya elegida se muestran todas. */
   readonly filtradas = computed(() => {
     const v = this.escrito();
-    const buscado = (typeof v === 'string' ? v : '').trim().toLowerCase();
-    const lista = this.lista();
-    return buscado
-      ? lista.filter((d) => d.nombre.toLowerCase().includes(buscado))
-      : lista;
+    return filtrarPlanCuentas(this.lista(), typeof v === 'string' ? v : '');
   });
 
   /** Texto escrito que no se eligió de la lista → el formulario no guarda. */
@@ -79,7 +80,7 @@ export class PlanCuentasFieldComponent implements OnInit, OnDestroy {
 
   display = (v: PlanCuentasTexto): string => {
     if (!v) return '';
-    return typeof v === 'string' ? v : v.nombre;
+    return typeof v === 'string' ? v : textoPlanCuentas(v);
   };
 
   get hayTextoSuelto(): boolean {

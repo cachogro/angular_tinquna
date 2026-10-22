@@ -35,6 +35,8 @@ export interface PersonaMovimientoRef {
 export interface MovimientoBanco {
   id: string;
   idCuentaBancaria: number;
+  /** Cuenta imputable del plan de cuentas (opcional). */
+  idPlanCuentas?: number | null;
   idPeriodoBanco: string;
   periodoBanco?: PeriodoBanco;
   folio: number;
@@ -85,7 +87,7 @@ export interface MovimientoBanco {
 export interface MovimientoBancoDetalle extends MovimientoBanco {
   facturaRecibo?: string | null;
   idPlanCuentas?: number | null;
-  planCuentas?: { id: number; nombre: string } | null;
+  planCuentas?: { id: number; codigo: string; nombre: string } | null;
   cuentaBancaria?: {
     id: number;
     numeroCuenta: string;
@@ -160,6 +162,8 @@ export interface GuardarMovimientoBancoRequest {
   /** Bs por 1 USD (> 0, hasta 4 decimales). Obligatorio si la cuenta es en
    *  USD, también al editar; en Bs no se envía. */
   tipoCambio?: number;
+  /** Cuenta imputable del plan de cuentas (opcional). */
+  idPlanCuentas?: number | null;
 }
 
 /** Body de cerrar/reabrir mes. Para gestión se omite `mes`. */

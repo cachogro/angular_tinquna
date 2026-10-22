@@ -116,28 +116,28 @@
 }
 
 .estado-chip--pendiente {
-  background: rgba(255, 159, 67, 0.15) !important;
-  color: #ff9f43 !important;
+  background: color-mix(in srgb, var(--tk-naranja, #ff9f43) 15%, transparent) !important;
+  color: var(--tk-naranja, #ff9f43) !important;
 }
 
 .estado-chip--proceso {
-  background: rgba(0, 207, 232, 0.15) !important;
+  background: color-mix(in srgb, var(--tk-teal, #00cfe8) 15%, transparent) !important;
   color: var(--tk-teal, #00879c) !important;
 }
 
 .estado-chip--aprobado {
-  background: rgba(40, 199, 111, 0.15) !important;
-  color: #28c76f !important;
+  background: color-mix(in srgb, var(--tk-verde, #28c76f) 15%, transparent) !important;
+  color: var(--tk-verde, #28c76f) !important;
 }
 
 .estado-chip--liquidado {
-  background: rgba(115, 103, 240, 0.15) !important;
+  background: color-mix(in srgb, var(--tk-violeta, #7367f0) 15%, transparent) !important;
   color: var(--tk-violeta, #7367f0) !important;
 }
 
 .estado-chip--rechazado {
-  background: rgba(234, 84, 85, 0.15) !important;
-  color: #ea5455 !important;
+  background: color-mix(in srgb, var(--tk-rojo, #ea5455) 15%, transparent) !important;
+  color: var(--tk-rojo, #ea5455) !important;
 }
 
 .estado-chip--cancelado {
@@ -146,12 +146,12 @@
 }
 
 .estado-chip--tranzado {
-  background: rgba(115, 103, 240, 0.15) !important;
+  background: color-mix(in srgb, var(--tk-violeta, #7367f0) 15%, transparent) !important;
   color: var(--tk-violeta, #7367f0) !important;
 }
 
 .estado-chip--remuestreo {
-  background: rgba(0, 207, 232, 0.15) !important;
+  background: color-mix(in srgb, var(--tk-teal, #00cfe8) 15%, transparent) !important;
   color: var(--tk-teal, #00879c) !important;
 }
 

@@ -4,7 +4,7 @@
 }
 
 .ver-tabla-precio__fuera-rango {
-  color: #ea5455;
+  color: var(--tk-rojo, #ea5455);
   font-weight: 600;
 }
 
@@ -40,6 +40,6 @@
 }
 
 .ver-tabla-precio__fila--activa {
-  background: rgba(115, 103, 240, 0.12);
+  background: color-mix(in srgb, var(--tk-violeta, #7367f0) 12%, transparent);
   font-weight: 700;
 }

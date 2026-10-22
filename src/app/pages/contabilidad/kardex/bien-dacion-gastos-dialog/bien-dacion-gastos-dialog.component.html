@@ -61,7 +61,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto (Bs)</mat-label>
-        <input matInput appMonto formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (form.controls.monto.hasError('required') && form.controls.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -119,7 +119,7 @@
 
       <ng-container matColumnDef="destino">
         <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
-        <td mat-cell *matCellDef="let g">{{ g.planCuentas?.nombre || '—' }}</td>
+        <td mat-cell *matCellDef="let g">{{ g.planCuentas | planCuenta }}</td>
       </ng-container>
 
       <ng-container matColumnDef="medio">

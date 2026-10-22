@@ -104,6 +104,22 @@ body {
   }
 }
 
+// Bandeja + pie de firma ocupan al menos la pantalla bajo el header: el
+// contenido crece (flex: 1) y el pie (dos líneas) queda siempre a la vista
+// en pantallas con poco contenido, sin tener que hacer scroll.
+.body-wrapper:has(> .pageWrapper) {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - #{$header-height});
+  min-height: calc(100dvh - #{$header-height});
+}
+
+.body-wrapper > .pageWrapper {
+  flex: 1 0 auto;
+  width: 100%;
+  min-height: 0;
+}
+
 .pageWrapper {
   padding: 30px;
   min-height: calc(100vh - 100px);
