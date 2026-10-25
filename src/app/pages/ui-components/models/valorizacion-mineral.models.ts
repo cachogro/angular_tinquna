@@ -49,6 +49,8 @@ export type CalculoValorizacion = Record<string, unknown>;
 
 export interface ValorizacionMineral {
   activo: boolean;
+  /** Login del usuario que registró la valorización. */
+  usuarioRegistro?: string | null;
   usuarioUltimaModificacion?: string | null;
   fechaUltimaModificacion: string | null;
   id: string;
@@ -176,6 +178,9 @@ export interface DetalleValorizacionRequest {
    *  Plomo/Zinc topea el máximo pagable (MIN(ley−ajuste, ley×factor)).
    *  Se guarda como porcentaje (ej. 83), no como fracción. */
   factorPorsentaje?: number;
+  /** Solo AC: P/KL tecleado a mano (etapa de migración). null = se usa el
+   *  calculado (precio por kilo truncado). */
+  pKlManual?: number | null;
 }
 
 /**

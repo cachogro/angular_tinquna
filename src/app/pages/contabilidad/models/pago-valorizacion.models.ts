@@ -109,6 +109,9 @@ export interface PrepararPagoValorizacion {
     idPersona: string | null;
     idActorProductivoMinero: string | null;
     nombre: string;
+    /** Quien dejó el mineral, cuando lo entregó a nombre de su actor
+     *  (corporación): `nombre` es entonces el actor. */
+    entregadoPor?: string | null;
   };
   /** Puede ser negativo si los anticipos superan lo que vale el mineral. */
   liquidoPagable: number;

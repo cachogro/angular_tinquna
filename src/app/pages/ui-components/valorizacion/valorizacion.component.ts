@@ -111,6 +111,7 @@ export class ValorizacionComponent implements OnInit {
     'proveedor',
     'detalle',
     'estado',
+    'usuarioRegistro',
     'acciones',
   ];
   readonly estados = ESTADOS_VALORIZACION;

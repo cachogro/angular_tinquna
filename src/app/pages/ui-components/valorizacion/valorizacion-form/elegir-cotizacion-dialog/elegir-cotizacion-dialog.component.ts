@@ -1,7 +1,7 @@
 // Lista todas las cotizaciones registradas de un mineral para elegir con cuál
-// valorizar. Por defecto la valorización usa la cotización vigente hoy; esto
-// permite usar una anterior (ej. la que regía cuando se recepcionó el
-// mineral, si recién se valoriza semanas después).
+// valorizar. Por defecto la valorización usa la de la fecha de recepción
+// (la más reciente registrada hasta ese día); acá se puede elegir la más
+// reciente (la actual) o cualquier otra.
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -15,10 +15,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Cotizacion } from 'src/app/pages/configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from 'src/app/pages/configurations/services/parametricas.service';
-import {
-  estaVigente,
-  formatearFechaBolivia,
-} from 'src/app/shared/utils/fecha-bolivia.util';
+import { formatearFechaBolivia } from 'src/app/shared/utils/fecha-bolivia.util';
 
 export interface ElegirCotizacionDialogData {
   idMineral: number;
@@ -26,8 +23,11 @@ export interface ElegirCotizacionDialogData {
   mineral: string;
   /** Cotización que la valorización está usando ahora, si tiene. */
   idCotizacionEnUso: number | null;
-  /** Fecha de recepción del mineral: se marca la cotización que regía ese día. */
+  /** Fecha de recepción del mineral, para la nota del encabezado. */
   fechaRecepcion?: string | null;
+  /** Cotización que corresponde a la fecha de recepción (la que se usa por
+   *  defecto), para marcarla. */
+  idCotizacionRecepcion?: number | null;
 }
 
 /** Cuántas cotizaciones se traen como máximo (de la más nueva a la más vieja). */
@@ -82,10 +82,6 @@ export class ElegirCotizacionDialogComponent implements OnInit {
       });
   }
 
-  esVigente(c: Cotizacion): boolean {
-    return estaVigente(c);
-  }
-
   /** Dada de baja: se muestra pero no se puede usar. */
   esInactiva(c: Cotizacion): boolean {
     return c.activo === false;
@@ -95,17 +91,19 @@ export class ElegirCotizacionDialogComponent implements OnInit {
     return Number(c.id) === Number(this.data.idCotizacionEnUso);
   }
 
-  /** La cotización que regía el día en que se recepcionó el mineral. */
-  regiaAlRecepcionar(c: Cotizacion): boolean {
-    if (!this.data.fechaRecepcion || this.esInactiva(c)) return false;
-    const recepcion = new Date(this.data.fechaRecepcion);
-    if (isNaN(recepcion.getTime())) return false;
-    return estaVigente(c, recepcion);
+  /** La que corresponde a la fecha de recepción (la que se usa por defecto). */
+  deLaRecepcion(c: Cotizacion): boolean {
+    return (
+      this.data.idCotizacionRecepcion != null &&
+      Number(c.id) === Number(this.data.idCotizacionRecepcion)
+    );
   }
 
-  estado(c: Cotizacion): string {
-    if (this.esInactiva(c)) return 'Dada de baja';
-    return this.esVigente(c) ? 'Vigente' : 'Vencida';
+  /** La más reciente registrada (la actual): la primera activa de la lista,
+   *  que viene ordenada por fecha de la más nueva a la más vieja. */
+  esMasReciente(c: Cotizacion): boolean {
+    const primera = this.cotizaciones().find((x) => !this.esInactiva(x));
+    return !!primera && Number(primera.id) === Number(c.id);
   }
 
   fecha(valor: string | null | undefined): string {

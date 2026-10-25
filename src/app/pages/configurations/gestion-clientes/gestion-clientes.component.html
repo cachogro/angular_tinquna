@@ -94,6 +94,11 @@
               <div class="persona-cell__celular">
                 <mat-icon inline>call</mat-icon> {{ persona.celular }}
               </div>
+              @if (persona.kardexEnActor) {
+              <div class="persona-cell__celular" matTooltip="Sin kardex propio: todo se carga al kardex del actor">
+                <mat-icon inline>account_tree</mat-icon> A nombre de {{ persona.actorProductivoMinero?.nombre }}
+              </div>
+              }
             </td>
           </ng-container>
 
@@ -136,7 +141,8 @@
           <ng-container matColumnDef="acciones">
             <th mat-header-cell *matHeaderCellDef class="acciones-header">Acciones</th>
             <td mat-cell *matCellDef="let persona" class="acciones-cell">
-              <button mat-icon-button (click)="abrirKardex(persona)" matTooltip="Kardex">
+              <button mat-icon-button (click)="abrirKardex(persona)"
+                [matTooltip]="persona.kardexEnActor ? 'Kardex de ' + (persona.actorProductivoMinero?.nombre ?? 'su actor') : 'Kardex'">
                 <mat-icon>menu_book</mat-icon>
               </button>
               <button mat-icon-button (click)="abrirDialogo(persona)" matTooltip="Editar">

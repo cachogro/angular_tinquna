@@ -515,6 +515,13 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
 
   readonly nombreProveedor = nombrePersona;
 
+  /** Actor a cuyo nombre entrega la persona elegida (`kardexEnActor`), o ''. */
+  actorTitularElegido(): string {
+    const persona = this.proveedorControl.value;
+    if (!persona || typeof persona !== 'object' || !persona.kardexEnActor) return '';
+    return persona.actorProductivoMinero?.nombre ?? '';
+  }
+
   /** Formatea una fecha al valor que espera un input nativo type="datetime-local":
    *  "YYYY-MM-DDTHH:mm", en hora local (sin offset). */
   private formatDatetimeLocal(fecha: Date): string {

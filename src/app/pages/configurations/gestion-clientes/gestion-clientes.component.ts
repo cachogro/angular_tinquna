@@ -251,7 +251,17 @@ export class GestionClientesComponent implements OnInit {
   abrirKardex(persona: PersonaCI): void {
     // Esta bandeja ("Compras (Internos)") excluye al personal de TINKURIKUNA
     // (ver GestionClientesComponent.cargarPersonas): todo lo que se lista
-    // acá es, por definición, tipo ASOCIADO en el kardex.
+    // acá es, por definición, tipo ASOCIADO en el kardex. Quien entrega a
+    // nombre de su actor (kardexEnActor) no tiene kardex: se abre el del actor.
+    const actor = persona.actorProductivoMinero;
+    if (persona.kardexEnActor && actor) {
+      irAGestionKardex(this.router, {
+        tipo: 'ACTOR',
+        idActorProductivoMinero: String(actor.id),
+        nombreDestinatario: actor.nombre,
+      });
+      return;
+    }
     const data: KardexGestionData = {
       tipo: 'ASOCIADO',
       idPersona: persona.id,

@@ -52,6 +52,9 @@ export interface PersonaCI {
   observaciones?: string | null;
   idActorProductivoMinero?: string | null;
   actorProductivoMinero?: ActorProductivoMinero | null;
+  /** Entrega mineral a nombre de su actor (ej. una corporación): no tiene
+   *  kardex propio, sus anticipos y pagos van al kardex del actor. */
+  kardexEnActor?: boolean;
   personaTipos: PersonaTipoAsignado[];
   /** Solo para personal de la propia empresa (actor productivo minero id 1).
    *  Formato "YYYY-MM-DD". */
@@ -86,6 +89,8 @@ export interface GuardarPersonaRequest {
   celular?: string;
   tiposPersona?: number[];
   idActorProductivoMinero?: string | number | null;
+  /** Ver PersonaCI.kardexEnActor. Requiere un actor que no sea la empresa. */
+  kardexEnActor?: boolean;
   /** Solo se envían cuando el actor productivo minero es la propia empresa
    *  (id 1, "TINKURIKUNA"): registro completo de personal. Formato "YYYY-MM-DD". */
   fechaNacimiento?: string;

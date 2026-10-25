@@ -14,6 +14,7 @@ import { montoDosDecimales } from '../../../../shared/utils/numero.util';
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -63,6 +64,7 @@ export interface PersonaFormDialogData {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
     MatProgressSpinnerModule,
     MatAutocompleteModule,
@@ -103,6 +105,9 @@ export class PersonaFormDialogComponent implements OnInit {
     actorProductivoMinero: new FormControl<ActorProductivoMinero | string | null>(
       null,
     ),
+    // Entrega a nombre del actor (ej. una corporación): sin kardex propio, todo
+    // va al kardex del actor. Solo con un actor que no sea la empresa.
+    kardexEnActor: new FormControl(false, { nonNullable: true }),
     nombres: new FormControl('', [
       Validators.required,
       Validators.pattern(/^[A-ZÁÉÍÓÚÑÜ ]+$/),
@@ -171,6 +176,21 @@ export class PersonaFormDialogComponent implements OnInit {
   get hayActorSeleccionado(): boolean {
     const v = this.form.controls.actorProductivoMinero.value;
     return !!v && typeof v === 'object';
+  }
+
+  /** true si hay un actor elegido y no es la propia empresa: solo entonces
+   *  se ofrece "Entrega a nombre del actor". */
+  get puedeKardexEnActor(): boolean {
+    const v = this.form.controls.actorProductivoMinero.value;
+    return this.hayActorSeleccionado && !this.esActorMismaEmpresa(v);
+  }
+
+  /** Corporación: se propone que sus personas entreguen a su nombre. */
+  private esCorporacion(actor: ActorProductivoMinero | string | null): boolean {
+    if (!actor || typeof actor !== 'object') return false;
+    // Sin depender de la tilde ni de la doble O ("COORPORACIÓN").
+    const tipo = (actor.tipoActorProductivoMinero?.descripcion ?? '').toUpperCase();
+    return /CO+RPORACI[OÓ]N/.test(tipo);
   }
 
   /** Deja el registro sin actor productivo minero ("ninguno"). */
@@ -370,9 +390,16 @@ export class PersonaFormDialogComponent implements OnInit {
 
     // El actor productivo minero define si se pide el registro completo de
     // personal (fecha de nacimiento, inicio laboral y dirección).
-    this.form.controls.actorProductivoMinero.valueChanges.subscribe((actor) =>
-      this.aplicarValidadoresRegistroEmpresa(this.esActorMismaEmpresa(actor)),
-    );
+    this.form.controls.actorProductivoMinero.valueChanges.subscribe((actor) => {
+      this.aplicarValidadoresRegistroEmpresa(this.esActorMismaEmpresa(actor));
+      // Sin actor válido no aplica; al elegir una corporación se propone.
+      const kardexEnActor = this.form.controls.kardexEnActor;
+      if (!this.puedeKardexEnActor) {
+        kardexEnActor.setValue(false, { emitEvent: false });
+      } else if (typeof actor === 'object' && this.esCorporacion(actor)) {
+        kardexEnActor.setValue(true, { emitEvent: false });
+      }
+    });
 
     forkJoin({
       tiposPersona: this.personaService.getAllPersonaTipo(),
@@ -404,6 +431,7 @@ export class PersonaFormDialogComponent implements OnInit {
         celular: p.celular,
         tiposPersona: p.personaTipos.map((pt) => pt.idPersonaTipo),
         actorProductivoMinero: p.actorProductivoMinero ?? null,
+        kardexEnActor: !!p.kardexEnActor,
         fechaNacimiento: this.parseFecha(p.fechaNacimiento),
         fechaInicioLaboral: this.parseFecha(p.fechaInicioLaboral),
         direccion: p.direccion ?? '',
@@ -476,6 +504,7 @@ export class PersonaFormDialogComponent implements OnInit {
       numeroDocumento: v.numeroDocumento!,
       tiposPersona: v.tiposPersona!,
       idActorProductivoMinero,
+      kardexEnActor: this.puedeKardexEnActor && v.kardexEnActor,
     };
 
     // Apellido materno es opcional: se envía solo si hay valor; en edición se

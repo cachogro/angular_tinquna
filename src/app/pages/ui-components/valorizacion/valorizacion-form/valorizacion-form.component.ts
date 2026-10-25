@@ -39,6 +39,7 @@ import { EscalaPrecioFormDialogComponent } from 'src/app/pages/configurations/pa
 import {
   Cotizacion,
   EscalaPrecio,
+  TablaEscalaPrecio,
   ExtrasGastoTratamiento,
   ExtrasOtros,
   ExtrasPenalidad,
@@ -88,6 +89,11 @@ import {
   ElegirCotizacionDialogData,
 } from './elegir-cotizacion-dialog/elegir-cotizacion-dialog.component';
 import {
+  ElegirTablaPrecioDialogComponent,
+  ElegirTablaPrecioDialogData,
+} from './elegir-tabla-precio-dialog/elegir-tabla-precio-dialog.component';
+import {
+  diaCalendarioBolivia,
   fechaDeIso,
   formatearFechaBolivia,
 } from 'src/app/shared/utils/fecha-bolivia.util';
@@ -138,10 +144,10 @@ const CLAVE_CODIFICACION_BZL = 'BZL';
 const ID_CODIFICACION_AC = '4';
 const CLAVE_CODIFICACION_AC = 'AC';
 
-/** Regalía minera no tiene alícuota configurada en su detalleAporte (a
- *  diferencia del resto de entidades de aporte): la suya sale de la suma de
- *  alicuotaInterna (estática, registrada por mineral) de los minerales que
- *  intervienen en la valorización. Se deja como sugerencia editable. */
+/** Regalía minera: su alícuota sale de su detalleAporte (6,8 % sobre VBV,
+ *  configurado en el catálogo, ver sql/119), como en las liquidaciones
+ *  manuales. Si no la tiene configurada, se sugiere la suma de
+ *  alicuotaInterna de los minerales que intervienen. Siempre editable. */
 const ID_REGALIA_MINERA = 60;
 
 /** Entidades de aporte ("Descuentos de Ley") que se precargan por defecto en
@@ -175,6 +181,8 @@ interface FilaLeyMineral {
    *  cotización. Se teclea como porcentaje (ej. 83 = 83%), no como
    *  fracción. */
   factorPorsentaje?: number | null;
+  /** Solo AC: P/KL tecleado a mano (ver DetalleValorizacionRequest.pKlManual). */
+  pKlManual?: number | null;
 }
 
 /** Mineral de una fila de ley, para los avisos de precio vigente faltante. */
@@ -220,8 +228,16 @@ interface CotizacionMineralEstado {
 interface EscalaPrecioMineralEstado {
   cargando: boolean;
   sinTabla: boolean;
-  /** Tramos vigentes del mineral, ordenados por ley ascendente. */
+  /** Tramos de la tabla en uso, ordenados por ley ascendente. */
   filas: EscalaPrecio[];
+  /** Día ("YYYY-MM-DD") de la tabla en uso. */
+  dia?: string | null;
+  /** Día de la tabla que corresponde a la fecha de recepción (la de por
+   *  defecto); null si no hay ninguna registrada hasta esa fecha. */
+  diaRecepcion?: string | null;
+  /** true si la tabla en uso se eligió a mano (o venía guardada) y no es la
+   *  de la fecha de recepción. */
+  elegida?: boolean;
 }
 
 @Component({
@@ -1105,6 +1121,14 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       if (guardada?.id != null) {
         this.cotizacionesGuardadas[Number(d['idMineral'])] = guardada;
       }
+      // Igual con la tabla de escala de precio: se restaura la del día del
+      // tramo con el que se guardó (ver verificarEscalaPrecioMineral).
+      const tramoGuardado = d['escalaPrecio'] as EscalaPrecio | null | undefined;
+      if (tramoGuardado?.fechaVigenciaInicial) {
+        this.tablasGuardadas[Number(d['idMineral'])] = diaCalendarioBolivia(
+          String(tramoGuardado.fechaVigenciaInicial),
+        );
+      }
       this.agregarFilaLey(
         {
           idMineral: Number(d['idMineral']),
@@ -1121,6 +1145,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
             d['factorPorsentaje'] != null
               ? Number(d['factorPorsentaje'])
               : null,
+          pKlManual:
+            d['pKlManual'] != null ? Number(d['pKlManual']) : null,
         },
         !esRam,
       );
@@ -1212,8 +1238,12 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       /** Calculado: ley pagable × 1000 × tipo de cambio (estándar) o
        *  (precioTmEscala / 1000) × tipo de cambio (RAM). */
       precioPorKilo: [{ value: 0, disabled: true }],
-      /** Calculado: precio por kilo redondeado. */
-      pKl: [{ value: 0, disabled: true }],
+      /** Calculado: precio por kilo redondeado. En AC (Plata + Estaño) se
+       *  puede teclear a mano (etapa de migración, ver editarPKl). */
+      pKl: [{ value: 0, disabled: !this.esCodificacionAc() || !this.esEditable }],
+      /** Solo AC: P/KL tecleado a mano; null = se usa el calculado. Manda
+       *  sobre el cálculo hasta que el liquidador lo borre o lo restaure. */
+      pKlManual: [valor.pKlManual ?? (null as number | null)],
     });
     this.detallesMineralesArray.push(fila);
     if (esRam || esAcEstano) {
@@ -1785,7 +1815,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       8,
     );
     const precioPorKilo = this.redondear(leyPagable * 1000 * tipoCambio, 2);
-    const pKl = Math.floor(precioPorKilo);
+    const pKl = this.pKlFila(fila, precioPorKilo);
 
     fila.patchValue(
       { cotizacionAplicada, leyPagable, precioPorKilo, pKl },
@@ -1795,15 +1825,15 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
 
   /** AC – fila de Estaño: el "precio por kilo" NO sale de una cotización de
    *  mercado, se interpola de la tabla de Escala de Precio del mineral
-   *  (columna Bs/Kg, guardada en `precioTm`). Fórmula confirmada por el
-   *  usuario 2026-08-27:
+   *  (columna Bs/Kg, guardada en `precioTm`). Fórmula del Excel real
+   *  (corregida 2026-10-24, lote AC-2112):
    *   - Ley que cae justo en un tramo tabulado → precio por kilo = su Bs/Kg
    *     (ej. ley 15 ⇒ 42).
-   *   - Ley entre dos tramos [inferior, superior]:
-   *       paso  = ENTERO( Bs/Kg del tramo superior ÷ (ley sup − ley inf) )
+   *   - Ley entre dos tramos [inferior, superior] → interpolación lineal:
+   *       paso  = (Bs/Kg sup − Bs/Kg inf) ÷ (ley sup − ley inf)
    *       precio por kilo = paso × (ley tecleada − ley inf) + Bs/Kg del inf
-   *     (ej. ley 18 con tramos 15→42 y 20→69 ⇒ ENTERO(69/5)=13;
-   *      13×(18−15)=39; 39+42 = 81).
+   *     (ej. ley 34 con tramos 30→116 y 35→140 ⇒ 24/5 = 4,8;
+   *      4,8×4 = 19,2; 19,2+116 = 135,2 ⇒ P/KL 135).
    *   - Ley fuera del rango de la tabla → se recorta al tramo extremo.
    *  El valor de la tabla ya está en Bs/Kg: no interviene el tipo de cambio.
    *  El resto de campos de la fila (cotización, ley pagable) quedan en 0. */
@@ -1812,11 +1842,63 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     const ley = Number(fila.get('ley')?.value ?? 0);
 
     const precioPorKilo = this.precioPorKiloEscalaEstano(idMineral, ley);
-    const pKl = Math.floor(precioPorKilo);
+    const pKl = this.pKlFila(fila, precioPorKilo);
 
     fila.patchValue(
       { cotizacionAplicada: 0, leyPagable: 0, precioPorKilo, pKl },
       { emitEvent: false },
+    );
+  }
+
+  /** P/KL de la fila: el tecleado a mano si lo hay (solo AC, etapa de
+   *  migración), si no el precio por kilo truncado. */
+  private pKlFila(fila: AbstractControl, precioPorKilo: number): number {
+    const manual = fila.get('pKlManual')?.value;
+    if (this.esCodificacionAc() && manual != null) return Number(manual);
+    return Math.floor(precioPorKilo);
+  }
+
+  /** AC: el liquidador teclea el P/KL (ej. el de los documentos viejos en la
+   *  migración) y con ese valor sigue el cálculo. Vacío = vuelve al
+   *  calculado (se vuelve a mostrar al salir del campo, ver salirPKl). */
+  editarPKl(i: number): void {
+    const fila = this.detallesMineralesArray.at(i);
+    if (!fila) return;
+    const valor = fila.get('pKl')?.value;
+    fila
+      .get('pKlManual')
+      ?.setValue(valor == null ? null : Number(valor), { emitEvent: false });
+    this.recalcularTotales();
+  }
+
+  /** AC: si el P/KL quedó vacío, al salir del campo se muestra el calculado. */
+  salirPKl(i: number): void {
+    if (this.detallesMineralesArray.at(i)?.get('pKl')?.value == null) {
+      this.recalcularFilaLey(i);
+    }
+  }
+
+  /** AC: descarta el P/KL tecleado y vuelve al calculado. */
+  restaurarPKlCalculado(i: number): void {
+    this.detallesMineralesArray
+      .at(i)
+      ?.get('pKlManual')
+      ?.setValue(null, { emitEvent: false });
+    this.recalcularFilaLey(i);
+  }
+
+  /** AC: true si el P/KL de la fila fue tecleado a mano. */
+  pKlEditadoAMano(i: number): boolean {
+    return (
+      this.esCodificacionAc() &&
+      this.detallesMineralesArray.at(i)?.get('pKlManual')?.value != null
+    );
+  }
+
+  /** AC: P/KL que daría el cálculo (para mostrarlo junto al tecleado). */
+  pKlCalculado(i: number): number {
+    return Math.floor(
+      Number(this.detallesMineralesArray.at(i)?.get('precioPorKilo')?.value ?? 0),
     );
   }
 
@@ -1850,7 +1932,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     const intervalo = superior.ley - inferior.ley;
     if (intervalo <= 0) return this.redondear(inferior.precioTm, 2);
 
-    const paso = Math.trunc(superior.precioTm / intervalo);
+    const paso = (superior.precioTm - inferior.precioTm) / intervalo;
     const resultado = paso * (leyClamped - inferior.ley) + inferior.precioTm;
     return this.redondear(resultado, 2);
   }
@@ -2044,13 +2126,9 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
         (acc, c) => acc + Number(c.get('pKl')?.value ?? 0),
         0,
       );
-      // AC (Estaño): el Valor Bruto de Venta toma el peso neto seco SIN
-      // decimales (truncado, ej. 2754,4x → 2754), tal cual el Excel de
-      // referencia. El resto de codificaciones estándar/ICC lo usa completo.
-      const pesoParaVbv = this.esCodificacionAc()
-        ? Math.trunc(pesoNetoSeco)
-        : pesoNetoSeco;
-      liquido = this.redondear(pesoParaVbv * sumaPKl, 2);
+      // El peso neto seco ya viene en kilos enteros (truncado, ver
+      // truncarPesoNetoSeco), también en AC (Estaño).
+      liquido = this.redondear(pesoNetoSeco * sumaPKl, 2);
     }
     this.valorBrutoVenta.set(liquido);
 
@@ -2123,9 +2201,25 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   // COTIZACIÓN VIGENTE (por mineral)
   // ==========================================================
 
-  /** Consulta GET /cotizacion/vigente/:idMineral (compara contra el NOW()
-   *  exacto de la base de datos) y guarda el resultado en cotizacionesPorMineral,
-   *  indexado por mineral. 404 significa "no tiene cotización vigente ahora". */
+  /** Día de la recepción ("YYYY-MM-DD", Bolivia): la cotización y la tabla
+   *  de escala de precio que se aplican son las registradas a esa fecha (la
+   *  más reciente con fecha "desde" hasta ese día; por ahora sin controlar
+   *  la vigencia final). Sin recepción cargada, el back usa hoy. */
+  private fechaReferenciaPrecio(): string | undefined {
+    return (
+      diaCalendarioBolivia(this.valorizacion()?.recepcionMineral?.fechaRecepcion) ||
+      undefined
+    );
+  }
+
+  /** "dd/mm/aaaa" de la fecha de recepción, para los avisos. */
+  fechaReferenciaPrecioTexto(): string {
+    return formatearFechaBolivia(this.fechaReferenciaPrecio()) || 'hoy';
+  }
+
+  /** Consulta GET /cotizacion/vigente/:idMineral?fecha=<recepción> y guarda
+   *  el resultado en cotizacionesPorMineral, indexado por mineral. 404
+   *  significa "no hay cotización registrada a esa fecha". */
   private verificarCotizacionMineral(
     idMineral: number | string | null | undefined,
   ): void {
@@ -2144,7 +2238,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       cotizacion: previo?.cotizacion ?? null,
     });
 
-    this.parametricasService.obtenerCotizacionVigentePorMineral(id).subscribe({
+    const fecha = this.fechaReferenciaPrecio();
+    this.parametricasService.obtenerCotizacionVigentePorMineral(id, fecha).subscribe({
       next: (vigente) => {
         this.actualizarEstadoCotizacion(
           id,
@@ -2230,17 +2325,18 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   /** Etiqueta del campo de la fila: "Cotización vigente" o "Cotización del
    *  dd/mm/aaaa" cuando se eligió una anterior. */
   etiquetaCotizacion(idMineral: number | string | null | undefined): string {
-    if (!this.usaCotizacionElegida(idMineral)) return 'Cotización vigente';
     const c = this.cotizacionesPorMineral()[Number(idMineral)]?.cotizacion;
-    return `Cotización del ${formatearFechaBolivia(c?.fechaVigenciaInicial)}`;
+    if (!c) return 'Cotización';
+    return `Cotización del ${formatearFechaBolivia(c.fechaVigenciaInicial)}`;
   }
 
-  /** "20/09/2026 al 27/09/2026" de la cotización en uso del mineral. */
+  /** "01/10/2026": fecha de la cotización en uso del mineral. */
   vigenciaCotizacionEnUso(idMineral: number | string | null | undefined): string {
     if (idMineral == null) return '';
     const c = this.cotizacionesPorMineral()[Number(idMineral)]?.cotizacion;
     if (!c) return '';
-    return `${formatearFechaBolivia(c.fechaVigenciaInicial)} al ${formatearFechaBolivia(c.fechaVigenciaFinal)}`;
+    // Por ahora no se controla la vigencia final: solo importa su fecha.
+    return formatearFechaBolivia(c.fechaVigenciaInicial);
   }
 
   /** Minerales de las filas que se valorizan con una cotización elegida
@@ -2281,6 +2377,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       idCotizacionEnUso:
         this.cotizacionesPorMineral()[id]?.cotizacion?.id ?? null,
       fechaRecepcion: this.valorizacion()?.recepcionMineral?.fechaRecepcion,
+      idCotizacionRecepcion:
+        this.cotizacionesPorMineral()[id]?.vigente?.id ?? null,
     };
     this.dialog
       .open(ElegirCotizacionDialogComponent, {
@@ -2339,27 +2437,51 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
 
     if (this.escalaPrecioPorMineral()[id]?.cargando) return;
 
+    const previo = this.escalaPrecioPorMineral()[id];
     this.actualizarEstadoEscalaPrecio(id, {
+      ...previo,
       cargando: true,
       sinTabla: false,
-      filas: this.escalaPrecioPorMineral()[id]?.filas ?? [],
+      filas: previo?.filas ?? [],
     });
 
-    this.parametricasService.obtenerEscalaPrecioVigente(id).subscribe({
+    // Tabla elegida a mano antes, o la guardada en la valorización (solo la
+    // primera vez, al abrir): se respeta en vez de la de la recepción.
+    const guardada = this.tablasGuardadas[id];
+    delete this.tablasGuardadas[id];
+    const diaElegido = previo?.elegida ? (previo.dia ?? null) : (guardada ?? null);
+
+    const fecha = this.fechaReferenciaPrecio();
+    this.parametricasService.obtenerEscalaPrecioVigente(id, fecha).subscribe({
       next: (filas) => {
+        const diaRecepcion = this.diaDeTabla(filas);
+        if (diaElegido && diaElegido !== diaRecepcion) {
+          this.cargarTablaEscala(id, diaElegido, diaRecepcion);
+          return;
+        }
         this.actualizarEstadoEscalaPrecio(id, {
           cargando: false,
           sinTabla: false,
           filas: [...filas].sort((a, b) => a.ley - b.ley),
+          dia: diaRecepcion,
+          diaRecepcion,
+          elegida: false,
         });
         this.recalcularFilasDelMineral(id);
       },
       error: (err) => {
         const esSinTabla = err?.status === 404;
+        if (esSinTabla && diaElegido) {
+          this.cargarTablaEscala(id, diaElegido, null);
+          return;
+        }
         this.actualizarEstadoEscalaPrecio(id, {
           cargando: false,
           sinTabla: esSinTabla,
           filas: [],
+          dia: null,
+          diaRecepcion: null,
+          elegida: false,
         });
         if (!esSinTabla) {
           this.snackBar.open(
@@ -2371,6 +2493,158 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
         this.recalcularFilasDelMineral(id);
       },
     });
+  }
+
+  /** Tabla de escala de precio guardada en cada mineral de esta valorización
+   *  (día de su tramo). Solo se usa para restaurarla al abrir. */
+  private readonly tablasGuardadas: Record<number, string> = {};
+
+  /** Día ("YYYY-MM-DD", Bolivia) de una tabla, por su primer tramo. */
+  private diaDeTabla(filas: EscalaPrecio[]): string | null {
+    const inicio = filas[0]?.fechaVigenciaInicial;
+    return inicio ? diaCalendarioBolivia(String(inicio)) : null;
+  }
+
+  /** Carga los tramos de la tabla del día `dia` y la deja en uso para el
+   *  mineral (elegida si no es la de la recepción). */
+  private cargarTablaEscala(
+    id: number,
+    dia: string,
+    diaRecepcion: string | null,
+    alTerminar?: () => void,
+  ): void {
+    const previo = this.escalaPrecioPorMineral()[id];
+    this.actualizarEstadoEscalaPrecio(id, {
+      ...previo,
+      cargando: true,
+      sinTabla: false,
+      filas: previo?.filas ?? [],
+    });
+    this.parametricasService.obtenerEscalaPrecioVigente(id, dia).subscribe({
+      next: (filas) => {
+        const diaTabla = this.diaDeTabla(filas);
+        this.actualizarEstadoEscalaPrecio(id, {
+          cargando: false,
+          sinTabla: false,
+          filas: [...filas].sort((a, b) => a.ley - b.ley),
+          dia: diaTabla,
+          diaRecepcion,
+          elegida: diaTabla !== diaRecepcion,
+        });
+        this.recalcularFilasDelMineral(id);
+        alTerminar?.();
+      },
+      error: () => {
+        this.actualizarEstadoEscalaPrecio(id, {
+          cargando: false,
+          sinTabla: !diaRecepcion,
+          filas: [],
+          dia: null,
+          diaRecepcion,
+          elegida: false,
+        });
+        this.snackBar.open(
+          'No se pudo cargar la tabla de escala de precio elegida',
+          'Cerrar',
+          { duration: 4000 },
+        );
+        this.recalcularFilasDelMineral(id);
+      },
+    });
+  }
+
+  // ---------- Elegir otra tabla de escala de precio ----------
+
+  /** Abre las tablas registradas del mineral para elegir con cuál valorizar
+   *  (la actual o cualquier otra en vez de la de la fecha de recepción). */
+  elegirTablaPrecio(idMineral: number | string | null | undefined): void {
+    if (idMineral == null || !this.esEditable) return;
+    const id = Number(idMineral);
+    const estado = this.escalaPrecioPorMineral()[id];
+    const mineral = this.buscarMineralPorId(id);
+    const data: ElegirTablaPrecioDialogData = {
+      idMineral: id,
+      mineral: mineral
+        ? `${mineral.descripcion}${mineral.simbolo ? ' (' + mineral.simbolo + ')' : ''}`
+        : `Mineral #${id}`,
+      diaEnUso: estado?.dia ?? null,
+      diaRecepcion: estado?.diaRecepcion ?? null,
+      fechaRecepcion: this.valorizacion()?.recepcionMineral?.fechaRecepcion,
+    };
+    this.dialog
+      .open(ElegirTablaPrecioDialogComponent, {
+        data,
+        width: '640px',
+        maxWidth: '95vw',
+        autoFocus: false,
+      })
+      .afterClosed()
+      .subscribe((tabla?: TablaEscalaPrecio) => {
+        if (!tabla) return;
+        this.cargarTablaEscala(id, tabla.dia, estado?.diaRecepcion ?? null, () =>
+          this.programarAutoguardado(),
+        );
+      });
+  }
+
+  /** Vuelve a la tabla de la fecha de recepción. */
+  usarTablaRecepcion(idMineral: number): void {
+    const diaRecepcion = this.escalaPrecioPorMineral()[idMineral]?.diaRecepcion;
+    if (!diaRecepcion) return;
+    this.cargarTablaEscala(idMineral, diaRecepcion, diaRecepcion, () =>
+      this.programarAutoguardado(),
+    );
+  }
+
+
+
+  /** Etiqueta del campo Ley de la fila `i`: si su precio sale de una tabla
+   *  de escala, dice cuál ("Ley · tabla del 01/10/2026"). El campo no muestra
+   *  hints (subscript oculto), por eso va en la etiqueta. */
+  etiquetaLeyFila(i: number): string {
+    if (!this.filaUsaEscalaPrecio(i)) return 'Ley';
+    const idMineral = this.detallesMineralesArray.at(i)?.get('idMineral')?.value;
+    const tabla = this.etiquetaTablaPrecio(idMineral);
+    return tabla ? `Ley · ${tabla.toLowerCase()}` : 'Ley';
+  }
+
+  /** true si el mineral usa una tabla distinta a la de la recepción. */
+  tablaElegida(idMineral: number | string | null | undefined): boolean {
+    if (idMineral == null) return false;
+    return this.escalaPrecioPorMineral()[Number(idMineral)]?.elegida === true;
+  }
+
+  /** "Tabla del dd/mm/aaaa" de la tabla en uso del mineral. */
+  etiquetaTablaPrecio(idMineral: number | string | null | undefined): string {
+    if (idMineral == null) return '';
+    const dia = this.escalaPrecioPorMineral()[Number(idMineral)]?.dia;
+    return dia ? `Tabla del ${formatearFechaBolivia(dia)}` : '';
+  }
+
+  /** Minerales valorizados con una tabla distinta a la de la recepción. */
+  get mineralesConTablaElegida(): Array<{
+    id: number;
+    descripcion: string;
+    tabla: string;
+    hayDeRecepcion: boolean;
+  }> {
+    const estados = this.escalaPrecioPorMineral();
+    return this.idsMineralesEnFilas()
+      .filter((id) => this.mineralUsaEscalaPrecio(id) && estados[id]?.elegida)
+      .map((id) => ({
+        id,
+        descripcion:
+          this.buscarMineralPorId(id)?.descripcion ?? `Mineral #${id}`,
+        tabla: formatearFechaBolivia(estados[id]?.dia),
+        hayDeRecepcion: !!estados[id]?.diaRecepcion,
+      }));
+  }
+
+  /** Elegir precio desde el aviso de "sin precio": tabla o cotización según
+   *  de dónde salga el precio del mineral. */
+  elegirPrecio(idMineral: number): void {
+    if (this.mineralUsaEscalaPrecio(idMineral)) this.elegirTablaPrecio(idMineral);
+    else this.elegirCotizacion(idMineral);
   }
 
   private actualizarEstadoEscalaPrecio(
@@ -2750,7 +3024,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     if (controlPorcentaje.pristine) {
       alicuota =
         Number(idEntidad) === ID_REGALIA_MINERA
-          ? this.sumaAlicuotaInternaMinerales()
+          ? this.buscarAlicuotaAporte(idEntidad, base) ||
+            this.sumaAlicuotaInternaMinerales()
           : this.buscarAlicuotaAporte(idEntidad, base);
       controlPorcentaje.setValue(alicuota, { emitEvent: false });
     } else {
@@ -2814,6 +3089,10 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
 
   /** Resumen para el tooltip de Regalía Minera, ej. "AG 6, PB 3". */
   tooltipRegaliaMinera(): string {
+    const configurada = this.buscarAlicuotaAporte(ID_REGALIA_MINERA, 'VBV');
+    if (configurada) {
+      return `Alícuota del catálogo de aportes: ${configurada} %. Editable.`;
+    }
     const detalle = this.mineralesConAlicuotaInterna()
       .map((m) => `${(m.simbolo ?? '').toUpperCase()} ${m.alicuotaInterna}`)
       .join(', ');
@@ -2916,6 +3195,15 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
           leyUnidad: d.leyUnidad,
         };
 
+
+
+
+        console.log('detalle:', detalle);
+
+
+
+
+
         if (esRam) {
           detalle.ajustePuntosLey = Number(d.ajustePuntosLey ?? 0);
           const tramo = this.buscarTramoEscalaPrecio(
@@ -2940,7 +3228,13 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
           // Estaño en AC: el precio por kilo se interpola de la tabla de
           // Escala de Precio (ver recalcularFilaLeyAcEstano), no hay
           // cotización de mercado ni descuento.
+           console.log('precio-------------:', d);
+          console.log('precio por kilo--------:', d.precioPorKilo);
+
           detalle.precioKilo = d.precioPorKilo;
+          // Tramo de la tabla usada: al reabrir se restaura esa tabla.
+          const tramo = this.buscarTramoEscalaPrecio(idMineral, Number(d.ley));
+          if (tramo) detalle.idEscalaPrecio = tramo.id;
         } else {
           if (d.precio != null) detalle.precio = Number(d.precio);
           const cotizacion = estadosCotizacion[idMineral]?.cotizacion;
@@ -2951,6 +3245,11 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
             detalle.leyPagable = d.leyPagable;
             detalle.precioKilo = d.precioPorKilo;
           }
+        }
+        // AC: P/KL tecleado a mano (null = se usa el calculado).
+        if (this.esCodificacionAc()) {
+          detalle.pKlManual =
+            d.pKlManual != null ? Number(d.pKlManual) : null;
         }
         return detalle;
       });
@@ -3428,11 +3727,9 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
 
   /** peso neto seco = peso bruto húmedo − (peso bruto húmedo × humedad%).
    *  RAM/estándar no aplican merma (por eso no hay peso bruto seco acá): la
-   *  cadena con merma es propia de BCL (ver recalcularPesoNetoSecoBcl), para
-   *  no tocar este cálculo ya probado en el resto de codificaciones.
-   *  Estándar/ICC redondea a 3 decimales; RAM trunca a 3 (ROUNDDOWN), tal
-   *  cual el Excel de referencia "valorizacion cargas RAM.xlsx" (hoja
-   *  "LIQ.", celda E14). */
+   *  cadena con merma es propia de BCL (ver recalcularPesoNetoSecoBcl).
+   *  En todas las codificaciones el peso neto seco se trunca a kilos enteros
+   *  (10,6 → 10; 10,2 → 10), ver truncarPesoNetoSeco. */
   private recalcularPesoNetoSeco(): void {
     if (this.esCodificacionConcentrado()) {
       this.recalcularPesoNetoSecoBcl();
@@ -3443,12 +3740,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     const neto = bruto - (bruto * humedad) / 100;
     this.form
       .get('pesoNetoSecoKilogramos')
-      ?.setValue(
-        this.esCodificacionRam()
-          ? this.truncarDecimales(neto, 3)
-          : this.redondear(neto),
-        { emitEvent: false },
-      );
+      ?.setValue(this.truncarPesoNetoSeco(neto), { emitEvent: false });
     this.recalcularTotales();
   }
 
@@ -3456,7 +3748,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
    *  agua = peso bruto húmedo × humedad%
    *  peso bruto seco (PSB) = peso bruto húmedo − agua
    *  merma (kg) = peso bruto seco × merma%
-   *  peso neto seco (PNS) = peso bruto seco − merma */
+   *  peso neto seco (PNS) = peso bruto seco − merma, truncado a kilos enteros */
   private recalcularPesoNetoSecoBcl(): void {
     const bruto = this.pesoBrutoHumedo();
     const humedad = Number(this.form.get('humedadPorcentaje')?.value ?? 0);
@@ -3468,7 +3760,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     const mermaKilogramos = this.redondear(
       (pesoBrutoSeco * mermaPorcentaje) / 100,
     );
-    const pesoNetoSeco = this.redondear(pesoBrutoSeco - mermaKilogramos);
+    const pesoNetoSeco = this.truncarPesoNetoSeco(pesoBrutoSeco - mermaKilogramos);
 
     this.form.patchValue(
       {
@@ -3479,6 +3771,13 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       { emitEvent: false },
     );
     this.recalcularTotales();
+  }
+
+  /** Peso neto seco sin decimales, truncado (no redondeado): 10,6 → 10.
+   *  El 1e-9 evita que un error de coma flotante (989,9999999 en vez de 990)
+   *  le quite un kilo a un resultado exacto. */
+  private truncarPesoNetoSeco(kilos: number): number {
+    return Math.trunc(kilos + 1e-9);
   }
 
   private redondear(valor: number, decimales = 3): number {

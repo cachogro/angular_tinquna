@@ -111,6 +111,15 @@
             </td>
           </ng-container>
 
+          <ng-container matColumnDef="usuarioRegistro">
+            <th mat-header-cell *matHeaderCellDef>Usuario registro</th>
+            <td mat-cell *matCellDef="let v">
+              <div class="usuario-cell">
+                <mat-icon inline>person</mat-icon> {{ v.usuarioRegistro || '—' }}
+              </div>
+            </td>
+          </ng-container>
+
           <ng-container matColumnDef="acciones">
             <th mat-header-cell *matHeaderCellDef class="acciones-header">Acciones</th>
             <td mat-cell *matCellDef="let v" class="acciones-cell">

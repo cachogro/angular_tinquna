@@ -12,7 +12,11 @@
   } @else if (prep(); as p) {
 
   <p class="pv-resumen">
-    <strong>{{ p.proveedor.nombre || '—' }}</strong><br />
+    <strong>{{ p.proveedor.nombre || '—' }}</strong>
+    @if (p.proveedor.entregadoPor) {
+    <span> · entregó {{ p.proveedor.entregadoPor }}</span>
+    }
+    <br />
     Sin recibo: el respaldo es el PDF de la valorización firmado por ambas partes.
   </p>
 

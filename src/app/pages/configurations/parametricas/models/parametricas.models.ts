@@ -132,6 +132,23 @@ export interface CotizacionesPaginadas {
 // valorizar "cargas" en vez de la cotización oficial de mercado)
 // ==========================================================
 
+/** Primer día con precios en el sistema (inicio de operación, 01/10/2026):
+ *  no se registran cotizaciones ni tablas de escala anteriores. Mismo valor
+ *  que FECHA_MINIMA_PRECIOS del back. */
+export function fechaMinimaPrecios(): Date {
+  return new Date(2026, 9, 1);
+}
+
+/** Una tabla de escala de precio registrada (todos los tramos que empiezan
+ *  el mismo día). Ver GET escala-precio/tablas/:idMineral. */
+export interface TablaEscalaPrecio {
+  /** "YYYY-MM-DD" (Bolivia): día desde el que aplica. */
+  dia: string;
+  fechaVigenciaInicial: string;
+  fechaVigenciaFinal: string | null;
+  tramos: number;
+}
+
 export interface EscalaPrecio {
   id: number;
   idMineral: number;

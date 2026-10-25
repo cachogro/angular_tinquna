@@ -59,6 +59,9 @@ export interface PersonaResumen {
   celular?: string;
   idActorProductivoMinero?: string | null;
   actorProductivoMinero?: ActorProductivoMinero | null;
+  /** Entrega a nombre de su actor (corporación): sin kardex propio, todo se
+   *  carga al kardex del actor. */
+  kardexEnActor?: boolean;
 }
 
 export type LeyUnidad = '%' | 'g/TM';
@@ -144,7 +147,9 @@ interface ProveedorRecepcion {
     apellidoPaterno?: string | null;
     apellidoMaterno?: string | null;
     numeroDocumento?: string | null;
+    idActorProductivoMinero?: string | null;
     actorProductivoMinero?: { nombre: string } | null;
+    kardexEnActor?: boolean;
   } | null;
   idActorProductivoMinero?: string | null;
   actorProductivoMinero?: { nombre: string } | null;
@@ -169,7 +174,11 @@ export function nombreProveedorRecepcion(
 export function detalleProveedorRecepcion(
   r: ProveedorRecepcion | null | undefined,
 ): string {
-  if (r?.persona) return r.persona.numeroDocumento || '—';
+  if (r?.persona) {
+    const doc = r.persona.numeroDocumento || '—';
+    const titular = actorTitularRecepcion(r);
+    return titular ? `${doc} · a nombre de ${titular}` : doc;
+  }
   if (r?.idActorProductivoMinero) return 'Actor productivo';
   return r?.nombresApellidos ? 'Externo' : '—';
 }
@@ -276,4 +285,13 @@ export interface RegistrosMineralPaginados {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+/** Actor (corporación) a cuyo nombre entrega la persona de la recepción, si
+ *  es `kardexEnActor`: a su kardex va todo el dinero. '' si no aplica. */
+export function actorTitularRecepcion(
+  r: ProveedorRecepcion | null | undefined,
+): string {
+  const p = r?.persona;
+  return p?.kardexEnActor ? (p.actorProductivoMinero?.nombre ?? '') : '';
 }

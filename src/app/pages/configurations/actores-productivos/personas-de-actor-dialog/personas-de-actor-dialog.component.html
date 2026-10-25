@@ -36,6 +36,11 @@
         <div class="persona-cell__celular">
           <mat-icon inline>call</mat-icon> {{ p.celular }}
         </div>
+        @if (p.kardexEnActor) {
+        <div class="persona-cell__celular" matTooltip="Sin kardex propio: todo se carga al kardex del actor">
+          <mat-icon inline>account_tree</mat-icon> Entrega a nombre del actor
+        </div>
+        }
       </td>
     </ng-container>
 

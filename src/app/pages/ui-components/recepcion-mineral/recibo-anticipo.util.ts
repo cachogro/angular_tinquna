@@ -8,6 +8,7 @@ import {
 } from '../../contabilidad/recibos/recibo-form-dialog/recibo-form-dialog.component';
 import {
   RegistroMineral,
+  actorTitularRecepcion,
   nombreProveedorRecepcion,
 } from '../models/registro-mineral.models';
 
@@ -56,16 +57,24 @@ export function abrirReciboAnticipo(
   registro: RegistroMineral,
   modo: ReciboFormModo = 'GENERAR',
 ): Observable<Recibo | boolean | undefined> {
+  // Quien entrega a nombre de su actor (corporación) no tiene kardex: el
+  // recibo sale a nombre del actor y en el concepto queda quién entregó.
+  const titular = actorTitularRecepcion(registro);
+  const nombre = nombreProveedorRecepcion(registro);
   const data: ReciboFormDialogData = {
     tipo: 'EGRESO',
     modo,
     prefill: {
       fecha: (registro.fechaRecepcion ?? '').slice(0, 10),
       montoTotal: Number(registro.anticipo),
-      concepto: `ANTICIPO RECEPCIÓN ${registro.codigoOperacion}`,
-      idPersona: registro.idPersona,
-      idActorProductivoMinero: registro.idActorProductivoMinero,
-      nombreContraparte: nombreProveedorRecepcion(registro),
+      concepto: titular
+        ? `ANTICIPO RECEPCIÓN ${registro.codigoOperacion}, ENTREGÓ ${nombre}`
+        : `ANTICIPO RECEPCIÓN ${registro.codigoOperacion}`,
+      idPersona: titular ? null : registro.idPersona,
+      idActorProductivoMinero: titular
+        ? registro.persona?.idActorProductivoMinero
+        : registro.idActorProductivoMinero,
+      nombreContraparte: titular || nombre,
       idRecepcionMineral: registro.id,
     },
   };

@@ -215,13 +215,16 @@
                 <span>{{ nombreProveedor(opcion) }}</span>
                 <small class="proveedor__doc"> · {{ opcion.numeroDocumento }}</small>
                 @if (opcion.actorProductivoMinero?.nombre; as actor) {
-                <small class="proveedor__doc"> · {{ actor }}</small>
+                <small class="proveedor__doc"> · {{ opcion.kardexEnActor ? 'a nombre de ' : '' }}{{ actor }}</small>
                 }
               </mat-option>
               } @empty {
               <mat-option disabled>Sin coincidencias</mat-option>
               }
             </mat-autocomplete>
+            @if (actorTitularElegido(); as titular) {
+            <mat-hint>Entrega a nombre de {{ titular }}: el anticipo y la valorización se cargan a su kardex.</mat-hint>
+            }
             @if (proveedorControl.hasError('required') && proveedorControl.touched) {
             <mat-error>Selecciona una persona</mat-error>
             } @else if (proveedorControl.hasError('proveedorInvalido') && proveedorControl.touched) {

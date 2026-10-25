@@ -24,6 +24,7 @@ import {
   EntidadAporte,
   EntidadFinanciera,
   EscalaPrecio,
+  TablaEscalaPrecio,
   FiltrosActorProductivoMinero,
   FiltrosCliente,
   FiltrosCotizacion,
@@ -129,11 +130,18 @@ export class ParametricasService {
   /** Cotización vigente de un mineral en este instante exacto (según NOW()
    *  de la base de datos). Responde 404 si el mineral no tiene ninguna
    *  vigente ahora mismo. */
+  /** Cotización que aplica al mineral en `fecha` ("YYYY-MM-DD"; sin ella,
+   *  hoy): la más reciente registrada con fecha "desde" hasta ese día. La
+   *  vigencia final no se controla por ahora (migración). */
   obtenerCotizacionVigentePorMineral(
     idMineral: number,
+    fecha?: string,
   ): Observable<Cotizacion> {
+    let params = new HttpParams();
+    if (fecha) params = params.set('fecha', fecha);
     return this.http.get<Cotizacion>(
       `${this.baseUrl}/cotizacion/vigente/${idMineral}`,
+      { params },
     );
   }
 
@@ -207,8 +215,16 @@ export class ParametricasService {
       .pipe(tap(() => this.cargarEscalaPrecioVigente(idMineral)));
   }
 
-  /** Sin `fecha`: la tabla vigente ahora mismo. Con `fecha` ("YYYY-MM-DD"):
-   *  la tabla que regía ese día (historial). */
+  /** Tablas registradas del mineral (una por día), de la más nueva a la más
+   *  vieja, para elegir con cuál valorizar. */
+  listarTablasEscalaPrecio(idMineral: number): Observable<TablaEscalaPrecio[]> {
+    return this.http.get<TablaEscalaPrecio[]>(
+      `${this.escalaPrecioUrl}/tablas/${idMineral}`,
+    );
+  }
+
+  /** Sin `fecha`: la tabla que aplica hoy. Con `fecha` ("YYYY-MM-DD"): la
+   *  que aplica ese día (la más reciente registrada hasta esa fecha). */
   obtenerEscalaPrecioVigente(
     idMineral: number,
     fecha?: string,

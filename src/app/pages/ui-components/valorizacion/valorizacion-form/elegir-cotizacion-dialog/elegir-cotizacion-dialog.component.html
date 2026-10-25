@@ -2,10 +2,10 @@
 
 <mat-dialog-content>
   <p class="elegir-cotizacion__nota">
-    Elige con qué cotización se valoriza este mineral. Por defecto se usa la vigente hoy.
+    Elige con qué cotización se valoriza este mineral. Por defecto se usa la de la fecha de recepción
     @if (data.fechaRecepcion) {
-    El mineral se recepcionó el <strong>{{ fecha(data.fechaRecepcion) }}</strong>.
-    }
+    (<strong>{{ fecha(data.fechaRecepcion) }}</strong>)
+    }: la más reciente registrada hasta ese día. Puedes usar la actual o cualquier otra.
   </p>
 
   @if (cargando()) {
@@ -23,9 +23,8 @@
       <thead>
         <tr>
           <th class="elegir-cotizacion__num">Cotización (USD)</th>
-          <th>Vigencia desde</th>
-          <th>Vigencia hasta</th>
-          <th>Estado</th>
+          <th>Fecha</th>
+          <th></th>
           <th></th>
         </tr>
       </thead>
@@ -34,13 +33,17 @@
         <tr [class.elegir-cotizacion__fila--en-uso]="enUso(c)" [class.elegir-cotizacion__fila--inactiva]="esInactiva(c)">
           <td class="elegir-cotizacion__num"><strong>{{ c.cotizacionMineralDolares }}</strong></td>
           <td>{{ fecha(c.fechaVigenciaInicial) }}</td>
-          <td>{{ fecha(c.fechaVigenciaFinal) }}</td>
           <td>
-            <span class="elegir-cotizacion__estado" [class.elegir-cotizacion__estado--vigente]="esVigente(c)"
-              [class.elegir-cotizacion__estado--baja]="esInactiva(c)">{{ estado(c) }}</span>
-            @if (regiaAlRecepcionar(c)) {
+            @if (esInactiva(c)) {
+            <span class="elegir-cotizacion__estado elegir-cotizacion__estado--baja">Dada de baja</span>
+            }
+            @if (deLaRecepcion(c)) {
             <span class="elegir-cotizacion__estado elegir-cotizacion__estado--recepcion"
-              matTooltip="Era la cotización vigente el día de la recepción del mineral">Al recepcionar</span>
+              matTooltip="La más reciente registrada hasta la fecha de recepción (la que se usa por defecto)">De la recepción</span>
+            }
+            @if (esMasReciente(c)) {
+            <span class="elegir-cotizacion__estado elegir-cotizacion__estado--vigente"
+              matTooltip="La última cotización registrada del mineral">Actual</span>
             }
           </td>
           <td class="elegir-cotizacion__accion">

@@ -59,20 +59,17 @@
             : esCodificacionAc() ?
             'Los siguientes minerales no tienen precio vigente (cotización o tabla de escala de precio). No se puede
             valorizar hasta registrarlo:'
-            : 'Los siguientes minerales no tienen cotización vigente. Registra la de hoy o elige una anterior para
-            valorizar:' }}
+            : 'Los siguientes minerales no tienen cotización registrada al ' + fechaReferenciaPrecioTexto() + ' (fecha de recepción) o antes. Regístrala o elige una para valorizar:' }}
           </span>
           @for (m of mineralesSinPrecioVigente; track m.id) {
           <div class="valorizacion-preview__mineral-sin-cotizacion">
             <span>{{ m.descripcion }}{{ m.simbolo ? ' (' + m.simbolo + ')' : '' }}</span>
             <span class="valorizacion-preview__acciones-cotizacion">
-              @if (!mineralUsaEscalaPrecio(m.id)) {
-              <button mat-stroked-button color="primary" type="button" (click)="elegirCotizacion(m.id)"
-                matTooltip="Valorizar con una cotización ya registrada de este mineral">
+              <button mat-stroked-button color="primary" type="button" (click)="elegirPrecio(m.id)"
+                matTooltip="Valorizar con un precio ya registrado de este mineral (el actual o uno anterior)">
                 <mat-icon>history</mat-icon>
-                Elegir una anterior
+                Elegir uno registrado
               </button>
-              }
               <button mat-stroked-button color="primary" type="button" (click)="abrirRegistrarPrecioVigente(m.id)">
                 <mat-icon>request_quote</mat-icon>
                 {{ etiquetaRegistrarPrecioVigente(m.id) }}
@@ -90,7 +87,7 @@
           : esCodificacionAc() ? 'Precio vigente verificado para todos los minerales de la ley (cotización o tabla de
           escala de precio).'
           : mineralesConCotizacionElegida.length > 0 ? 'Cotización verificada para todos los minerales de la ley.'
-          : 'Cotización vigente verificada para todos los minerales de la ley.' }}
+          : 'Cotización al ' + fechaReferenciaPrecioTexto() + ' (fecha de recepción) verificada para todos los minerales de la ley.' }}
         </span>
       </div>
       }
@@ -101,10 +98,10 @@
       <div class="valorizacion-preview__aviso valorizacion-preview__aviso--elegida">
         <mat-icon>history</mat-icon>
         <div class="valorizacion-preview__aviso-contenido">
-          <span>Se está valorizando con una cotización que no es la vigente de hoy:</span>
+          <span>Se está valorizando con una cotización distinta a la de la fecha de recepción ({{ fechaReferenciaPrecioTexto() }}):</span>
           @for (m of mineralesConCotizacionElegida; track m.id) {
           <div class="valorizacion-preview__mineral-sin-cotizacion">
-            <span><strong>{{ m.descripcion }}</strong>: {{ m.cotizacion }} USD (vigencia {{ m.vigencia }})</span>
+            <span><strong>{{ m.descripcion }}</strong>: {{ m.cotizacion }} USD (del {{ m.vigencia }})</span>
             @if (esEditable) {
             <span class="valorizacion-preview__acciones-cotizacion">
               <button mat-stroked-button type="button" (click)="elegirCotizacion(m.id)">
@@ -112,7 +109,34 @@
               </button>
               @if (m.hayVigente) {
               <button mat-stroked-button type="button" (click)="usarCotizacionVigente(m.id)">
-                <mat-icon>today</mat-icon> Usar la vigente
+                <mat-icon>today</mat-icon> Usar la de la recepción
+              </button>
+              }
+            </span>
+            }
+          </div>
+          }
+        </div>
+      </div>
+      }
+
+      <!-- Igual para las tablas de escala de precio (RAM y estaño en AC). -->
+      @if (!verificandoPrecioVigente && mineralesConTablaElegida.length > 0) {
+      <div class="valorizacion-preview__aviso valorizacion-preview__aviso--elegida">
+        <mat-icon>history</mat-icon>
+        <div class="valorizacion-preview__aviso-contenido">
+          <span>Se está valorizando con una tabla de precio distinta a la de la fecha de recepción ({{ fechaReferenciaPrecioTexto() }}):</span>
+          @for (m of mineralesConTablaElegida; track m.id) {
+          <div class="valorizacion-preview__mineral-sin-cotizacion">
+            <span><strong>{{ m.descripcion }}</strong>: tabla del {{ m.tabla }}</span>
+            @if (esEditable) {
+            <span class="valorizacion-preview__acciones-cotizacion">
+              <button mat-stroked-button type="button" (click)="elegirTablaPrecio(m.id)">
+                <mat-icon>history</mat-icon> Cambiar
+              </button>
+              @if (m.hayDeRecepcion) {
+              <button mat-stroked-button type="button" (click)="usarTablaRecepcion(m.id)">
+                <mat-icon>today</mat-icon> Usar la de la recepción
               </button>
               }
             </span>
@@ -335,12 +359,18 @@
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley">
-                  <mat-label>Ley</mat-label>
+                  <mat-label>{{ etiquetaLeyFila(i) }}</mat-label>
                   <input matInput appMonto formControlName="ley" (input)="recalcularFilaLey(i)" />
-                  <button matSuffix mat-icon-button type="button" matTooltip="Ver tabla de precio vigente"
+                  <button matSuffix mat-icon-button type="button" matTooltip="Ver tabla de precio en uso"
                     [disabled]="!fila.get('idMineral')?.value" (click)="verTablaPrecioVigente(i)">
                     <mat-icon>table_chart</mat-icon>
                   </button>
+                  @if (esEditable) {
+                  <button matSuffix mat-icon-button type="button" matTooltip="Elegir otra tabla de precio (la actual o una anterior)"
+                    [disabled]="!fila.get('idMineral')?.value" (click)="elegirTablaPrecio(fila.get('idMineral')?.value)">
+                    <mat-icon>history</mat-icon>
+                  </button>
+                  }
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
@@ -431,7 +461,7 @@
                   </button>
                   }
                   @if (usaCotizacionElegida(fila.get('idMineral')?.value)) {
-                  <mat-hint class="valorizacion-form__hint-cotizacion">No es la vigente de hoy</mat-hint>
+                  <mat-hint class="valorizacion-form__hint-cotizacion">No es la de la fecha de recepción</mat-hint>
                   }
                 </mat-form-field>
 
@@ -491,12 +521,20 @@
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley">
-                  <mat-label>Ley</mat-label>
+                  <mat-label>{{ etiquetaLeyFila(i) }}</mat-label>
                   <input matInput appMonto formControlName="ley" (input)="recalcularFilaLey(i)" />
+                  <!-- Estaño en AC: precio de la tabla de escala (cada nodo en
+                       su propio @if para que se proyecte como sufijo/hint). -->
                   @if (filaUsaEscalaPrecio(i)) {
-                  <button matSuffix mat-icon-button type="button" matTooltip="Ver tabla de precio vigente"
+                  <button matSuffix mat-icon-button type="button" matTooltip="Ver tabla de precio en uso"
                     [disabled]="!fila.get('idMineral')?.value" (click)="verTablaPrecioVigente(i)">
                     <mat-icon>table_chart</mat-icon>
+                  </button>
+                  }
+                  @if (filaUsaEscalaPrecio(i) && esEditable) {
+                  <button matSuffix mat-icon-button type="button" matTooltip="Elegir otra tabla de precio (la actual o una anterior)"
+                    [disabled]="!fila.get('idMineral')?.value" (click)="elegirTablaPrecio(fila.get('idMineral')?.value)">
+                    <mat-icon>history</mat-icon>
                   </button>
                   }
                 </mat-form-field>
@@ -522,7 +560,7 @@
                   </button>
                   }
                   @if (usaCotizacionElegida(fila.get('idMineral')?.value)) {
-                  <mat-hint class="valorizacion-form__hint-cotizacion">No es la vigente de hoy</mat-hint>
+                  <mat-hint class="valorizacion-form__hint-cotizacion">No es la de la fecha de recepción</mat-hint>
                   }
                 </mat-form-field>
 
@@ -565,11 +603,24 @@
                   <mat-label>Precio por kilo</mat-label>
                   <input matInput appMonto formControlName="precioPorKilo" />
                 </mat-form-field>
+                
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--pkl">
                   <mat-label>P/KL</mat-label>
-                  <input matInput appMonto formControlName="pKl" />
+                  <input matInput appMonto="2" formControlName="pKl" (input)="editarPKl(i)"
+                    (blur)="salirPKl(i)" />
+                  @if (pKlEditadoAMano(i)) {
+                  @if (esEditable) {
+                  <button mat-icon-button matSuffix type="button" (click)="restaurarPKlCalculado(i)"
+                    matTooltip="Volver al P/KL calculado">
+                    <mat-icon>restart_alt</mat-icon>
+                  </button>
+                  }
+                  <mat-hint>Editado a mano · calculado: {{ pKlCalculado(i) }}</mat-hint>
+                  } @else if (esCodificacionAc() && esEditable) {
+                  <mat-hint>Calculado; se puede teclear</mat-hint>
+                  }
                 </mat-form-field>
 
                 @if (filaUsaEscalaPrecio(i) && filaSinTablaPrecioVigente(i)) {

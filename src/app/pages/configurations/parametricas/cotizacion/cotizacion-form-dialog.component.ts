@@ -34,7 +34,12 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
 
 import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
-import { Cotizacion, FiltrosCotizacion, Mineral } from '../models/parametricas.models';
+import {
+  Cotizacion,
+  FiltrosCotizacion,
+  Mineral,
+  fechaMinimaPrecios,
+} from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
 import { ParametricaDialogShellComponent } from '../shared/parametrica-dialog-shell.component';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -142,17 +147,13 @@ export class CotizacionFormDialogComponent implements OnInit {
     return !!this.cotizacionEditando;
   }
 
-  /** Hoy a las 00:00 (hora local). Al editar es el mínimo de fechaVigenciaFinal
-   *  (el back solo edita cotizaciones vigentes y rechaza fechas pasadas). Al
-   *  crear se admiten fechas pasadas para migrar el registro manual. */
+  /** Hoy a las 00:00 (hora local): tope del "desde" al crear. Por ahora
+   *  (migración) no se controlan vigencias: se admiten fechas pasadas y se
+   *  puede editar cualquier cotización. */
   readonly fechaMinima = this.obtenerFechaHoyLocal();
 
-  private validarFechaNoAnteriorAHoy = (
-    control: AbstractControl,
-  ): ValidationErrors | null => {
-    if (!control.value || !this.modoEdicion) return null;
-    return control.value < this.fechaMinima ? { fechaPasada: true } : null;
-  };
+  /** 01/10/2026: no se registran cotizaciones anteriores. */
+  readonly fechaInicioPrecios = fechaMinimaPrecios();
 
   /** Al crear, el "desde" del rango es obligatorio y no puede ser posterior a
    *  hoy (hoy = rige desde que se crea; un día anterior = cotización pasada).
@@ -162,6 +163,7 @@ export class CotizacionFormDialogComponent implements OnInit {
   ): ValidationErrors | null => {
     if (this.modoEdicion) return null;
     if (!control.value) return { required: true };
+    if (control.value < this.fechaInicioPrecios) return { antesDeOctubre: true };
     return control.value > this.fechaMinima ? { desdeFutura: true } : null;
   };
 
@@ -171,10 +173,7 @@ export class CotizacionFormDialogComponent implements OnInit {
       null as number | null,
       [Validators.required, Validators.min(0), this.validarMaxDecimales(5)],
     ],
-    fechaVigenciaFinal: [
-      null as Date | null,
-      [Validators.required, this.validarFechaNoAnteriorAHoy],
-    ],
+    fechaVigenciaFinal: [null as Date | null, [Validators.required]],
     // Solo al crear: inicio del rango "Vigencia (desde – hasta)".
     fechaVigenciaInicial: [null as Date | null, [this.validarDesde]],
   });
@@ -198,6 +197,8 @@ export class CotizacionFormDialogComponent implements OnInit {
       return 'El "desde" no puede ser posterior al "hasta"';
     if (desde.hasError('desdeFutura'))
       return 'El "desde" no puede ser posterior a hoy';
+    if (desde.hasError('antesDeOctubre'))
+      return 'La cotización debe ser del 01/10/2026 en adelante';
     return null;
   }
 

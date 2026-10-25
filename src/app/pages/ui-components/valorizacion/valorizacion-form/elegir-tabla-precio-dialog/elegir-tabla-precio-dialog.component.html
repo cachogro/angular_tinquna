@@ -1,0 +1,63 @@
+<h2 mat-dialog-title>Tablas de precio de {{ data.mineral }}</h2>
+
+<mat-dialog-content>
+  <p class="elegir-cotizacion__nota">
+    Elige con qué tabla de escala de precio se valoriza este mineral. Por defecto se usa la de la fecha de recepción
+    @if (data.fechaRecepcion) {
+    (<strong>{{ fecha(data.fechaRecepcion) }}</strong>)
+    }: la más reciente registrada hasta ese día. Puedes usar la actual o cualquier otra.
+  </p>
+
+  @if (cargando()) {
+  <div class="elegir-cotizacion__cargando">
+    <mat-spinner diameter="28"></mat-spinner>
+    <span>Cargando tablas...</span>
+  </div>
+  } @else if (error()) {
+  <p class="elegir-cotizacion__vacio">No se pudieron cargar las tablas del mineral.</p>
+  } @else if (tablas().length === 0) {
+  <p class="elegir-cotizacion__vacio">Este mineral todavía no tiene tablas de precio registradas.</p>
+  } @else {
+  <div class="elegir-cotizacion__tabla-wrap">
+    <table class="elegir-cotizacion__tabla">
+      <thead>
+        <tr>
+          <th>Desde</th>
+          <th class="elegir-cotizacion__num">Tramos</th>
+          <th></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of tablas(); track t.dia) {
+        <tr [class.elegir-cotizacion__fila--en-uso]="enUso(t)">
+          <td><strong>{{ fecha(t.dia) }}</strong></td>
+          <td class="elegir-cotizacion__num">{{ t.tramos }}</td>
+          <td>
+            @if (deLaRecepcion(t)) {
+            <span class="elegir-cotizacion__estado elegir-cotizacion__estado--recepcion"
+              matTooltip="La más reciente registrada hasta la fecha de recepción (la que se usa por defecto)">De la recepción</span>
+            }
+            @if (esActual(t)) {
+            <span class="elegir-cotizacion__estado elegir-cotizacion__estado--vigente"
+              matTooltip="La última tabla registrada del mineral">Actual</span>
+            }
+          </td>
+          <td class="elegir-cotizacion__accion">
+            @if (enUso(t)) {
+            <span class="elegir-cotizacion__en-uso"><mat-icon inline>check_circle</mat-icon> En uso</span>
+            } @else {
+            <button mat-stroked-button color="primary" type="button" (click)="elegir(t)">Usar esta</button>
+            }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-flat-button color="primary" (click)="cerrar()">Cerrar</button>
+</mat-dialog-actions>

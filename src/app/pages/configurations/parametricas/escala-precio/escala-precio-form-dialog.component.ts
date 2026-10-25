@@ -34,6 +34,7 @@ import {
   EscalaPrecio,
   FilaEscalaPrecioRequest,
   Mineral,
+  fechaMinimaPrecios,
 } from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -110,17 +111,21 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
     'acciones',
   ];
 
-  /** Hoy a las 00:00 (hora local): mínimo de los datepicker de vigencia. */
+  /** Hoy a las 00:00 (hora local): máximo del filtro "Ver tabla vigente en
+   *  fecha". La vigencia de una tabla nueva admite fechas pasadas (cargar
+   *  la escala que regía antes, para valorizar recepciones de esos días). */
   readonly fechaMinima = this.obtenerFechaHoyLocal();
+
+  /** 01/10/2026: no se registran tablas anteriores. */
+  readonly fechaInicioPrecios = fechaMinimaPrecios();
 
   /** Filtro de historial de la "Tabla vigente": vacío = tabla vigente ahora
    *  mismo; con fecha = la tabla que regía ese día. No forma parte de
    *  `form` porque es solo de consulta, no se manda en ningún guardado. */
   readonly fechaConsultaControl = new FormControl<Date | null>(null);
 
-  /** true mientras se está viendo una tabla histórica (con fecha filtrada):
-   *  en ese modo la edición inline se deshabilita, porque el back solo deja
-   *  modificar tramos que siguen vigentes ahora mismo. */
+  /** true mientras se está viendo la tabla de otra fecha (con fecha
+   *  filtrada). Por ahora (migración) también se puede corregir. */
   get modoHistorico(): boolean {
     return !!this.fechaConsultaControl.value;
   }
@@ -186,12 +191,28 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
     });
   }
 
-  /** Fila de la tabla de estaño: la ley también la teclea el usuario. */
+  /** Fila de la tabla de estaño: la ley también la teclea el usuario. El
+   *  USD/Punto del estaño va en miles (ej. 2097 → 20 Bs/Kg): un valor menor
+   *  a 100 es casi seguro el Bs/Kg tecleado en la
+   *  columna equivocada, y daría 0 Bs/Kg. */
   private crearFilaEstano(): FormGroup {
     return this.fb.group({
       ley: [null as number | null, [Validators.min(0)]],
-      precioPunto: [null as number | null, [Validators.min(0)]],
+      precioPunto: [
+        null as number | null,
+        [Validators.min(EscalaPrecioFormDialogComponent.USD_PUNTO_MINIMO_ESTANO)],
+      ],
     });
+  }
+
+  static readonly USD_PUNTO_MINIMO_ESTANO = 100;
+
+  /** true si alguna fila de estaño tiene un USD/Punto con forma de Bs/Kg. */
+  get hayUsdPuntoEstanoBajo(): boolean {
+    return (
+      this.esEstano &&
+      this.filas.controls.some((f) => f.get('precioPunto')?.hasError('min'))
+    );
   }
 
   /** Reconstruye `filas` para que tenga exactamente una fila por cada ley
@@ -273,6 +294,7 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
     return (group: AbstractControl): ValidationErrors | null => {
       const inicial = group.get('fechaVigenciaInicial')?.value;
       const final = group.get('fechaVigenciaFinal')?.value;
+      if (inicial && inicial < fechaMinimaPrecios()) return { antesDeOctubre: true };
       if (!inicial || !final) return null;
       return final > inicial ? null : { vigenciaInvalida: true };
     };
@@ -388,7 +410,9 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
     const dialogRef = this.dialog.open(ConfirmDialogComponent, {
       data: {
         title: 'Registrar tabla de escala de precio',
-        message: `¿Confirmas registrar ${cantidad} tramo(s) de ley para "${mineral?.descripcion ?? ''}"?`,
+        message:
+          `¿Confirmas registrar ${cantidad} tramo(s) de ley para "${mineral?.descripcion ?? ''}" desde el ${this.fechaCorta(this.form.get('fechaVigenciaInicial')?.value)}?` +
+          ' Se aplica a las recepciones desde ese día hasta que se registre una tabla posterior. Si ya hay una tabla que empieza ese mismo día, se reemplaza completa (se da de baja).',
         confirmLabel: 'Registrar',
         cancelLabel: 'Cancelar',
         tone: 'default',
@@ -498,9 +522,6 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
   edicion = { precioPunto: 0 };
 
   editarFila(fila: EscalaPrecio): void {
-    // Una tabla histórica es de solo lectura: el back solo deja modificar
-    // tramos que siguen vigentes ahora mismo.
-    if (this.modoHistorico) return;
     this.filaEditandoId = fila.id;
     this.edicion = { precioPunto: fila.precioPunto };
   }
@@ -538,6 +559,9 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
             duration: 3000,
           });
           this.filaEditandoId = null;
+          // El servicio recarga la tabla de hoy: si se corrigió la de otra
+          // fecha, se vuelve a mostrar esa.
+          if (this.modoHistorico) this.recargarTablaVigente();
         },
         error: (err) => {
           this.snackBar.open(
@@ -571,6 +595,11 @@ export class EscalaPrecioFormDialogComponent implements OnInit {
 
   /** El back espera timestamps ISO con offset de Bolivia (-04:00) para que
    *  el día calendario no se corra al guardarse en UTC. */
+  /** "dd/mm/aaaa" de una fecha del datepicker (para los mensajes). */
+  private fechaCorta(fecha: Date | null | undefined): string {
+    return fecha ? fecha.toLocaleDateString('es-BO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  }
+
   private fechaInicioISO(fecha: string): string {
     return `${fecha}T00:00:00.000-04:00`;
   }

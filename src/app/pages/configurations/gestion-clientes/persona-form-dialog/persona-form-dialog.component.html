@@ -41,6 +41,17 @@
         <mat-hint>Opcional: si el cliente no pertenece a ningún actor productivo, deja este campo vacío</mat-hint>
       </mat-form-field>
 
+      @if (puedeKardexEnActor) {
+      <div class="persona-form__full persona-form__kardex-actor">
+        <mat-checkbox formControlName="kardexEnActor">
+          Entrega a nombre de {{ displayActor(f.actorProductivoMinero.value) }} (sin kardex propio)
+        </mat-checkbox>
+        <small>
+          Su nombre queda en la recepción, pero no se le abre kardex: anticipos y pagos se cargan al kardex del actor.
+        </small>
+      </div>
+      }
+
       @if (esRegistroPersonalEmpresa()) {
       <p class="persona-form__full persona-form__aviso">
         <mat-icon>badge</mat-icon>
