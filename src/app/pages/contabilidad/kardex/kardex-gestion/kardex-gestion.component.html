@@ -84,7 +84,15 @@
     <div class="kx-tiles">
       <div class="kx-tile">
         <small>Saldo inicial</small>
-        <strong>Bs {{ num(ka.saldoInicial) | number:'1.2-2' }}</strong>
+        <strong class="kx-tile__editable">
+          Bs {{ num(ka.saldoInicial) | number:'1.2-2' }}
+          @if (puedeEditarSaldoInicial(ka)) {
+          <button mat-icon-button class="kx-tile__btn" matTooltip="Modificar saldo de apertura"
+            [disabled]="guardando()" (click)="editarSaldoInicial(ka)">
+            <mat-icon>edit</mat-icon>
+          </button>
+          }
+        </strong>
       </div>
       <div class="kx-tile kx-tile--destacado">
         <small>Total anticipos por cobrar (saldo actual)</small>
@@ -328,6 +336,12 @@
             @if (soportaIntereses && k.interes) {
             <button mat-icon-button matTooltip="Intereses por mora" (click)="abrirIntereses(k)">
               <mat-icon>percent</mat-icon>
+            </button>
+            }
+            @if (puedeEditarSaldoInicial(k)) {
+            <button mat-icon-button matTooltip="Modificar saldo de apertura" [disabled]="guardando()"
+              (click)="editarSaldoInicial(k)">
+              <mat-icon>edit</mat-icon>
             </button>
             }
             @if (k.estado === 'ABIERTO') {

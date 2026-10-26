@@ -40,6 +40,10 @@ import {
   CerrarKardexDialogComponent,
   CerrarKardexDialogData,
 } from '../cerrar-kardex-dialog/cerrar-kardex-dialog.component';
+import {
+  SaldoInicialKardexDialogComponent,
+  SaldoInicialKardexDialogData,
+} from '../saldo-inicial-kardex-dialog/saldo-inicial-kardex-dialog.component';
 import { formatFechaIso } from '../../components/personal-interno.util';
 import {
   KardexInteresDialogComponent,
@@ -497,6 +501,45 @@ export class KardexGestionComponent implements OnInit {
             this.guardando.set(false);
             this.snackBar.open(
               err?.error?.message ?? 'No se pudo cerrar el kardex',
+              'Cerrar',
+              { duration: 5000 },
+            );
+          },
+        });
+      });
+  }
+
+  /** Solo el N°1 (vigente) tiene saldo de apertura propio; los siguientes
+   *  arrastran el cierre del anterior. */
+  puedeEditarSaldoInicial(k: Kardex): boolean {
+    return k.numero === 1 && k.activo !== false;
+  }
+
+  editarSaldoInicial(k: Kardex): void {
+    const data: SaldoInicialKardexDialogData = {
+      kardex: k,
+      posteriores: this.registros().filter((r) => r.numero > 1).length,
+    };
+    this.dialog
+      .open(SaldoInicialKardexDialogComponent, { data, autoFocus: false })
+      .afterClosed()
+      .subscribe((saldoInicial?: number) => {
+        if (saldoInicial == null) return;
+        this.guardando.set(true);
+        this.kardexService.modificarSaldoInicial(k.id, saldoInicial).subscribe({
+          next: () => {
+            this.guardando.set(false);
+            this.snackBar.open(
+              `Saldo de apertura de ${k.codigo} actualizado y kardex recalculado`,
+              'Cerrar',
+              { duration: 4000 },
+            );
+            this.cargar();
+          },
+          error: (err) => {
+            this.guardando.set(false);
+            this.snackBar.open(
+              err?.error?.message ?? 'No se pudo modificar el saldo de apertura',
               'Cerrar',
               { duration: 5000 },
             );

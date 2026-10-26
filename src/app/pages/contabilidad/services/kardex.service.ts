@@ -61,6 +61,14 @@ export class KardexService {
     );
   }
 
+  /** Corrige el saldo de apertura del N°1; el back recalcula las líneas y,
+   *  en cadena, el cierre y la apertura de los N° siguientes. */
+  modificarSaldoInicial(id: string, saldoInicial: number): Observable<Kardex> {
+    return this.http.patch<Kardex>(`${this.baseUrl}/${id}/saldo-inicial`, {
+      saldoInicial,
+    });
+  }
+
   /** Reabre; borra el N°+1 si no tuvo movimientos. */
   reabrir(id: string): Observable<Kardex> {
     return this.http.patch<Kardex>(`${this.baseUrl}/${id}/reabrir`, {});

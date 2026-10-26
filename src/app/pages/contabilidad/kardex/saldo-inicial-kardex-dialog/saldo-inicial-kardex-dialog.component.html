@@ -1,0 +1,31 @@
+<div class="si-dialog">
+  <div class="si-dialog__icon">
+    <mat-icon>edit</mat-icon>
+  </div>
+  <h2 mat-dialog-title>Modificar saldo de apertura</h2>
+  <mat-dialog-content>
+    <p class="si-dialog__mensaje">
+      Kardex {{ data.kardex.codigo }} (N°1). Saldo inicial actual: <strong>Bs {{ actual.toFixed(2) }}</strong>.
+      Al guardarlo se recalcula el saldo de todas sus líneas
+      @if (data.posteriores > 0) {
+      y, en cadena, el saldo de cierre y de apertura de los {{ data.posteriores }} kardex siguientes (N°2 en adelante)
+      }.
+    </p>
+
+    <mat-form-field appearance="outline" class="si-dialog__monto">
+      <mat-label>Nuevo saldo inicial (Bs)</mat-label>
+      <input matInput appMonto="2" min="0" class="si-dialog__num" [formControl]="saldo" (keydown.enter)="confirmar()" />
+      @if (saldo.hasError('required') && saldo.touched) {
+      <mat-error>Obligatorio</mat-error>
+      } @else if (saldo.hasError('pattern') && saldo.touched) {
+      <mat-error>Máximo 2 decimales</mat-error>
+      } @else if (saldo.hasError('min') && saldo.touched) {
+      <mat-error>No puede ser negativo</mat-error>
+      }
+    </mat-form-field>
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button mat-stroked-button mat-dialog-close>Cancelar</button>
+    <button mat-flat-button color="primary" (click)="confirmar()">Guardar y recalcular</button>
+  </mat-dialog-actions>
+</div>

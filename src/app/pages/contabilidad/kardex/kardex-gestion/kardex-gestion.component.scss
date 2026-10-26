@@ -99,6 +99,25 @@
   font-size: 16px;
 }
 
+.kx-tile__editable {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kx-tile__btn {
+  --mat-icon-button-state-layer-size: 28px;
+  width: 28px;
+  height: 28px;
+  padding: 2px;
+}
+
+.kx-tile__btn mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
 .kx-tile--destacado {
   background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
 }
