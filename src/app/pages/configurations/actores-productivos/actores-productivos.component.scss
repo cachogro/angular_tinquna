@@ -127,3 +127,37 @@
   top: 0;
   z-index: 10;
 }
+/* Kardex del actor: principal y sus sub-kardex (KA-005-2…) enlazados */
+.kardex-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-primary, #1e88e5);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover .kardex-link__codigo {
+    text-decoration: underline;
+  }
+}
+
+.kardex-link--sub {
+  padding-left: 6px;
+}
+
+.kardex-link__codigo {
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.kardex-link__desc,
+.kardex-link__vacio {
+  opacity: 0.65;
+  font-size: 12px;
+}

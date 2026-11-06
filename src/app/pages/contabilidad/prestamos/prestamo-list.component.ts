@@ -66,7 +66,7 @@ export class PrestamoListComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly columnas = ['fecha', 'numero', 'persona', 'descripcion', 'monto', 'cuota', 'saldo', 'estado', 'usuarioRegistro', 'acciones'];
+  readonly columnas = ['idRegistro', 'fecha', 'numero', 'persona', 'descripcion', 'monto', 'cuota', 'saldo', 'estado', 'usuarioRegistro', 'acciones'];
 
   readonly cargando = signal(true);
   readonly registros = signal<PrestamoPersonal[]>([]);

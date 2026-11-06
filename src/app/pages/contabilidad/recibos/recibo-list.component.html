@@ -158,13 +158,30 @@
               <button mat-icon-button color="primary" matTooltip="Procesar" (click)="procesarBorrador(r)">
                 <mat-icon>fact_check</mat-icon>
               </button>
+              @if (esAdmin()) {
+              <button mat-icon-button matTooltip="Corregir" (click)="corregir(r)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              }
               <button mat-icon-button color="warn" matTooltip="Anular" (click)="anular(r)">
                 <mat-icon>block</mat-icon>
               </button>
               } @else if (r.estado === 'PROCESADO') {
+              @if (esAdmin()) {
+              <button mat-icon-button
+                matTooltip="Corregir (rehace sus movimientos de caja, banco y kardex)" (click)="corregir(r)">
+                <mat-icon>edit</mat-icon>
+              </button>
+              }
               <button mat-icon-button color="warn"
                 matTooltip="Anular y revertir sus movimientos de caja, banco y kardex" (click)="anular(r)">
                 <mat-icon>block</mat-icon>
+              </button>
+              }
+              @if (esAdmin() && numeroReciboManual) {
+              <!-- Migración: poner el N° del talonario físico -->
+              <button mat-icon-button matTooltip="Cambiar N° (talonario físico)" (click)="cambiarNumero(r)">
+                <mat-icon>pin</mat-icon>
               </button>
               }
               <button mat-icon-button matTooltip="PDF" [matMenuTriggerFor]="menuPdf"
@@ -183,6 +200,11 @@
                 <mat-icon>visibility</mat-icon>
               </button>
             </td>
+          </ng-container>
+
+          <ng-container matColumnDef="idRegistro">
+            <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+            <td mat-cell *matCellDef="let r" class="col-id">{{ r.id }}</td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="columnas"></tr>

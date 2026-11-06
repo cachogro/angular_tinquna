@@ -49,6 +49,16 @@ export class AuthService {
     this.roles().includes(RolCodigo.ADMINISTRADOR),
   );
 
+  /** Operador y técnico no ven ni editan el celular / teléfono de asociados,
+   *  actores y clientes compradores (sí el del personal interno). El back
+   *  ya los quita de sus respuestas. */
+  readonly ocultaDatosContacto = computed(
+    () =>
+      !this.isAdmin() &&
+      (this.roles().includes(RolCodigo.OPERADOR) ||
+        this.roles().includes(RolCodigo.TECNICO)),
+  );
+
   readonly permisos = computed<string[]>(() => this._user()?.permisos ?? []);
 
   constructor() {

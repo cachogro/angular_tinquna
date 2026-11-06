@@ -5,6 +5,7 @@ import { Observable, shareReplay } from 'rxjs';
 import { APP_CONFIG } from 'src/app/config';
 import { aHttpParams } from 'src/app/shared/utils/http-params.util';
 import {
+  ActualizarDatosValorizacionRequest,
   ActualizarValorizacionRequest,
   CambiarEstadoValorizacionRequest,
   CrearBorradorValorizacionRequest,
@@ -68,7 +69,7 @@ export class ValorizacionMineralService {
    * vía el endpoint dedicado. Al pasar a VALORIZADO, el backend además marca
    * la recepción de mineral asociada como TRANZADO. El backend responde 400
    * si la valorización no está activa, la recepción ya fue tranzada, no
-   * tiene totalValorLiquidoVentaBolivianos > 0, o no tiene detalle de mineral registrado.
+   * tiene liquidoPagableBs > 0, o no tiene detalle de mineral registrado.
    */
   cambiarEstadoValorizacion(
     id: string,
@@ -78,6 +79,21 @@ export class ValorizacionMineralService {
     return this.http.patch<ValorizacionMineral>(
       `${this.baseUrl}/valorizacion_mineral/${id}/estado`,
       body,
+    );
+  }
+
+  /**
+   * Corrige los datos de fondo (fecha de la transacción, observaciones) sin
+   * tocar el cálculo. Funciona también con la valorización ya VALORIZADA
+   * solo durante la migración (el back responde 400 si no está habilitado).
+   */
+  actualizarDatos(
+    id: string,
+    data: ActualizarDatosValorizacionRequest,
+  ): Observable<ValorizacionMineral> {
+    return this.http.patch<ValorizacionMineral>(
+      `${this.baseUrl}/valorizacion_mineral/${id}/datos`,
+      data,
     );
   }
 

@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import {
   AbstractControl,
   FormArray,
@@ -33,6 +33,7 @@ import {
   EntidadFinanciera,
   GuardarCuentaFinancieraRequest,
   MonedaCuentaBancaria,
+  PlanCuentas,
   etiquetaMonedaCuenta,
 } from '../models/parametricas.models';
 import { ParametricasService } from '../../services/parametricas.service';
@@ -59,6 +60,7 @@ interface FilaCuentaRaw {
   saldoInicial: number | null;
   fechaSaldoInicial: string | null;
   manejaCheques: boolean;
+  idPlanCuentas: number | null;
   // Lo que ya está guardado en el back: recién ahí se pueden cargar talonarios.
   chequesGuardado: boolean;
 }
@@ -122,8 +124,14 @@ export class EntidadFinancieraFormDialogComponent implements OnInit {
     return this.form.get('cuentas') as FormArray;
   }
 
+  /** Cuentas contables de disponible (grupo 1101) para asignar a la cuenta bancaria. */
+  readonly cuentasDisponible = signal<PlanCuentas[]>([]);
+
   ngOnInit(): void {
     this.recargarTabla();
+    this.parametricasService.obtenerCuentasPlan().subscribe((lista) =>
+      this.cuentasDisponible.set(lista.filter((c) => c.codigo.startsWith('1101'))),
+    );
 
     this.registrarSaneador(this.form.get('nombre')!, (v) =>
       v.toUpperCase().replace(CARACTERES_INVALIDOS_NOMBRE, ''),
@@ -157,6 +165,7 @@ export class EntidadFinancieraFormDialogComponent implements OnInit {
       ],
       fechaSaldoInicial: [cuenta?.fechaSaldoInicial ?? null],
       manejaCheques: [cuenta?.manejaCheques ?? false],
+      idPlanCuentas: [cuenta?.idPlanCuentas ?? null as number | null],
       chequesGuardado: [cuenta?.manejaCheques ?? false],
     });
     this.registrarSaneador(fila.get('numeroCuenta')!, (v) =>
@@ -313,6 +322,7 @@ export class EntidadFinancieraFormDialogComponent implements OnInit {
           ? { fechaSaldoInicial: c.fechaSaldoInicial }
           : {}),
         manejaCheques: !!c.manejaCheques,
+        idPlanCuentas: c.idPlanCuentas ?? null,
       }));
 
     this.parametricasService

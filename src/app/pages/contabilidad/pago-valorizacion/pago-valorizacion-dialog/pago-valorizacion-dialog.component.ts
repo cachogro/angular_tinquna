@@ -76,6 +76,8 @@ interface OpcionKardex {
   /** Id del dueño (persona, actor o cliente), que es lo que pide el back. */
   idDueno: string;
   idKardex: string;
+  /** true = sub-kardex del titular (KA-005-2…). */
+  sub: boolean;
   label: string;
   buscar: string;
 }
@@ -199,11 +201,15 @@ export class PagoValorizacionDialogComponent implements OnInit {
         : 'Persona';
     }
     if (!idDueno) return null;
-    const label = `${k.codigo} · ${nombre}`;
+    // Sub-kardex con su descripción: "KA-005-2 · TOQA KASA R.L. · COMPRA DE CAMIÓN".
+    const label = k.subKardex
+      ? `${k.codigo} · ${nombre} · ${k.descripcion || 'sub-kardex'}`
+      : `${k.codigo} · ${nombre}`;
     return {
       destino,
       idDueno: String(idDueno),
       idKardex: String(k.id),
+      sub: !!k.subKardex,
       label,
       buscar: label.toLowerCase(),
     };
@@ -216,12 +222,14 @@ export class PagoValorizacionDialogComponent implements OnInit {
     const delAnticipo = prep.anticipoEnKardex[0]?.idKardex;
     const propuesto =
       lista.find((o) => o.idKardex === String(delAnticipo)) ??
+      // El principal del proveedor, no un sub-kardex.
       lista.find(
         (o) =>
-          (o.destino === 'PERSONAL' &&
+          !o.sub &&
+          ((o.destino === 'PERSONAL' &&
             o.idDueno === String(prep.proveedor.idPersona ?? '')) ||
-          (o.destino === 'ACTOR' &&
-            o.idDueno === String(prep.proveedor.idActorProductivoMinero ?? '')),
+            (o.destino === 'ACTOR' &&
+              o.idDueno === String(prep.proveedor.idActorProductivoMinero ?? ''))),
       );
     if (propuesto) this.kardexOtros.setValue(propuesto);
   }
@@ -289,6 +297,10 @@ export class PagoValorizacionDialogComponent implements OnInit {
         return 'Descuento de anticipo';
       case 'OTROS_ANTICIPOS':
         return 'Descuento de otros anticipos';
+      case 'VALORIZACION':
+        return 'Valorización de minerales';
+      case 'CANCELADO':
+        return 'Se canceló';
       default:
         return 'Abono a kardex';
     }
@@ -356,12 +368,13 @@ export class PagoValorizacionDialogComponent implements OnInit {
 
   private destinoDe(o: OpcionKardex): KardexDestinoRequest {
     switch (o.destino) {
+      // idKardex: el kardex elegido de la lista (principal o sub-kardex).
       case 'ACTOR':
-        return { destino: 'ACTOR', idActorProductivoMinero: o.idDueno };
+        return { destino: 'ACTOR', idActorProductivoMinero: o.idDueno, idKardex: o.idKardex };
       case 'CLIENTE':
-        return { destino: 'CLIENTE', idCliente: o.idDueno };
+        return { destino: 'CLIENTE', idCliente: o.idDueno, idKardex: o.idKardex };
       default:
-        return { destino: 'PERSONAL', idPersona: o.idDueno };
+        return { destino: 'PERSONAL', idPersona: o.idDueno, idKardex: o.idKardex };
     }
   }
 

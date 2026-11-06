@@ -42,6 +42,7 @@ import { ParametricasService } from '../../services/parametricas.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { AuthService } from 'src/app/core/auth/services/auth.service';
 export interface ClienteFormDialogData {
   cliente?: Cliente;
 }
@@ -109,6 +110,9 @@ export class ClienteFormDialogComponent implements OnInit {
   private readonly dialogRef = inject(MatDialogRef<ClienteFormDialogComponent>);
   private readonly data =
     inject<ClienteFormDialogData>(MAT_DIALOG_DATA, { optional: true }) ?? {};
+
+  /** Operador y técnico no ven ni cargan el teléfono del cliente. */
+  readonly ocultaTelefono = inject(AuthService).ocultaDatosContacto();
 
   guardando = false;
 
@@ -378,7 +382,7 @@ export class ClienteFormDialogComponent implements OnInit {
         id: this.clienteEditando?.id,
         nombre,
         direccion: direccion.trim(),
-        telefono: telefono?.trim() || undefined,
+        telefono: this.ocultaTelefono ? undefined : telefono?.trim() || undefined,
         idMunicipio: idMunicipio ?? undefined,
         // "Sin tipo" es una elección consciente del usuario, pero al back se
         // le manda vacío (ahí es opcional de verdad).

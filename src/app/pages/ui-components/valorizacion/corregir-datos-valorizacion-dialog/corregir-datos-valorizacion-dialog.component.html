@@ -1,0 +1,42 @@
+<div class="tema-configuracion">
+  <app-parametrica-dialog-shell [titulo]="'Corregir datos — Lote ' + lote">
+
+    <p class="cdv-aviso">
+      Solo datos que no cambian el cálculo. Pesos, leyes, cotizaciones, aportes y totales quedan como están.
+      Disponible durante la migración.
+    </p>
+    <p class="cdv-dato">Fecha de recepción: <strong>{{ fechaEntrega }}</strong></p>
+
+    <form [formGroup]="form" (ngSubmit)="guardar()" class="cdv-form">
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha de transacción</mat-label>
+        <input matInput [matDatepicker]="pickerFecha" formControlName="fechaValorizacion"
+          [min]="minima" [max]="hoy" />
+        <mat-datepicker-toggle matSuffix [for]="pickerFecha"></mat-datepicker-toggle>
+        <mat-datepicker #pickerFecha></mat-datepicker>
+        @if (f.fechaValorizacion.hasError('required') && f.fechaValorizacion.touched) {
+        <mat-error>La fecha es obligatoria</mat-error>
+        } @else if (f.fechaValorizacion.hasError('matDatepickerMin')) {
+        <mat-error>No puede ser anterior a la fecha de recepción</mat-error>
+        } @else if (f.fechaValorizacion.hasError('matDatepickerMax')) {
+        <mat-error>No puede ser posterior a hoy</mat-error>
+        } @else {
+        <mat-hint>La del talonario manual</mat-hint>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Observaciones</mat-label>
+        <textarea matInput formControlName="observaciones" rows="2" maxlength="255"></textarea>
+        <mat-hint align="end">{{ f.observaciones.value.length }}/255</mat-hint>
+      </mat-form-field>
+    </form>
+
+    <div class="cdv-acciones">
+      <button mat-stroked-button type="button" (click)="cancelar()" [disabled]="guardando">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando">
+        {{ guardando ? 'Guardando...' : 'Guardar' }}
+      </button>
+    </div>
+  </app-parametrica-dialog-shell>
+</div>

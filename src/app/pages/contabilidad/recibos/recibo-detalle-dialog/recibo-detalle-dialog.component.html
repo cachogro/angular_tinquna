@@ -60,7 +60,7 @@
   </div>
   } @else if (r.cuentaBancaria || r.nroComprobante) {
   <p class="rd-tipo-mov">
-    <strong>Comprobante:</strong>
+    <strong>N° comprobante / transacción:</strong>
     @if (r.cuentaBancaria) { {{ nombreCuenta(r) }} · }
     N° {{ r.nroComprobante || '—' }}
   </p>
@@ -77,7 +77,7 @@
         <th mat-header-cell *matHeaderCellDef>Destino</th>
         <td mat-cell *matCellDef="let d">
           <span class="rd-chip" [class.rd-chip--efectivo]="d.destino === 'EFECTIVO'">
-            {{ d.destino === 'PERSONAL' ? 'Persona' : d.destino === 'ACTOR' ? 'Actor' : d.destino === 'CLIENTE' ? 'Cliente' : 'Efectivo' }}
+            {{ d.destino === 'PERSONAL' ? 'Persona' : d.destino === 'ACTOR' ? 'Actor' : d.destino === 'CLIENTE' ? 'Cliente' : d.destino === 'LABORATORIO' ? 'Laboratorio' : d.destino === 'INVERSION' ? 'Inversión' : 'Efectivo' }}
           </span>
         </td>
       </ng-container>

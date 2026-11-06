@@ -49,6 +49,8 @@ import { PlanillaFirmasDialogComponent } from './planilla-firmas-dialog/planilla
 import { ETIQUETA_TIPO_BOLETA, TipoBoletaPago } from '../models/planilla.models';
 import { MatMenuModule } from '@angular/material/menu';
 
+import { PagoComplementarioDialogComponent } from './pago-complementario-dialog/pago-complementario-dialog.component';
+
 @Component({
   selector: 'app-boleta-list',
   standalone: true,
@@ -83,7 +85,7 @@ export class BoletaListComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly columnas = ['fechaPago', 'numero', 'tipo', 'persona', 'periodo', 'totalGanado', 'descPrestamos', 'montoPagado', 'estado', 'acciones'];
+  readonly columnas = ['idRegistro', 'fechaPago', 'numero', 'tipo', 'persona', 'periodo', 'totalGanado', 'descPrestamos', 'montoPagado', 'estado', 'acciones'];
 
   readonly cargando = signal(true);
   readonly registros = signal<BoletaPago[]>([]);
@@ -196,6 +198,21 @@ export class BoletaListComponent implements OnInit {
     const data: BoletaEspecialDialogData = { tipo, idPersona: this.personaFiltro() };
     this.dialog
       .open(BoletaEspecialDialogComponent, { data, width: '900px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .subscribe((r) => {
+        if (r) this.reiniciar();
+      });
+  }
+
+  /** Horas extra, dominicales u otro ingreso de un periodo ya pagado (recibo propio). */
+  nuevoComplementario(): void {
+    this.dialog
+      .open(PagoComplementarioDialogComponent, {
+        data: { idPersona: this.personaFiltro() },
+        width: '820px',
+        maxWidth: '95vw',
+        autoFocus: false,
+      })
       .afterClosed()
       .subscribe((r) => {
         if (r) this.reiniciar();

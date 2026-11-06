@@ -36,6 +36,30 @@ export function formatNumeroConMiles(
 }
 
 /**
+ * Efectivo y depósitos en Bs: no existen monedas de menos de 10 centavos, así
+ * que el banco y la caja trabajan en décimos. Redondeo común al décimo más
+ * cercano (el 5 sube): 100.37 → 100.4 · 100.34 → 100.3 · 100.35 → 100.4.
+ */
+export function redondearADecimos(monto: number): number {
+  const signo = monto < 0 ? -1 : 1;
+  return (signo * Math.round(Math.abs(monto) * 10 + 1e-9)) / 10;
+}
+
+/** Formas de pago que mueven billetes y monedas: se redondean a décimos. */
+const CODIGOS_EFECTIVO = new Set(['EFECTIVO', 'DEPOSITO']);
+
+/**
+ * true si la forma de pago es efectivo o depósito (por código o nombre). Las
+ * transferencias, QR y cheques conservan los centavos exactos.
+ */
+export function esFormaEnEfectivo(
+  forma?: { codigo?: string | null; nombre?: string | null } | null,
+): boolean {
+  const codigo = (forma?.codigo ?? forma?.nombre ?? '').toUpperCase().trim();
+  return CODIGOS_EFECTIVO.has(codigo);
+}
+
+/**
  * Validador para montos que van al backend como numeric(16,2): número con
  * punto decimal, sin separador de miles y hasta 2 decimales. El signo lo
  * controla cada formulario con Validators.min. Error: `pattern`.

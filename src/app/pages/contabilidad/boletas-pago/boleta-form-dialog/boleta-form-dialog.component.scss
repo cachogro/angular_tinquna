@@ -308,3 +308,37 @@ h3 {
 .bf-pendiente {
   color: var(--tk-rojo, #c62828);
 }
+
+.bf-anticipo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  mat-form-field {
+    width: 220px;
+  }
+}
+
+/* Casillas de ingresos poco frecuentes (horas extra, dominicales, otros). */
+.bf-extras {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0 8px;
+  margin: 4px 0 8px;
+
+  // Checks compactos (Material 21: tokens --mat-checkbox-*) para que los
+  // tres entren siempre en una fila de la columna.
+  mat-checkbox {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    --mat-checkbox-state-layer-size: 28px;
+    --mat-checkbox-label-text-size: 13px;
+  }
+}
+
+.bf-sin-ley {
+  margin-top: 8px;
+  opacity: 0.7;
+}

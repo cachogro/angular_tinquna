@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>Entregar fondo a rendir cuentas_333333</h2>
+<h2 mat-dialog-title>Entregar fondo a rendir cuentas</h2>
 
 <mat-dialog-content>
   @if (cargandoCatalogos()) {
@@ -57,6 +57,21 @@
       }
     </div>
 
+    @if (numeroReciboManual) {
+    <!-- Migración: el N° del talonario físico manda -->
+    <div class="fr-form__row2">
+      <mat-form-field appearance="outline">
+        <mat-label>N° de recibo (talonario)</mat-label>
+        <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
+        @if (f.numeroRecibo.invalid) {
+        <mat-error>Número entero mayor a 0</mat-error>
+        } @else {
+        <mat-hint>Vacío = lo asigna el sistema</mat-hint>
+        }
+      </mat-form-field>
+    </div>
+    }
+
     <div class="fr-form__row2">
       <mat-form-field appearance="outline">
         <mat-label>Fecha</mat-label>
@@ -70,7 +85,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }

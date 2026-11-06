@@ -1,3 +1,4 @@
+import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
 // src/app/pages/contabilidad/fondo-rendir/fondo-rendir-form-dialog/fondo-rendir-form-dialog.component.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -42,6 +43,7 @@ import {
   etiquetaMonedaCuenta,
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
+import { APP_CONFIG } from 'src/app/config';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
@@ -119,6 +121,8 @@ export class FondoRendirFormDialogComponent implements OnInit {
     personaDestinatario: new FormControl<PersonaControlValue>(null),
     idActorDestinatario: new FormControl<string | null>(null),
     fecha: new FormControl<Date | null>(null, [Validators.required]),
+    /** Migración: N° del recibo físico (vacío = lo asigna el sistema). */
+    numeroRecibo: new FormControl<number | null>(null, [Validators.min(1), Validators.pattern(/^[0-9]+$/)]),
     concepto: new FormControl('', [
       Validators.required,
       Validators.maxLength(255),
@@ -141,6 +145,9 @@ export class FondoRendirFormDialogComponent implements OnInit {
     fechaLimite: new FormControl<Date | null>(null),
   });
 
+  /** Migración: se teclea el N° del recibo físico. */
+  readonly numeroReciboManual = APP_CONFIG.migracion.reciboNumeroManual;
+
   get f() {
     return this.form.controls;
   }
@@ -151,6 +158,12 @@ export class FondoRendirFormDialogComponent implements OnInit {
 
   /** Formas de pago que no pasan por banco: se entregan de la caja de flujo. */
   private readonly CODIGOS_SIN_BANCO = new Set(['EFECTIVO']);
+
+/** Efectivo o depósito en Bs: el monto se redondea a décimos (no hay
+   *  monedas de menos de 10 centavos). */
+  get redondeaEfectivo(): boolean {
+    return esFormaEnEfectivo(this.formaPagoSeleccionada());
+  }
 
   private formaPagoSeleccionada(): FormaPago | undefined {
     const id = this.f.idFormaPago.value;
@@ -407,6 +420,9 @@ export class FondoRendirFormDialogComponent implements OnInit {
       idPersonaAutorizo: v.idPersonaAutorizo!,
     };
     request.idFormaPago = v.idFormaPago!;
+    if (this.numeroReciboManual && v.numeroRecibo != null && String(v.numeroRecibo).trim() !== '') {
+      request.numeroRecibo = Number(v.numeroRecibo);
+    }
     // Con cuenta bancaria solo se debita la libreta de esa cuenta; sin ella,
     // sale en efectivo de la caja de flujo. Nunca ambas.
     if (this.requiereCuentaBancaria) {

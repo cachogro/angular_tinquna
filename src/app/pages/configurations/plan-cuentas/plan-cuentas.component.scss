@@ -357,6 +357,14 @@ RESPONSIVE: el panel pasa arriba
     }
 }
 
+@media (max-width: 1100px) {
+    // Arriba del árbol, el aviso vacío solo empuja la lista hacia abajo.
+    .pc-panel:has(> .panel-vacio:only-child),
+    .panel-vacio {
+        display: none;
+    }
+}
+
 @media (max-width: 700px) {
     .filtro-texto,
     .filtro-clase {

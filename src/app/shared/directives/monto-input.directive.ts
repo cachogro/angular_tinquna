@@ -2,6 +2,8 @@ import {
   Directive,
   ElementRef,
   Input,
+  OnChanges,
+  SimpleChanges,
   booleanAttribute,
   forwardRef,
   inject,
@@ -15,6 +17,7 @@ import {
   Validator,
 } from '@angular/forms';
 import { validarMinMax } from './numero-input.util';
+import { redondearADecimos } from '../utils/numero.util';
 
 /**
  * Input decimal único del sistema (montos, pesos, humedad, leyes, tipo de
@@ -64,7 +67,7 @@ import { validarMinMax } from './numero-input.util';
     '(blur)': 'alSalir()',
   },
 })
-export class MontoInputDirective implements ControlValueAccessor, Validator {
+export class MontoInputDirective implements ControlValueAccessor, Validator, OnChanges {
   private static readonly TECLAS_CONTROL = new Set([
     'Backspace',
     'Delete',
@@ -90,6 +93,10 @@ export class MontoInputDirective implements ControlValueAccessor, Validator {
    *  tipo de input): mismos errores `min` / `max`. */
   @Input() min: string | number | null = null;
   @Input() max: string | number | null = null;
+  /** Efectivo o depósito en Bs: no hay monedas de menos de 10 centavos, así
+   *  que al salir del campo el monto se redondea a décimos (100.37 → 100.4,
+   *  100.34 → 100.3). Ver `redondearADecimos`. */
+  @Input({ transform: booleanAttribute }) aDecimos = false;
 
   private onChange: (valor: number | null) => void = () => {};
   private onTouched: () => void = () => {};
@@ -157,7 +164,26 @@ export class MontoInputDirective implements ControlValueAccessor, Validator {
   }
 
   alSalir(): void {
+    if (this.aDecimos) this.redondear();
     this.onTouched();
+  }
+
+  ngOnChanges(cambios: SimpleChanges): void {
+    // Al pasar a efectivo (o depósito) con un monto ya escrito.
+    if (cambios['aDecimos'] && this.aDecimos && !cambios['aDecimos'].firstChange) {
+      this.redondear();
+    }
+  }
+
+  /** Redondea el valor escrito a décimos y avisa al formulario si cambió. */
+  private redondear(): void {
+    if (this.el.disabled) return;
+    const n = this.aNumero(this.el.value);
+    if (n == null) return;
+    const r = redondearADecimos(n);
+    if (r === n) return;
+    this.el.value = String(r);
+    this.onChange(r);
   }
 
   /** Coma -> punto; solo dígitos, un punto y (si se permite) un "-" inicial;

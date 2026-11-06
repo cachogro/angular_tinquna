@@ -37,11 +37,11 @@ export interface VerValorizacionDialogData {
   pesoBruto: number;
   pesoNeto: number;
   leyesYPrecios: LeyPrecioVisualizacion[];
-  totalValorBrutoBolivianos: number;
+  valorBrutoVentaBs: number;
   anticipo: number;
   otrosAnticipo: number;
   transporte: number;
-  totalValorLiquidoVentaBolivianos: number;
+  liquidoPagableBs: number;
   descuentos: DescuentoVisualizacion[];
   descuentoTotal: number;
   telefonoCliente?: string;
@@ -66,5 +66,10 @@ export class VerValorizacionDialogComponent {
 
   formatNumero(valor: number | string | null | undefined): string {
     return formatNumeroConMiles(valor) || '0';
+  }
+
+  /** VBV sin decimales, como la hoja real (solo presentación). */
+  redondearEntero(valor: number | string | null | undefined): number {
+    return Math.round(Number(valor ?? 0));
   }
 }

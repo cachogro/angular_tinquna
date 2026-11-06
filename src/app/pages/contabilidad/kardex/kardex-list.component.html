@@ -8,6 +8,9 @@
 
   <mat-card-content class="b-t-1">
 
+    <!-- Lo de un laboratorio son pagos por servicios y lo de una inversión es lo
+         invertido: no entran al resumen de deudas. -->
+    @if (pestanas[pestanaIndex].tipo !== 'LABORATORIO' && pestanas[pestanaIndex].tipo !== 'INVERSION') {
     <div class="kl-acciones">
       @if (puedeDescargarExcel()) {
       <button mat-stroked-button color="primary" (click)="descargarResumenDeudas()" [disabled]="descargandoDeudas()"
@@ -26,6 +29,7 @@
         Resumen de deudas (PDF)
       </button>
     </div>
+    }
 
     <mat-tab-group class="kl-tabs" animationDuration="0ms" mat-stretch-tabs="false" [selectedIndex]="pestanaIndex"
       (selectedIndexChange)="onPestanaChange($event)">
@@ -100,7 +104,7 @@
           </ng-container>
 
           <ng-container matColumnDef="destinatario">
-            <th mat-header-cell *matHeaderCellDef>Destinatario</th>
+            <th mat-header-cell *matHeaderCellDef>Titular</th>
             <td mat-cell *matCellDef="let k">
               <span class="kl-truncar" [title]="nombreDestinatario(k)">{{ nombreDestinatario(k) }}</span>
             </td>
@@ -115,15 +119,12 @@
             <th mat-header-cell *matHeaderCellDef>Tipo</th>
             <td mat-cell *matCellDef="let k">
               <span class="kl-chip" [class.kl-chip--personal]="k.tipo === 'PERSONAL'"
-                [class.kl-chip--asociado]="k.tipo === 'ASOCIADO'" [class.kl-chip--cliente]="k.tipo === 'CLIENTE'">
+                [class.kl-chip--asociado]="k.tipo === 'ASOCIADO'" [class.kl-chip--cliente]="k.tipo === 'CLIENTE'"
+                [class.kl-chip--laboratorio]="k.tipo === 'LABORATORIO'"
+                [class.kl-chip--inversion]="k.tipo === 'INVERSION'">
                 {{ etiquetaTipo(k.tipo) }}
               </span>
             </td>
-          </ng-container>
-
-          <ng-container matColumnDef="apertura">
-            <th mat-header-cell *matHeaderCellDef class="col-fecha">Apertura</th>
-            <td mat-cell *matCellDef="let k" class="col-fecha">{{ k.fechaApertura ? fechaFmt(k.fechaApertura) : k.gestion }}</td>
           </ng-container>
 
           <ng-container matColumnDef="descripcion">
@@ -136,47 +137,38 @@
           <ng-container matColumnDef="estado">
             <th mat-header-cell *matHeaderCellDef>Estado</th>
             <td mat-cell *matCellDef="let k">
-              <span class="kl-badge" [class.kl-badge--cerrado]="k.estado === 'CERRADO'">
-                {{ k.estado }}
-              </span>
-              @if (k.activo === false) {
-              <span class="kl-badge kl-badge--baja">BAJA</span>
-              }
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="actividad">
-            <th mat-header-cell *matHeaderCellDef>Actividad</th>
-            <td mat-cell *matCellDef="let k">
-              @if (k.actividad) {
-              <!-- Una sola línea: la fecha ("desde" / "vence") va al lado del
-                   badge en vez de debajo, y el detalle completo en el tooltip. -->
+              <!-- Estado y actividad juntos: CERRADO, ABIERTO, ABIERTO · vence
+                   (7 días o menos) o INACTIVO desde (sin movimientos, no admite
+                   transacciones hasta reactivarlo). Detalle en el tooltip. -->
               <span class="kl-actividad">
-                <span class="kl-badge" [matTooltip]="detalleActividad(k)" [class.kl-badge--inactivo]="esInactivo(k)"
-                  [class.kl-badge--por-vencer]="porVencer(k)">
-                  {{ k.actividad.estado }}
-                </span>
-                @if (esInactivo(k)) {
+                @if (k.estado === 'CERRADO') {
+                <span class="kl-badge kl-badge--cerrado">CERRADO</span>
+                } @else if (esInactivo(k)) {
+                <span class="kl-badge kl-badge--inactivo" [matTooltip]="detalleActividad(k)">INACTIVO</span>
                 <span class="kl-actividad-sub">desde {{ fechaFmt(k.actividad.inactivoDesde) }}</span>
-                } @else if (porVencer(k)) {
+                } @else {
+                <span class="kl-badge" [class.kl-badge--por-vencer]="porVencer(k)"
+                  [matTooltip]="k.actividad ? detalleActividad(k) : ''">{{ k.estado }}</span>
+                @if (porVencer(k)) {
                 <span class="kl-actividad-sub">vence {{ fechaFmt(k.actividad.inactivoDesde) }}</span>
                 }
+                }
+                @if (k.activo === false) {
+                <span class="kl-badge kl-badge--baja">BAJA</span>
+                }
               </span>
-              } @else {
-              <span class="kl-actividad-sub">—</span>
-              }
             </td>
           </ng-container>
 
           <ng-container matColumnDef="saldoInicial">
             <th mat-header-cell *matHeaderCellDef class="kl-num">Saldo inicial</th>
-            <td mat-cell *matCellDef="let k" class="kl-num">{{ num(k.saldoInicial) | number:'1.2-2' }}</td>
+            <td mat-cell *matCellDef="let k" class="kl-num">{{ abs(k.saldoInicial) | number:'1.2-2' }}</td>
           </ng-container>
 
           <ng-container matColumnDef="saldo">
             <th mat-header-cell *matHeaderCellDef class="kl-num">Saldo actual / cierre</th>
             <td mat-cell *matCellDef="let k" class="kl-num">
-              {{ (k.estado === 'ABIERTO' ? num(k.saldoActual) : num(k.saldoCierre)) | number:'1.2-2' }}
+              {{ (k.estado === 'ABIERTO' ? abs(k.saldoActual) : abs(k.saldoCierre)) | number:'1.2-2' }}
               @if (k.interes && k.interes.pendiente > 0) {
               <!-- Intereses por mora devengados: van aparte del saldo. -->
               <span class="kl-actividad-sub"
@@ -190,7 +182,7 @@
           <ng-container matColumnDef="acciones">
             <th mat-header-cell *matHeaderCellDef>Acciones</th>
             <td mat-cell *matCellDef="let k">
-              <button mat-icon-button color="primary" matTooltip="Gestionar kardex" (click)="gestionarKardex(k)">
+              <button mat-icon-button color="primary" [matTooltip]="tooltipVerKardex" (click)="gestionarKardex(k)">
                 <mat-icon>menu_book</mat-icon>
               </button>
               @if (esInactivo(k) && puedeReactivar) {
@@ -204,6 +196,11 @@
               </button>
               }
             </td>
+          </ng-container>
+
+          <ng-container matColumnDef="idRegistro">
+            <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+            <td mat-cell *matCellDef="let k" class="col-id">{{ k.id }}</td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="columnas"></tr>

@@ -22,6 +22,7 @@ import { PERMISO } from 'src/app/core/auth/models/permisos';
 import {
   ESTADOS_OPERACION,
   ESTADO_CANCELADO_ID,
+  ESTADO_REMUESTREO_ID,
   ESTADO_TRANZADO_ID,
   FiltrosRegistroMineral,
   OrdenDireccion,
@@ -50,6 +51,8 @@ import { horaFechaDeIso } from 'src/app/shared/utils/fecha-bolivia.util';
 import { formatNumeroConMiles } from 'src/app/shared/utils/numero.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { RemuestreoDialogComponent } from './remuestreo-dialog/remuestreo-dialog.component';
+import { DatosRemuestreo } from '../models/registro-mineral.models';
 interface OpcionOrden {
   value: string;
   label: string;
@@ -121,8 +124,7 @@ export class RecepcionMineralComponent implements OnInit {
   readonly hoy = ahoraServidor();
 
   readonly displayedColumns = [
-    'id',
-    'operacion',
+    'idRegistro', 'operacion',
     'proveedor',
     'detalle',
     'estado',
@@ -146,7 +148,7 @@ export class RecepcionMineralComponent implements OnInit {
   readonly fechaHastaControl = new FormControl<Date | null>(null);
 
   readonly opcionesOrden: OpcionOrden[] = [
-    // { value: 'id', label: 'ID' }, // se deja de exponer el id: se muestra numeración correlativa
+    { value: 'id', label: 'ID' },
     { value: 'codigoOperacion', label: 'Código de operación' },
     { value: 'fechaRecepcion', label: 'Fecha de recepción' },
     { value: 'numeroDocumento', label: 'N° de documento' },
@@ -298,17 +300,6 @@ export class RecepcionMineralComponent implements OnInit {
     this.reiniciarYcargar();
   }
 
-  /** Numeración correlativa (no el id real, que queda con huecos por bajas):
-   *  el más antiguo es 1 y el más nuevo es `total()`, sin importar en qué
-   *  posición de la página caiga. Se invierte según el sentido del orden
-   *  actual para que ese número no cambie con la fila, sino que se mantenga
-   *  ligado al mismo registro al togglear ascendente/descendente. */
-  numeroFila(i: number): number {
-    const offset = this.pageIndex * this.pageSize + i;
-    return this.orderDirectionControl.value === 'ASC'
-      ? offset + 1
-      : this.total() - offset;
-  }
 
   /** Editable en cualquier estado salvo TRANZADO y CANCELADO: ambos son
    *  terminales (ver TRANSICIONES_VALIDAS), así que la recepción no debe
@@ -436,8 +427,32 @@ export class RecepcionMineralComponent implements OnInit {
       return;
     }
 
+    // REMUESTREO: primero a qué laboratorio va la nueva muestra (queda en el
+    // historial de remuestreos para contar los servicios del laboratorio).
+    if (nuevoEstadoId === ESTADO_REMUESTREO_ID) {
+      this.dialog
+        .open(RemuestreoDialogComponent, {
+          data: registro,
+          width: '520px',
+          maxWidth: '95vw',
+          autoFocus: false,
+        })
+        .afterClosed()
+        .subscribe((datos?: DatosRemuestreo) => {
+          if (datos) this.aplicarCambioEstado(registro, nuevoEstadoId, datos);
+        });
+      return;
+    }
+    this.aplicarCambioEstado(registro, nuevoEstadoId);
+  }
+
+  private aplicarCambioEstado(
+    registro: RegistroMineral,
+    nuevoEstadoId: number,
+    remuestreo?: DatosRemuestreo,
+  ): void {
     this.registroMineralService
-      .cambiarEstado(registro.id, nuevoEstadoId)
+      .cambiarEstado(registro.id, nuevoEstadoId, remuestreo)
       .subscribe({
         next: (actualizado) => {
           this.registros.update((lista) =>

@@ -25,6 +25,19 @@ h2[mat-dialog-title] {
   color: rgb(var(--tk-ink, 0 0 0) / 0.6);
 }
 
+.si-dialog__sentido {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.si-dialog__sentido-label {
+  font-size: 0.875rem;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+}
+
 .si-dialog__monto {
   width: 240px;
   max-width: 100%;

@@ -39,6 +39,10 @@ const CARACTERES_INVALIDOS_DIRECCION = /[^A-ZÁÉÍÓÚÑÜ0-9 .:#/,]/g;
 const CHARSET_TELEFONO = /^[0-9+]*$/;
 const CARACTERES_INVALIDOS_TELEFONO = /[^0-9+]/g;
 
+/** NIT: solo dígitos (5 a 20) */
+const CHARSET_NIT = /^[0-9]*$/;
+const CARACTERES_INVALIDOS_NIT = /[^0-9]/g;
+
 @Component({
   selector: 'app-laboratorio-form-dialog',
   standalone: true,
@@ -69,7 +73,7 @@ export class LaboratorioFormDialogComponent implements OnInit {
   );
 
   guardando = false;
-  columnas = ['id', 'nombre', 'direccion', 'telefono', 'estado', 'acciones'];
+  columnas = ['id', 'nombre', 'nit', 'direccion', 'telefono', 'estado', 'acciones'];
 
   // Estado propio del componente: permite pasar de "nuevo" a "edición"
   // sin depender de datos inyectados en el modal.
@@ -97,6 +101,14 @@ export class LaboratorioFormDialogComponent implements OnInit {
       '',
       [Validators.maxLength(20), Validators.pattern(CHARSET_TELEFONO)],
     ],
+    nit: [
+      '',
+      [
+        Validators.minLength(5),
+        Validators.maxLength(20),
+        Validators.pattern(CHARSET_NIT),
+      ],
+    ],
   });
 
   ngOnInit(): void {
@@ -110,6 +122,9 @@ export class LaboratorioFormDialogComponent implements OnInit {
     );
     this.registrarSaneador(this.form.get('telefono')!, (v) =>
       this.saneaTelefono(v),
+    );
+    this.registrarSaneador(this.form.get('nit')!, (v) =>
+      v.replace(CARACTERES_INVALIDOS_NIT, ''),
     );
   }
 
@@ -174,7 +189,7 @@ export class LaboratorioFormDialogComponent implements OnInit {
 
   private persistir(): void {
     this.guardando = true;
-    const { nombre, direccion, telefono } = this.form.getRawValue();
+    const { nombre, direccion, telefono, nit } = this.form.getRawValue();
 
     // Un solo POST: si hay laboratorio en edición, se manda su id y el back
     // actualiza; si no, lo crea.
@@ -184,6 +199,8 @@ export class LaboratorioFormDialogComponent implements OnInit {
         nombre,
         direccion: direccion?.trim() || undefined,
         telefono: telefono?.trim() || undefined,
+        // Vacío = null: al editar, borra el NIT que tenía.
+        nit: nit?.trim() || null,
       })
       .subscribe({
         next: () => {
@@ -217,6 +234,7 @@ export class LaboratorioFormDialogComponent implements OnInit {
       nombre: laboratorio.nombre,
       direccion: laboratorio.direccion ?? '',
       telefono: laboratorio.telefono ?? '',
+      nit: laboratorio.nit ?? '',
     });
   }
 
@@ -226,6 +244,7 @@ export class LaboratorioFormDialogComponent implements OnInit {
       nombre: '',
       direccion: '',
       telefono: '',
+      nit: '',
     });
     this.laboratorioEditando = null;
   }

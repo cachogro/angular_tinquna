@@ -421,7 +421,7 @@
  * propia grilla, más angosta (5 columnas en vez de 7) porque no lleva los
  * campos de cotización de mercado. */
 .valorizacion-form__ley-fila--ram {
-  grid-template-columns: repeat(5, minmax(110px, 1fr)) auto;
+  grid-template-columns: repeat(6, minmax(110px, 1fr)) auto;
 }
 
 .valorizacion-form__ley-campo--ajuste-puntos {
@@ -447,8 +447,14 @@
   grid-row: 1 / span 2;
 }
 
-.valorizacion-form__ley-fila--ram .valorizacion-form__ley-eliminar {
+/* Bs/Kg (editable): a la derecha de USD/TM (tabla). */
+.valorizacion-form__ley-fila--ram .valorizacion-form__ley-campo--bs-kg-ram {
   grid-column: 6;
+  grid-row: 1 / span 2;
+}
+
+.valorizacion-form__ley-fila--ram .valorizacion-form__ley-eliminar {
+  grid-column: 7;
 }
 
 .valorizacion-form__ley-totales {
@@ -591,6 +597,17 @@
   mat-form-field {
     width: 100%;
     max-width: 360px;
+  }
+}
+
+.valorizacion-form__fecha-transaccion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+
+  mat-form-field {
+    width: 170px;
   }
 }
 
@@ -816,4 +833,12 @@
     line-height: 1.35;
     margin: 0 0 6px;
   }
+}
+
+/* Buscador de entidad en "Descuentos de Ley": ícono discreto. */
+.valorizacion-form__aportes-buscar {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  opacity: 0.55;
 }

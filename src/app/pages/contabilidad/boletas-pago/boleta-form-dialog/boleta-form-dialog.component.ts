@@ -130,6 +130,11 @@ export class BoletaFormDialogComponent implements OnInit {
     // Domingos trabajados en el periodo.
     diasDominicales: new FormControl<number | string | null>(0, [montoDosDecimales, Validators.min(0), Validators.max(31)]),
     otrosIngresos: importe(),
+    // Casillas que despliegan los ingresos poco frecuentes (el formulario
+    // queda liviano); al desmarcar, sus importes vuelven a 0.
+    conHorasExtra: new FormControl(false, { nonNullable: true }),
+    conDominicales: new FormControl(false, { nonNullable: true }),
+    conOtrosIngresos: new FormControl(false, { nonNullable: true }),
     rcIva: importe(),
     otrosDescuentosLey: importe(),
     // Atrasos y faltas sin justificar del periodo (solo si marca asistencia).
@@ -140,6 +145,8 @@ export class BoletaFormDialogComponent implements OnInit {
     incluirBeneficios: new FormControl(true, { nonNullable: true }),
     // Un control por préstamo vigente, en el orden de prep().prestamos
     descuentos: new FormArray<FormControl<number | null>>([]),
+    // Anticipo de su kardex PERSONAL que se descuenta de este sueldo.
+    descuentoAnticipo: new FormControl<number | null>(0, [montoDosDecimales, Validators.min(0)]),
     concepto: new FormControl('', [Validators.maxLength(150)]),
     observaciones: new FormControl('', [Validators.maxLength(255)]),
   });
@@ -154,13 +161,19 @@ export class BoletaFormDialogComponent implements OnInit {
     { initialValue: [] as (number | null)[] },
   );
 
-  /** Totales del back + el descuento de préstamos elegido acá. */
+  private readonly anticipoValor = toSignal(
+    this.form.controls.descuentoAnticipo.valueChanges.pipe(startWith(0 as number | null)),
+    { initialValue: 0 as number | null },
+  );
+
+  /** Totales del back + el descuento de préstamos y de anticipo elegidos acá. */
   readonly resumen = computed(() => {
     const c = this.calculo();
     const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
     const totalDescuentoPrestamos = r2(
       (this.descuentosValor() ?? []).reduce((s: number, d) => s + num(d), 0),
     );
+    const descuentoAnticipo = r2(num(this.anticipoValor()));
     const liquidoPagable = c?.liquidoPagable ?? 0;
     return {
       totalGanado: c?.totalGanado ?? 0,
@@ -168,7 +181,10 @@ export class BoletaFormDialogComponent implements OnInit {
       liquidoPagable,
       totalAportePatronal: c?.totalAportePatronal ?? 0,
       totalDescuentoPrestamos,
-      montoPagado: r2(liquidoPagable - totalDescuentoPrestamos),
+      descuentoAnticipo,
+      // Lo que sale de caja/banco; el recibo sale por esto + el anticipo.
+      montoPagado: r2(liquidoPagable - totalDescuentoPrestamos - descuentoAnticipo),
+      montoRecibo: r2(liquidoPagable - totalDescuentoPrestamos),
     };
   });
 
@@ -202,9 +218,15 @@ export class BoletaFormDialogComponent implements OnInit {
     const r = this.resumen();
     if (r.totalDescuentoPrestamos > r.liquidoPagable)
       return 'Los descuentos de préstamos superan el líquido pagable.';
+    if (r.totalDescuentoPrestamos + r.descuentoAnticipo > r.liquidoPagable)
+      return 'Los descuentos de préstamos y anticipo superan el líquido pagable.';
     const prep = this.prep();
     if (prep && !prep.kardex && r.totalDescuentoPrestamos > 0)
       return 'La persona no tiene kardex PERSONAL abierto: no se pueden descontar préstamos.';
+    if (r.descuentoAnticipo > 0 && !prep?.kardex)
+      return 'La persona no tiene kardex PERSONAL abierto: no se puede descontar un anticipo.';
+    if (prep?.kardex && r.descuentoAnticipo > Math.max(0, num(prep.kardex.saldoActual)))
+      return `El anticipo a descontar supera lo que debe en su kardex ${prep.kardex.codigo} (Bs ${num(prep.kardex.saldoActual).toFixed(2)}).`;
     return null;
   });
 
@@ -237,8 +259,23 @@ export class BoletaFormDialogComponent implements OnInit {
 
     this.f.idPersona.valueChanges.subscribe((id) => this.preparar(id));
 
-    // Cualquier cambio en lo que influye en el cálculo vuelve a pedirlo al back.
+    // Al desmarcar una casilla, sus importes vuelven a 0 (no se envían).
     const c = this.f;
+    c.conHorasExtra.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((on) => {
+      if (on) return;
+      c.horasExtra.setValue(0);
+      c.valorHoraExtra.setValue(null);
+    });
+    c.conDominicales.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((on) => {
+      if (on) return;
+      c.diasDominicales.setValue(0);
+      c.valorDominical.setValue(null);
+    });
+    c.conOtrosIngresos.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((on) => {
+      if (!on) c.otrosIngresos.setValue(null);
+    });
+
+    // Cualquier cambio en lo que influye en el cálculo vuelve a pedirlo al back.
     merge(
       c.fechaDesde.valueChanges,
       c.fechaHasta.valueChanges,
@@ -289,6 +326,10 @@ export class BoletaFormDialogComponent implements OnInit {
     this.prep.set(null);
     this.calculo.set(null);
     this.f.descuentos.clear();
+    this.f.descuentoAnticipo.setValue(0);
+    this.f.conHorasExtra.setValue(false);
+    this.f.conDominicales.setValue(false);
+    this.f.conOtrosIngresos.setValue(false);
     if (!idPersona) return;
     this.preparando.set(true);
     this.boletaService.preparar(idPersona).subscribe({
@@ -460,6 +501,7 @@ export class BoletaFormDialogComponent implements OnInit {
         .map((p, i) => ({ idPrestamo: p.id, monto: num(v.descuentos[i]) }))
         .filter((d) => d.monto > 0),
     };
+    if (this.resumen().descuentoAnticipo > 0) request.descuentoAnticipo = this.resumen().descuentoAnticipo;
     const concepto = (v.concepto ?? '').trim();
     if (concepto) request.concepto = concepto;
     const obs = (v.observaciones ?? '').trim();

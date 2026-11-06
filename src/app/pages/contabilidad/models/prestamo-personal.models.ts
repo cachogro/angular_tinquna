@@ -105,6 +105,8 @@ export interface DatosPagoRequest {
   pagos?: MedioPagoRequest[];
   idPersonaAutorizo: string;
   idPlanCuentas?: number;
+  /** Migración (RECIBO_NUMERO_MANUAL): N° del recibo físico; sin él lo asigna el sistema. */
+  numeroRecibo?: number;
 }
 
 /** POST /contabilidad/prestamo-personal */

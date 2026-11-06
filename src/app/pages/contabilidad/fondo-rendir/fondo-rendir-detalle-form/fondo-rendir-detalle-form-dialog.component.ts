@@ -33,6 +33,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
+import { unirComprobante } from 'src/app/shared/utils/comprobante.util';
 
 export interface FondoRendirDetalleFormDialogData {
   fondo: FondoRendirCuentas;
@@ -144,8 +145,9 @@ export class FondoRendirDetalleFormDialogComponent implements OnInit {
       fecha: this.parseFecha(d.fecha),
       concepto: d.concepto,
       monto: Number(d.monto),
-      nroComprobante: d.nroComprobante ?? '',
-      facturaRecibo: d.facturaRecibo ?? '',
+      // Campo único: comprobante o factura; si tenía los dos, la factura se conserva.
+      nroComprobante: unirComprobante(d.nroComprobante, d.facturaRecibo).comprobante,
+      facturaRecibo: unirComprobante(d.nroComprobante, d.facturaRecibo).facturaConservada,
       idPlanCuentas: d.idPlanCuentas ?? null,
     });
   }

@@ -61,7 +61,7 @@
       @if (data.modo === 'REGISTRAR' || data.modo === 'VENDER') {
       <mat-form-field appearance="outline">
         <mat-label>{{ data.modo === 'REGISTRAR' ? 'Valor acordado (Bs)' : 'Precio de venta (Bs)' }}</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="data.modo === 'VENDER' && pago.controls.enEfectivo.value" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }

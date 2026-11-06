@@ -59,8 +59,7 @@ export class ClientesCompradoresComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly displayedColumns = [
-    'id',
-    'cliente',
+    'idRegistro', 'cliente',
     'direccion',
     'nit',
     'estado',
@@ -143,15 +142,6 @@ export class ClientesCompradoresComponent implements OnInit {
     this.reiniciarYcargar();
   }
 
-  /** Numeración correlativa (no el id real, que queda con huecos por bajas):
-   *  el más antiguo es 1 y el más nuevo es `total()`. Se invierte según el
-   *  sentido del orden para que el número quede ligado al registro. */
-  numeroFila(i: number): number {
-    const offset = this.pageIndex * this.pageSize + i;
-    return this.orderDirectionControl.value === 'ASC'
-      ? offset + 1
-      : this.total() - offset;
-  }
 
   abrirKardex(cliente: Cliente): void {
     const data: KardexGestionData = {

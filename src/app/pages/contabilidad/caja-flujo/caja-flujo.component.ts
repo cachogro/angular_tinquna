@@ -21,12 +21,21 @@ import {
   textoPlanCuentas,
 } from '../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../configurations/services/parametricas.service';
+import { APP_CONFIG } from 'src/app/config';
+import {
+  EditarPlanCuentasDialogComponent,
+  EditarPlanCuentasDialogData,
+} from '../components/editar-plan-cuentas-dialog/editar-plan-cuentas-dialog.component';
 import {
   CajaFlujoResponse,
   DESTINO_ORIGEN_MOVIMIENTO,
   MovimientoCaja,
   PeriodoCaja,
+  ReflejoBancoCaja,
 } from '../models/movimiento-caja.models';
+
+/** Fila de la tabla: un movimiento de caja o un reflejo bancario. */
+type FilaCaja = MovimientoCaja & { reflejoBanco?: ReflejoBancoCaja };
 import { MovimientoCajaService } from '../services/movimiento-caja.service';
 import {
   MovimientoCajaFormDialogComponent,
@@ -90,7 +99,7 @@ export class CajaFlujoComponent implements OnInit {
 
   // La columna de tipo de cambio solo existe en la caja en dólares.
   readonly columnas = computed(() => [
-    'folio',
+    'idRegistro', 'folio',
     'fecha',
     'nroComprobante',
     'entregaFondosA',
@@ -170,12 +179,73 @@ export class CajaFlujoComponent implements OnInit {
   });
 
   /** Últimos registrados primero: se invierte y, si hay folio, se ordena
-   *  descendente (el saldo de cada fila sigue siendo el de su momento). */
-  readonly movimientos = computed(() => {
-    const lista = [...(this.resp()?.movimientos ?? [])].reverse();
-    lista.sort((a, b) => (Number(b.folio) || 0) - (Number(a.folio) || 0));
-    return lista;
+   *  descendente (el saldo de cada fila sigue siendo el de su momento). En
+   *  la caja principal se intercalan, por fecha, los movimientos bancarios
+   *  como reflejo: sin ingreso/egreso de caja y con el saldo de caja que
+   *  había en ese momento (el dinero no pasó por caja). */
+  readonly movimientos = computed<FilaCaja[]>(() => {
+    const resp = this.resp();
+    const caja = [...(resp?.movimientos ?? [])].sort(
+      (a, b) =>
+        String(a.fecha).localeCompare(String(b.fecha)) ||
+        (Number(a.folio) || 0) - (Number(b.folio) || 0),
+    );
+    const banco = [...(resp?.movimientosBanco ?? [])];
+    if (banco.length === 0) {
+      return [...caja].sort((a, b) => (Number(b.folio) || 0) - (Number(a.folio) || 0));
+    }
+
+    // Recorrido correlativo: la caja conserva su orden (fecha, folio) y cada
+    // reflejo entra antes del primer movimiento de caja registrado después
+    // que él (misma fecha → por hora de registro), con el saldo de caja
+    // vigente en ese momento.
+    const periodo = this.periodos().find(
+      (p) => p.tipo === 'MENSUAL' && p.gestion === this.gestionSel() && p.mes === this.mesSel(),
+    );
+    const registro = (r?: string | null) => (r ? new Date(r).getTime() : 0);
+    const posteriorA = (m: MovimientoCaja, b: ReflejoBancoCaja) => {
+      const porFecha = String(m.fecha).slice(0, 10).localeCompare(String(b.fecha).slice(0, 10));
+      return (
+        porFecha > 0 ||
+        (porFecha === 0 && registro(m.fechaRegistro) > registro(b.fechaRegistro))
+      );
+    };
+    let saldo = Number(periodo?.saldoInicial ?? resp?.caja.saldoInicial ?? 0);
+    const filas: FilaCaja[] = [];
+    let i = 0;
+    for (const b of banco) {
+      while (i < caja.length && !posteriorA(caja[i], b)) {
+        if (caja[i].activo !== false) saldo = Number(caja[i].saldo);
+        filas.push(caja[i++]);
+      }
+      filas.push(this.filaReflejo(b, saldo));
+    }
+    filas.push(...caja.slice(i));
+    return filas.reverse();
   });
+
+  /** Fila de la tabla para un movimiento bancario reflejado en la caja. */
+  private filaReflejo(b: ReflejoBancoCaja, saldoCaja: number): FilaCaja {
+    return {
+      id: b.id,
+      folio: null,
+      fecha: b.fecha,
+      concepto: b.concepto,
+      entregaFondosA: b.entregaFondosA,
+      facturaRecibo: b.facturaRecibo,
+      nroComprobante: b.nroComprobante,
+      planCuentas: b.planCuentas,
+      idPlanCuentas: b.planCuentas?.id ?? null,
+      planCuentasMedio: b.planCuentasMedio ?? null,
+      idPlanCuentasMedio: b.planCuentasMedio?.id ?? null,
+      idRecibo: b.idRecibo,
+      idTraspaso: b.idTraspaso,
+      ingreso: '0',
+      egreso: '0',
+      saldo: String(saldoCaja),
+      reflejoBanco: b,
+    } as unknown as FilaCaja;
+  }
 
   readonly mesesFaltantesGestion = computed(() => {
     const g = this.gestionSel();
@@ -636,6 +706,31 @@ export class CajaFlujoComponent implements OnInit {
 
   /** El plan de cuentas puede venir como objeto del catálogo (movimiento de
    *  recibo) o como texto libre (carga manual). */
+  /** Migración: botón para corregir cuenta del medio y contrapartida. */
+  readonly editarPlanCuentas = APP_CONFIG.migracion.editarPlanCuentasMovimiento;
+
+  /** Cuenta del medio (caja o banco) para mostrar bajo la contrapartida. */
+  medioLabel(m: MovimientoCaja): string {
+    return m.planCuentasMedio ? textoPlanCuentas(m.planCuentasMedio) : '';
+  }
+
+  /** Caja: edita su fila; reflejo bancario: la fila de la libreta. */
+  editarCuentasContables(m: FilaCaja): void {
+    const data: EditarPlanCuentasDialogData = {
+      origen: m.reflejoBanco ? 'BANCO' : 'CAJA',
+      id: String(m.id),
+      descripcion: (m.folio ? 'Folio ' + m.folio + ' — ' : '') + m.concepto,
+      idPlanCuentas: m.idPlanCuentas ?? (typeof m.planCuentas === 'object' ? m.planCuentas?.id : null) ?? null,
+      idPlanCuentasMedio: m.idPlanCuentasMedio ?? m.planCuentasMedio?.id ?? null,
+    };
+    this.dialog
+      .open(EditarPlanCuentasDialogComponent, { data, autoFocus: false, maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe((ok) => {
+        if (ok) this.recargar();
+      });
+  }
+
   planCuentasLabel(m: MovimientoCaja): string {
     const d = m.planCuentas;
     if (!d) return '—';

@@ -1,0 +1,138 @@
+<div class="clientes-comp-page">
+
+  <div class="clientes-comp-toolbar">
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput placeholder="Buscar por nombre" [formControl]="searchControl" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__estado" subscriptSizing="dynamic">
+      <mat-select [formControl]="estadoControl" placeholder="Estado">
+        <mat-option [value]="null">Todos</mat-option>
+        <mat-option value="true">Activos</mat-option>
+        <mat-option value="false">Inactivos</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__estado" subscriptSizing="dynamic">
+      <mat-select [formControl]="anioControl" placeholder="Año">
+        <mat-option [value]="null">Todo</mat-option>
+        @for (a of anios; track a) {
+        <mat-option [value]="a">{{ a }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (anioControl.value) {
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__estado" subscriptSizing="dynamic">
+      <mat-select [formControl]="mesControl" placeholder="Mes">
+        <mat-option [value]="null">Todo el año</mat-option>
+        @for (m of meses; track m; let i = $index) {
+        <mat-option [value]="i + 1">{{ m }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    }
+
+    <button mat-button (click)="limpiarFiltros()" class="clientes-comp-toolbar__clear">
+      <mat-icon>filter_alt_off</mat-icon>
+      Limpiar
+    </button>
+
+    <button mat-flat-button color="primary" class="clientes-comp-toolbar__nuevo" (click)="gestionarLaboratorios()">
+      <mat-icon>science</mat-icon>
+      Gestionar laboratorios
+    </button>
+  </div>
+
+  <div class="clientes-comp-table-wrapper">
+    @if (loading() && laboratorios().length === 0) {
+    <div class="clientes-comp-loading">
+      <mat-spinner diameter="36"></mat-spinner>
+      <span>Cargando laboratorios...</span>
+    </div>
+    } @else if (laboratorios().length === 0) {
+    <div class="clientes-comp-empty">
+      <mat-icon>science</mat-icon>
+      <p>No se encontraron laboratorios con estos filtros</p>
+    </div>
+    } @else {
+    <table mat-table [dataSource]="laboratorios()" class="clientes-comp-table">
+
+      <ng-container matColumnDef="laboratorio">
+        <th mat-header-cell *matHeaderCellDef>Laboratorio</th>
+        <td mat-cell *matCellDef="let row">
+          <div class="cliente-cell__nombre">{{ row.nombre }}</div>
+          @if (row.telefono) {
+          <div class="cliente-cell__telefono">
+            <mat-icon inline>call</mat-icon> {{ row.telefono }}
+          </div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="muestras">
+        <th mat-header-cell *matHeaderCellDef matTooltip="Una por recepción de mineral">Muestras</th>
+        <td mat-cell *matCellDef="let row">{{ cargandoServicios() ? '…' : (servicio(row)?.muestras ?? 0) }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="remuestreos">
+        <th mat-header-cell *matHeaderCellDef matTooltip="Los paga la empresa">Remuestreos</th>
+        <td mat-cell *matCellDef="let row">
+          @if (cargandoServicios()) { … } @else {
+          <span [matTooltip]="servicio(row) ? 'Antes de valorizar: ' + servicio(row)!.remuestreosPorEtapa.recepcion
+            + ' · En borrador: ' + servicio(row)!.remuestreosPorEtapa.borrador
+            + ' · Pre-valorizado: ' + servicio(row)!.remuestreosPorEtapa.preValorizado : ''">
+            {{ servicio(row)?.remuestreos ?? 0 }}
+          </span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="total">
+        <th mat-header-cell *matHeaderCellDef>Total servicios</th>
+        <td mat-cell *matCellDef="let row">
+          <strong>{{ cargandoServicios() ? '…' : (servicio(row)?.totalServicios ?? 0) }}</strong>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="estado">
+        <th mat-header-cell *matHeaderCellDef>Estado</th>
+        <td mat-cell *matCellDef="let row">
+          <span class="estado-badge" [class.estado-badge--inactivo]="!row.activo">
+            <span class="estado-badge__dot"></span>
+            {{ row.activo ? 'Activo' : 'Inactivo' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef class="acciones-header">Acciones</th>
+        <td mat-cell *matCellDef="let row" class="acciones-cell">
+          <button mat-icon-button (click)="abrirKardex(row)" matTooltip="Ver kardex">
+            <mat-icon>menu_book</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="idRegistro">
+        <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+        <td mat-cell *matCellDef="let row" class="col-id">{{ row.id }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns" [class.row-inactivo]="!row.activo"></tr>
+    </table>
+
+    @if (servicios(); as s) {
+    <p class="cliente-cell__telefono">
+      Total del período: {{ s.totales.muestras }} muestras + {{ s.totales.remuestreos }} remuestreos =
+      <strong>{{ s.totales.totalServicios }} servicios</strong>
+      @if (s.sinLaboratorio > 0) {
+      · {{ s.sinLaboratorio }} recepciones sin laboratorio registrado
+      }
+    </p>
+    }
+    }
+  </div>
+</div>

@@ -35,8 +35,12 @@ export interface PersonaMovimientoRef {
 export interface MovimientoBanco {
   id: string;
   idCuentaBancaria: number;
-  /** Cuenta imputable del plan de cuentas (opcional). */
+  /** Cuenta imputable del plan de cuentas (opcional): la contrapartida. */
   idPlanCuentas?: number | null;
+  /** La bandeja trae contrapartida y cuenta del medio (la cuenta bancaria). */
+  planCuentas?: { id: number; codigo: string; nombre: string } | null;
+  idPlanCuentasMedio?: number | null;
+  planCuentasMedio?: { id: number; codigo: string; nombre: string } | null;
   idPeriodoBanco: string;
   periodoBanco?: PeriodoBanco;
   folio: number;
@@ -88,6 +92,9 @@ export interface MovimientoBancoDetalle extends MovimientoBanco {
   facturaRecibo?: string | null;
   idPlanCuentas?: number | null;
   planCuentas?: { id: number; codigo: string; nombre: string } | null;
+  /** Cuenta contable del medio (la cuenta bancaria); editable en migración. */
+  idPlanCuentasMedio?: number | null;
+  planCuentasMedio?: { id: number; codigo: string; nombre: string } | null;
   cuentaBancaria?: {
     id: number;
     numeroCuenta: string;

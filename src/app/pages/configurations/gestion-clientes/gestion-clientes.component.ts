@@ -2,7 +2,6 @@ import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
-import { MatCardModule } from '@angular/material/card';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -55,7 +54,6 @@ import { nombrePersona } from 'src/app/pages/contabilidad/components/personal-in
     ReactiveFormsModule,
     MatRadioModule,
     MatButtonModule,
-    MatCardModule,
     CommonModule,
     RouterModule,
     MatTableModule,
@@ -78,8 +76,7 @@ export class GestionClientesComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly displayedColumns = [
-    'id',
-    'persona',
+    'idRegistro', 'persona',
     'documento',
     'tipos',
     'estado',
@@ -103,7 +100,7 @@ export class GestionClientesComponent implements OnInit {
   readonly estadoControl = new FormControl<string | null>(null); // 'true' | 'false' | null
 
   readonly opcionesOrden: OpcionOrden[] = [
-    // { value: 'id', label: 'ID' }, // se sigue ordenando por id por defecto (ver orderByControl), pero no se ofrece como filtro manual porque el id real ya no se muestra en la tabla (ver columna "N°")
+    { value: 'id', label: 'ID' },
     { value: 'nombres', label: 'Nombres' },
     { value: 'numeroDocumento', label: 'N° de documento' },
   ];
@@ -212,17 +209,6 @@ export class GestionClientesComponent implements OnInit {
     this.reiniciarYcargar();
   }
 
-  /** Numeración correlativa (no el id real, que queda con huecos por bajas):
-   *  el más antiguo es 1 y el más nuevo es `total()`, sin importar en qué
-   *  posición de la página caiga. Se invierte según el sentido del orden
-   *  actual para que ese número no cambie con la fila, sino que se mantenga
-   *  ligado al mismo registro al togglear ascendente/descendente. */
-  numeroFila(i: number): number {
-    const offset = this.pageIndex() * this.pageSize() + i;
-    return this.orderDirectionControl.value === 'ASC'
-      ? offset + 1
-      : this.total() - offset;
-  }
 
   /** Sin "null" cuando falta un apellido (el materno es opcional). */
   readonly nombreCompleto = nombrePersona;

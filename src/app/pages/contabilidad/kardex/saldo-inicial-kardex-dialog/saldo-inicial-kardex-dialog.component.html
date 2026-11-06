@@ -2,18 +2,26 @@
   <div class="si-dialog__icon">
     <mat-icon>edit</mat-icon>
   </div>
-  <h2 mat-dialog-title>Modificar saldo de apertura</h2>
+  <h2 mat-dialog-title>Modificar apertura del kardex</h2>
   <mat-dialog-content>
     <p class="si-dialog__mensaje">
-      Kardex {{ data.kardex.codigo }} (N°1). Saldo inicial actual: <strong>Bs {{ actual.toFixed(2) }}</strong>.
+      Kardex {{ data.kardex.codigo }} (N°1). Saldo inicial actual: <strong>Bs {{ actualSinSigno.toFixed(2) }}</strong>{{ actual > 0 ? (esLaboratorio ? ' (pagado)' : esInversion ? ' (invertido)' : ' (nos debe)') : actual < 0 ? ' (le debemos)' : '' }}.
       Al guardarlo se recalcula el saldo de todas sus líneas
       @if (data.posteriores > 0) {
       y, en cadena, el saldo de cierre y de apertura de los {{ data.posteriores }} kardex siguientes (N°2 en adelante)
       }.
     </p>
 
+    <div class="si-dialog__sentido">
+      <span class="si-dialog__sentido-label">El saldo inicial es</span>
+      <mat-button-toggle-group [formControl]="sentido">
+        <mat-button-toggle value="DEBE">{{ esLaboratorio ? 'Pagado (DEBE)' : esInversion ? 'Invertido (DEBE)' : 'Nos debe (DEBE)' }}</mat-button-toggle>
+        <mat-button-toggle value="HABER">Le debemos (HABER)</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
     <mat-form-field appearance="outline" class="si-dialog__monto">
-      <mat-label>Nuevo saldo inicial (Bs)</mat-label>
+      <mat-label>{{ sentido.value === 'HABER' ? 'Saldo que le debemos (Bs)' : esLaboratorio ? 'Total ya pagado (Bs)' : esInversion ? 'Total ya invertido (Bs)' : 'Saldo que nos debe (Bs)' }}</mat-label>
       <input matInput appMonto="2" min="0" class="si-dialog__num" [formControl]="saldo" (keydown.enter)="confirmar()" />
       @if (saldo.hasError('required') && saldo.touched) {
       <mat-error>Obligatorio</mat-error>
@@ -21,6 +29,20 @@
       <mat-error>Máximo 2 decimales</mat-error>
       } @else if (saldo.hasError('min') && saldo.touched) {
       <mat-error>No puede ser negativo</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="si-dialog__monto">
+      <mat-label>Fecha de apertura</mat-label>
+      <input matInput [matDatepicker]="picker" [max]="hoy" [formControl]="fecha" />
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+      @if (fecha.hasError('matDatepickerMax') && fecha.touched) {
+      <mat-error>No puede ser futura</mat-error>
+      } @else if (fecha.invalid && fecha.touched) {
+      <mat-error>Obligatoria</mat-error>
+      } @else {
+      <mat-hint>Su año es la gestión del kardex</mat-hint>
       }
     </mat-form-field>
   </mat-dialog-content>

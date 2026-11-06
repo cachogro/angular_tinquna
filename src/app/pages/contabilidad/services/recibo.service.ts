@@ -91,4 +91,17 @@ export class ReciboService {
   anular(id: string): Observable<Recibo> {
     return this.http.patch<Recibo>(`${this.baseUrl}/${id}/anular`, {});
   }
+
+  /** PUT /:id/corregir — etapa de migración: reemplaza el recibo completo
+   *  (mismo cuerpo que generar; conserva serie y número) y rehace sus
+   *  movimientos de kardex, caja y banco, recalculando los saldos. */
+  corregir(id: string, data: GenerarReciboRequest): Observable<Recibo> {
+    return this.http.put<Recibo>(`${this.baseUrl}/${id}/corregir`, data);
+  }
+
+  /** PATCH /:id/numero — etapa de migración (RECIBO_NUMERO_MANUAL): cambia el
+   *  N° por el del talonario físico; la serie y los movimientos no cambian. */
+  cambiarNumero(id: string, numero: number): Observable<Recibo> {
+    return this.http.patch<Recibo>(`${this.baseUrl}/${id}/numero`, { numero });
+  }
 }

@@ -40,6 +40,7 @@ export const ESTADOS_OPERACION: EstadoOperacion[] = [
 
 export const ESTADO_CANCELADO_ID = 4;
 export const ESTADO_TRANZADO_ID = 5;
+export const ESTADO_REMUESTREO_ID = 6;
 
 /** Estados con comprobante RM- para imprimir: se emite desde que el proveedor
  *  deja el mineral (EN RECEPCIÓN, APROBADO, RECHAZADO A TOL, TRANZADO y
@@ -294,4 +295,39 @@ export function actorTitularRecepcion(
 ): string {
   const p = r?.persona;
   return p?.kardexEnActor ? (p.actorProductivoMinero?.nombre ?? '') : '';
+}
+
+/** Datos opcionales al pasar una recepción a REMUESTREO (quedan en el
+ *  historial de remuestreos del back). */
+export interface DatosRemuestreo {
+  /** Sin él, el back usa el laboratorio de la valorización o el de la recepción. */
+  idLaboratorio?: string;
+  observacion?: string;
+  /** "YYYY-MM-DD"; por defecto hoy. */
+  fecha?: string;
+}
+
+/** GET comercio_interno/reportes/recepcion_mineral/servicios_laboratorio */
+export interface ServicioLaboratorio {
+  idLaboratorio: string;
+  laboratorio: string;
+  activo: boolean;
+  /** Una por recepción (laboratorio de la recepción o, si falta, de la valorización). */
+  muestras: number;
+  remuestreos: number;
+  remuestreosPorEtapa: {
+    recepcion: number;
+    borrador: number;
+    preValorizado: number;
+  };
+  totalServicios: number;
+}
+
+export interface ServiciosLaboratorio {
+  desde: string | null;
+  hasta: string | null;
+  laboratorios: ServicioLaboratorio[];
+  /** Recepciones sin laboratorio ni en la recepción ni en la valorización. */
+  sinLaboratorio: number;
+  totales: { muestras: number; remuestreos: number; totalServicios: number };
 }

@@ -331,7 +331,7 @@ export interface RegistrarVacacionRequest {
 }
 
 // ------------------------------------------------------------------ cálculo
-export type TipoBoletaPago = 'SUELDO' | 'AGUINALDO' | 'FINIQUITO' | 'RETROACTIVO';
+export type TipoBoletaPago = 'SUELDO' | 'AGUINALDO' | 'FINIQUITO' | 'RETROACTIVO' | 'COMPLEMENTARIO';
 export type TipoDetalleBoleta = 'INGRESO' | 'DESCUENTO_LABORAL' | 'APORTE_PATRONAL' | 'SANCION';
 
 export interface LineaDetalleBoleta {
@@ -550,6 +550,7 @@ export const ETIQUETA_TIPO_BOLETA: Record<TipoBoletaPago, string> = {
   AGUINALDO: 'Aguinaldo',
   FINIQUITO: 'Finiquito',
   RETROACTIVO: 'Retroactivo',
+  COMPLEMENTARIO: 'Pago complementario',
 };
 
 // -------------------------------------------------------------- asistencia
@@ -674,4 +675,25 @@ export interface PlanillaFirmas {
     anticipos: number;
     liquidoPagable: number;
   };
+}
+
+
+// ------------------------------------------------------ pago complementario
+/** Qué se paga en un pago complementario (periodo con sueldo ya pagado). */
+export type TipoIngresoComplementario = 'HORAS_EXTRA' | 'DOMINICALES' | 'OTRO_INGRESO';
+
+/** POST /contabilidad/boleta-pago/complementario: boleta + recibo propio;
+ *  en su kardex PERSONAL una línea de control (DEBE = HABER). */
+export interface EmitirComplementarioRequest extends DatosPagoRequest {
+  idPersona: string;
+  fechaDesde: string;
+  fechaHasta: string;
+  fechaPago: string;
+  tipoIngreso: TipoIngresoComplementario;
+  /** Horas extra o domingos; con valorUnitario, monto = cantidad × valor. */
+  cantidad?: number;
+  valorUnitario?: number;
+  monto?: number;
+  concepto?: string;
+  observaciones?: string;
 }

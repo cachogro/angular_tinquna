@@ -96,6 +96,12 @@ export class ReciboDetalleDialogComponent implements OnInit {
     if (r.cliente) {
       return `${r.cliente.nombre} (cliente)`;
     }
+    if (r.laboratorio) {
+      return `${r.laboratorio.nombre} (laboratorio)`;
+    }
+    if (r.inversion) {
+      return `${r.inversion.nombre} (inversión)`;
+    }
     return r.nombresApellidos || '—';
   }
 
@@ -135,6 +141,12 @@ export class ReciboDetalleDialogComponent implements OnInit {
     }
     if (d.destino === 'CLIENTE') {
       return d.cliente?.nombre ?? `Cliente #${d.idCliente}`;
+    }
+    if (d.destino === 'LABORATORIO') {
+      return d.laboratorio?.nombre ?? `Laboratorio #${d.idLaboratorio}`;
+    }
+    if (d.destino === 'INVERSION') {
+      return d.inversion?.nombre ?? `Inversión #${d.idInversion}`;
     }
     const p = d.persona;
     return p

@@ -8,6 +8,15 @@
   </div>
   } @else {
   <form [formGroup]="form" class="tf-form">
+    @if (esCompra) {
+    <div class="tf-form__full tf-origen">
+      <span class="tf-origen__label">Se pagó con</span>
+      <mat-button-toggle-group formControlName="origenCompra">
+        <mat-button-toggle value="CAJA">Caja de flujo (Bs)</mat-button-toggle>
+        <mat-button-toggle value="CUENTA">Cuenta bancaria (Bs)</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+    }
     <div class="tf-form__row2">
       <mat-form-field appearance="outline">
         <mat-label>Fecha</mat-label>
@@ -20,8 +29,8 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Monto{{ simbolo ? ' (' + simbolo + ')' : '' }}</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <mat-label>{{ esCompra ? 'Dólares comprados ($us)' : 'Monto' + (simbolo ? ' (' + simbolo + ')' : '') }}</mat-label>
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="!esUsd" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -35,10 +44,11 @@
     </div>
 
     <div class="tf-form__row2">
+      @if (!compraDesdeCaja) {
       <mat-form-field appearance="outline">
-        <mat-label>Cuenta bancaria</mat-label>
+        <mat-label>{{ esCompra ? 'Cuenta en Bs con que se pagó' : 'Cuenta bancaria' }}</mat-label>
         <mat-select formControlName="idCuentaBancaria">
-          @for (c of cuentas(); track c.idCuenta) {
+          @for (c of cuentasVisibles(); track c.idCuenta) {
           <mat-option [value]="c.idCuenta">{{ etiquetaCuenta(c) }}</mat-option>
           }
         </mat-select>
@@ -49,9 +59,10 @@
         <mat-hint>No se puede cambiar en edición</mat-hint>
         }
       </mat-form-field>
+      }
 
       <mat-form-field appearance="outline">
-        <mat-label>N° de comprobante (opcional)</mat-label>
+        <mat-label>N° de comprobante o transacción (opcional)</mat-label>
         <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte" />
       </mat-form-field>
     </div>
@@ -73,11 +84,19 @@
         }
       </mat-form-field>
 
+      @if (esCompra) {
+      <div class="tf-equivalente">
+        <small>Costo total en Bs</small>
+        <strong>Bs {{ costoBs() | number:'1.2-2' }}</strong>
+        <small>{{ (f.monto.value || 0) | number:'1.2-2' }} $us × {{ tipoCambio() | number:'1.2-4' }}{{ compraDesdeCaja ? ' · en décimos (efectivo)' : '' }}</small>
+      </div>
+      } @else {
       <div class="tf-equivalente">
         <small>Equivalente</small>
         <strong>Bs {{ equivalenteBs() | number:'1.2-2' }}</strong>
         <small>{{ (f.monto.value || 0) | number:'1.2-2' }} $us × {{ tipoCambio() | number:'1.2-4' }}</small>
       </div>
+      }
     </div>
     }
 

@@ -89,7 +89,7 @@ export class TraspasoListComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
-    'fecha',
+    'idRegistro', 'fecha',
     'tipo',
     'cuentaBancaria',
     'nroComprobante',
@@ -391,6 +391,7 @@ export class TraspasoListComponent implements OnInit {
   // ---------- Presentación ----------
 
   tipoLabel(tipo: TipoTraspaso): string {
+    if (tipo === 'COMPRA_USD') return 'Compra de dólares · Bs → Caja $us';
     return tipo === 'DEPOSITO'
       ? 'Depósito · Caja → Banco'
       : 'Retiro · Banco → Caja';
@@ -399,7 +400,8 @@ export class TraspasoListComponent implements OnInit {
   /** Sigla del banco (cae al nombre si la entidad no tiene sigla). */
   cuentaLabel(t: Traspaso): string {
     const c = t.cuentaBancaria;
-    if (!c) return '—';
+    // Compra de dólares pagada con la caja: no hay cuenta.
+    if (!c) return t.tipo === 'COMPRA_USD' ? 'Caja (Bs)' : '—';
     const banco =
       c.entidadFinanciera?.sigla || c.entidadFinanciera?.nombre || '';
     const alias = c.alias ? ` "${c.alias}"` : '';

@@ -1,0 +1,33 @@
+.cdv-aviso {
+  font-size: 13px;
+  opacity: 0.8;
+  margin: 0 0 8px;
+}
+
+.cdv-dato {
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+
+.cdv-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 18px;
+
+  mat-form-field {
+    width: 100%;
+  }
+}
+
+.cdv-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+
+  button {
+    min-width: 150px;
+  }
+}

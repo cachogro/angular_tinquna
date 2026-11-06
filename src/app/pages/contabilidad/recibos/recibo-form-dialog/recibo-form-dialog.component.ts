@@ -1,3 +1,4 @@
+import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
 // src/app/pages/contabilidad/recibos/recibo-form-dialog/recibo-form-dialog.component.ts
 //
 // Diálogo único para los dos caminos que llevan a un recibo:
@@ -9,6 +10,10 @@
 //      · con `data.recibo`  → procesa ese BORRADOR: la cabecera básica
 //        (fecha, monto, concepto, contraparte) va bloqueada; PATCH
 //        /:id/procesar con `detalles` + forma de pago / banco / tipo mov.
+//  - modo 'CORREGIR' (etapa de migración) → todo el recibo precargado y
+//    editable menos el tipo; PUT /:id/corregir con el recibo completo. Si
+//    estaba PROCESADO pide el reparto (el back rehace kardex, caja y banco);
+//    un BORRADOR se corrige solo en su cabecera.
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ChequeHintComponent } from '../../components/cheque-hint/cheque-hint.component';
@@ -49,7 +54,7 @@ import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { combineLatest, forkJoin, map, Observable, startWith } from 'rxjs';
+import { catchError, combineLatest, forkJoin, map, Observable, of, startWith } from 'rxjs';
 import {
   ActorProductivoMinero,
   PersonaCI,
@@ -57,6 +62,8 @@ import {
 import {
   Cliente,
   CuentaFinanciera,
+  Inversion,
+  Laboratorio,
   PlanCuentas,
   filtrarPlanCuentas,
   textoPlanCuentas,
@@ -66,6 +73,7 @@ import {
   SIMBOLO_MONEDA,
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
+import { APP_CONFIG } from 'src/app/config';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
@@ -79,13 +87,14 @@ import {
   TipoRecibo,
 } from '../../models/recibo.models';
 import { KardexService } from '../../services/kardex.service';
+import { Kardex } from '../../models/kardex.models';
 import { ReciboService } from '../../services/recibo.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
-export type ReciboFormModo = 'GENERAR' | 'PROCESAR';
+export type ReciboFormModo = 'GENERAR' | 'PROCESAR' | 'CORREGIR';
 
 export interface ReciboFormDialogData {
   tipo: TipoRecibo;
@@ -132,7 +141,7 @@ export interface ReciboPrefill {
  *  texto suelto tecleado (inválido al guardar), o nada. */
 type PersonaControlValue = PersonaCI | string | null;
 
-type ContraparteTipo = 'PERSONA' | 'ACTOR' | 'CLIENTE' | 'TEXTO';
+type ContraparteTipo = 'PERSONA' | 'ACTOR' | 'CLIENTE' | 'LABORATORIO' | 'INVERSION' | 'TEXTO';
 
 /** El autocomplete de plan de cuentas guarda el objeto elegido, o el texto
  *  suelto mientras se escribe (se ignora al guardar si no coincide). */
@@ -147,6 +156,8 @@ type DestinoFila = Exclude<DestinoDetalleRecibo, 'EFECTIVO'>;
 interface DestinatarioKardex {
   tipo: DestinoFila;
   id: string;
+  /** Sub-kardex elegido (KA-005-2…); sin él, el kardex principal del titular. */
+  idKardex?: string;
   label: string;
   buscar: string;
 }
@@ -197,10 +208,15 @@ export class ReciboFormDialogComponent implements OnInit {
   readonly personas = signal<PersonaCI[]>([]);
   readonly actores = signal<ActorProductivoMinero[]>([]);
   readonly clientes = signal<Cliente[]>([]);
+  readonly laboratorios = signal<Laboratorio[]>([]);
+  /** Inversiones de la empresa (construcción, vehículo...) con kardex abierto. */
+  readonly inversiones = signal<Inversion[]>([]);
   readonly entidadesFinancieras = signal<EntidadFinanciera[]>([]);
   readonly personasAutorizadas = signal<PersonaCI[]>([]);
   /** Código del kardex abierto por destinatario ("ACTOR:5" → "KA-001"). */
   readonly codigosKardex = signal<Map<string, string>>(new Map());
+  /** Sub-kardex abiertos (KA-005-2…): opciones propias del reparto. */
+  readonly subKardexAbiertos = signal<Kardex[]>([]);
 
   /** Nombre del proveedor de la recepción/valorización cuando no se pudo
    *  precargar como contraparte (no tiene kardex abierto): el usuario debe
@@ -222,8 +238,15 @@ export class ReciboFormDialogComponent implements OnInit {
     return this.data.modo === 'PROCESAR' && !!this.data.recibo;
   }
 
-  /** 'PROCESAR' (directo o sobre borrador) pide el reparto a kardex. */
+  /** 'CORREGIR': recibo ya creado, todo editable menos el tipo. */
+  get esCorregir(): boolean {
+    return this.data.modo === 'CORREGIR' && !!this.data.recibo;
+  }
+
+  /** 'PROCESAR' (directo o sobre borrador) pide el reparto a kardex; al
+   *  corregir, solo si el recibo ya estaba PROCESADO. */
   get pideDetalles(): boolean {
+    if (this.esCorregir) return this.data.recibo!.estado === 'PROCESADO';
     return this.data.modo === 'PROCESAR';
   }
 
@@ -242,13 +265,28 @@ export class ReciboFormDialogComponent implements OnInit {
   get titulo(): string {
     const t = this.esIngreso ? 'ingreso' : 'egreso';
     if (this.esGenerar) return `Generar ${t}`;
+    if (this.esCorregir) {
+      return `Corregir recibo ${this.codigoRecibo(this.data.recibo!)}`;
+    }
     if (this.esBorrador) {
       return `Procesar recibo ${this.codigoRecibo(this.data.recibo!)}`;
     }
     return `Procesar ${t}`;
   }
 
+  /** Migración: se teclea el N° del talonario físico. Al crear un recibo
+   *  (vacío = lo asigna el sistema) y al corregirlo (precargado con el
+   *  actual). Al procesar un BORRADOR el número ya existe: se cambia desde
+   *  la bandeja ("Cambiar N°"). */
+  get pideNumeroRecibo(): boolean {
+    return APP_CONFIG.migracion.reciboNumeroManual && !this.esBorrador;
+  }
+
   readonly form = new FormGroup({
+    numeroRecibo: new FormControl<number | null>(null, [
+      Validators.min(1),
+      Validators.pattern(/^\d+$/),
+    ]),
     // Arranca con la fecha actual; al procesar un borrador o precargar desde
     // recepción se reemplaza por la fecha que ya trae el recibo.
     fecha: new FormControl<Date | null>(this.hoy(), [Validators.required]),
@@ -287,6 +325,11 @@ export class ReciboFormDialogComponent implements OnInit {
     personaContraparte: new FormControl<PersonaControlValue>(null),
     idActorContraparte: new FormControl<string | null>(null),
     idClienteContraparte: new FormControl<string | null>(null),
+    idLaboratorioContraparte: new FormControl<string | null>(null),
+    idInversionContraparte: new FormControl<string | null>(null),
+    // Inversión con sub-kardex (KI-001-2 instalación eléctrica...): a cuál de
+    // sus kardex va lo invertido. null = el principal.
+    idKardexInversion: new FormControl<string | null>(null),
     textoContraparte: new FormControl<string | null>(null),
     // Reparto a kardex; el resto (montoTotal − suma) va a efectivo.
     detalles: new FormArray<FormGroup>([]),
@@ -347,6 +390,9 @@ export class ReciboFormDialogComponent implements OnInit {
       this.f.personaContraparte.setValue(null, { emitEvent: false });
       this.f.idActorContraparte.setValue(null, { emitEvent: false });
       this.f.idClienteContraparte.setValue(null, { emitEvent: false });
+      this.f.idLaboratorioContraparte.setValue(null, { emitEvent: false });
+      this.f.idInversionContraparte.setValue(null, { emitEvent: false });
+      this.f.idKardexInversion.setValue(null, { emitEvent: false });
       // Con "Otro (Externo)" se propone el nombre con el que se registró.
       this.f.textoContraparte.setValue(
         this.f.contraparteTipo.value === 'TEXTO'
@@ -366,6 +412,10 @@ export class ReciboFormDialogComponent implements OnInit {
       }),
       actores: this.personaService.getAllActoresMineros(),
       clientes: this.parametricasService.getAllClientes(),
+      laboratorios: this.parametricasService.obtenerLaboratorios(),
+      inversiones: this.parametricasService
+        .obtenerInversiones()
+        .pipe(catchError(() => of([] as Inversion[]))),
       entidadesFinancieras:
         this.parametricasService.obtenerEntidadesFinancieras(),
       personasAutorizadas: this.personaService.listarPersonasAutorizadas(),
@@ -394,6 +444,14 @@ export class ReciboFormDialogComponent implements OnInit {
         estado: 'ABIERTO',
         limit: 1000,
       }),
+      kardexLaboratorio: this.kardexService.listar({
+        tipo: 'LABORATORIO',
+        estado: 'ABIERTO',
+        limit: 1000,
+      }),
+      kardexInversion: this.kardexService
+        .listar({ tipo: 'INVERSION', estado: 'ABIERTO', limit: 1000 })
+        .pipe(catchError(() => of({ data: [] as Kardex[] }))),
     }).subscribe({
       next: ({
         formasPago,
@@ -401,12 +459,16 @@ export class ReciboFormDialogComponent implements OnInit {
         personas,
         actores,
         clientes,
+        laboratorios,
+        inversiones,
         entidadesFinancieras,
         personasAutorizadas,
         kardexPersonal,
         kardexAsociado,
         kardexActor,
         kardexCliente,
+        kardexLaboratorio,
+        kardexInversion,
       }) => {
         this.formasPago.set(formasPago.filter((f) => f.activo !== false));
         this.cuentasPlan.set(
@@ -418,24 +480,38 @@ export class ReciboFormDialogComponent implements OnInit {
             .map((k) => String(k.idPersona ?? k.persona?.id ?? ''))
             .filter(Boolean),
         );
-        // Código del kardex abierto de cada destinatario ("PERSONAL:15" → "KP-002").
+        // Código del kardex principal abierto de cada destinatario
+        // ("PERSONAL:15" → "KP-002"); los sub-kardex (KA-005-2…) van aparte
+        // como opciones propias del reparto.
         const codigos = new Map<string, string>();
+        const subs: Kardex[] = [];
+        const registrar = (clave: string, k: Kardex) => {
+          if (k.subKardex) subs.push(k);
+          else codigos.set(clave, k.codigo);
+        };
         for (const k of [
           ...(kardexPersonal.data ?? []),
           ...(kardexAsociado.data ?? []),
         ]) {
-          codigos.set(`PERSONAL:${k.idPersona ?? k.persona?.id}`, k.codigo);
+          registrar(`PERSONAL:${k.idPersona ?? k.persona?.id}`, k);
         }
         for (const k of kardexActor.data ?? []) {
-          codigos.set(
+          registrar(
             `ACTOR:${k.idActorProductivoMinero ?? k.actorProductivoMinero?.id}`,
-            k.codigo,
+            k,
           );
         }
         for (const k of kardexCliente.data ?? []) {
-          codigos.set(`CLIENTE:${k.idCliente ?? k.cliente?.id}`, k.codigo);
+          registrar(`CLIENTE:${k.idCliente ?? k.cliente?.id}`, k);
+        }
+        for (const k of kardexLaboratorio.data ?? []) {
+          registrar(`LABORATORIO:${k.idLaboratorio ?? k.laboratorio?.id}`, k);
+        }
+        for (const k of kardexInversion.data ?? []) {
+          registrar(`INVERSION:${k.idInversion ?? k.inversion?.id}`, k);
         }
         this.codigosKardex.set(codigos);
+        this.subKardexAbiertos.set(subs);
         const idsActorConKardex = new Set(
           (kardexActor.data ?? [])
             .map((k) =>
@@ -459,6 +535,26 @@ export class ReciboFormDialogComponent implements OnInit {
         this.clientes.set(
           (clientes ?? []).filter((c) => idsClienteConKardex.has(String(c.id))),
         );
+        const idsLaboratorioConKardex = new Set(
+          (kardexLaboratorio.data ?? [])
+            .map((k) => String(k.idLaboratorio ?? k.laboratorio?.id ?? ''))
+            .filter(Boolean),
+        );
+        this.laboratorios.set(
+          (laboratorios ?? []).filter((l) =>
+            idsLaboratorioConKardex.has(String(l.id)),
+          ),
+        );
+        const idsInversionConKardex = new Set(
+          (kardexInversion.data ?? [])
+            .map((k) => String(k.idInversion ?? k.inversion?.id ?? ''))
+            .filter(Boolean),
+        );
+        this.inversiones.set(
+          (inversiones ?? []).filter(
+            (i) => i.activo !== false && idsInversionConKardex.has(String(i.id)),
+          ),
+        );
 
         this.entidadesFinancieras.set(
           (entidadesFinancieras ?? []).filter((e) => e.activo !== false),
@@ -469,7 +565,8 @@ export class ReciboFormDialogComponent implements OnInit {
           ),
         );
         this.cargandoCatalogos.set(false);
-        if (this.data.recibo) this.prefillDesdeBorrador(this.data.recibo);
+        if (this.esCorregir) this.prefillParaCorregir(this.data.recibo!);
+        else if (this.data.recibo) this.prefillDesdeBorrador(this.data.recibo);
         else if (this.data.prefill) this.aplicarPrefill(this.data.prefill);
         precargarAutorizoUsuario(
           this.form.controls.idPersonaAutorizo,
@@ -566,6 +663,98 @@ export class ReciboFormDialogComponent implements OnInit {
     }
   }
 
+  /** Carga TODO el recibo para corregirlo, sin bloquear nada: cabecera,
+   *  medios de pago, contraparte y el reparto a kardex (la línea EFECTIVO
+   *  no es una fila: es el resto, solo se toma su plan de cuentas). Las
+   *  líneas cuyo kardex ya no está abierto no se pueden precargar. */
+  private prefillParaCorregir(r: Recibo): void {
+    this.form.patchValue({
+      numeroRecibo: r.numero != null ? Number(r.numero) : null,
+      fecha: this.parseFecha(r.fecha),
+      montoTotal: Number(r.montoTotal),
+      moneda: r.moneda ?? 'BS',
+      tipoCambio: r.tipoCambio != null ? Number(r.tipoCambio) : null,
+      concepto: r.concepto ?? '',
+      idPersonaAutorizo: r.idPersonaAutorizo ?? r.personaAutorizo?.id ?? null,
+      idFormaPago: r.idFormaPago ?? null,
+      idCuentaBancaria: r.idCuentaBancaria ?? null,
+      nroComprobante: r.nroComprobante ?? null,
+    });
+    for (const medio of mediosMixtos(r.pagos).slice(1)) {
+      this.f.pagosAdicionales.push(crearFilaPagoAdicional(medio));
+    }
+
+    // Contraparte (el valueChanges de contraparteTipo limpia los campos: se
+    // asigna el tipo primero sin emitir).
+    const tipoCp: ContraparteTipo = r.idActorProductivoMinero
+      ? 'ACTOR'
+      : r.idCliente
+        ? 'CLIENTE'
+        : r.idLaboratorio
+          ? 'LABORATORIO'
+          : r.idInversion
+            ? 'INVERSION'
+            : r.idPersona
+            ? 'PERSONA'
+            : 'TEXTO';
+    this.f.contraparteTipo.setValue(tipoCp, { emitEvent: false });
+    if (tipoCp === 'ACTOR') this.f.idActorContraparte.setValue(r.idActorProductivoMinero!);
+    if (tipoCp === 'CLIENTE') this.f.idClienteContraparte.setValue(r.idCliente!);
+    if (tipoCp === 'LABORATORIO') this.f.idLaboratorioContraparte.setValue(r.idLaboratorio!);
+    if (tipoCp === 'INVERSION') this.f.idInversionContraparte.setValue(r.idInversion!);
+    if (tipoCp === 'TEXTO') this.f.textoContraparte.setValue(r.nombresApellidos ?? '');
+    if (tipoCp === 'PERSONA') {
+      const persona =
+        this.personas().find((p) => String(p.id) === String(r.idPersona)) ??
+        (r.persona as unknown as PersonaCI | undefined) ??
+        null;
+      this.f.personaContraparte.setValue(persona);
+    }
+
+    if (!this.pideDetalles) return;
+    const plan = (id?: number | null) =>
+      id != null ? (this.cuentasPlan().find((c) => c.id === id) ?? null) : null;
+    let sinKardex = 0;
+    for (const d of r.detalles ?? []) {
+      if (d.activo === false) continue;
+      if (d.destino === 'EFECTIVO') {
+        this.f.planCuentasEfectivo.setValue(plan(d.idPlanCuentas));
+        continue;
+      }
+      const idTitular =
+        d.destino === 'PERSONAL'
+          ? d.idPersona
+          : d.destino === 'ACTOR'
+            ? d.idActorProductivoMinero
+            : d.destino === 'CLIENTE'
+              ? d.idCliente
+              : d.destino === 'INVERSION'
+                ? d.idInversion
+                : d.idLaboratorio;
+      const destinatario = this.destinatariosKardex().find(
+        (x) => x.tipo === d.destino && x.id === String(idTitular),
+      );
+      if (!destinatario) {
+        sinKardex++;
+        continue;
+      }
+      const fila = this.crearFilaDetalle();
+      fila.patchValue({
+        destinatario,
+        planCuentas: plan(d.idPlanCuentas),
+        monto: Number(d.monto),
+      });
+      this.detalles.push(fila);
+    }
+    if (sinKardex > 0) {
+      this.snackBar.open(
+        `${sinKardex} línea(s) del reparto no se pudieron cargar: su kardex ya no está abierto. Revisá el reparto antes de guardar.`,
+        'Cerrar',
+        { duration: 7000 },
+      );
+    }
+  }
+
   /** Carga la cabecera del BORRADOR y bloquea los campos que no se pueden
    *  corregir al procesar (fecha, monto, concepto, contraparte). */
   private prefillDesdeBorrador(r: Recibo): void {
@@ -596,6 +785,8 @@ export class ReciboFormDialogComponent implements OnInit {
       'personaContraparte',
       'idActorContraparte',
       'idClienteContraparte',
+      'idLaboratorioContraparte',
+      'idInversionContraparte',
       'textoContraparte',
     ] as const) {
       this.f[nombre].disable({ emitEvent: false });
@@ -616,6 +807,12 @@ export class ReciboFormDialogComponent implements OnInit {
     }
     if (r.cliente) {
       return `${r.cliente.nombre} (cliente)`;
+    }
+    if (r.laboratorio) {
+      return `${r.laboratorio.nombre} (laboratorio)`;
+    }
+    if (r.inversion) {
+      return `${r.inversion.nombre} (inversión)`;
     }
     return r.nombresApellidos || '—';
   }
@@ -699,7 +896,54 @@ export class ReciboFormDialogComponent implements OnInit {
     const deClientes = this.clientes().map((c) =>
       conCodigo('CLIENTE', String(c.id), `${c.nombre} · cliente`),
     );
-    return [...dePersonas, ...deActores, ...deClientes];
+    const deLaboratorios = this.laboratorios().map((l) =>
+      conCodigo('LABORATORIO', String(l.id), `${l.nombre} · laboratorio`),
+    );
+    const deInversiones = this.inversiones().map((inv) =>
+      conCodigo('INVERSION', String(inv.id), `${inv.nombre} · inversión`),
+    );
+    // Sub-kardex (KA-005-2 · TOQA KASA R.L. · COMPRA DE CAMIÓN): misma
+    // contraparte, pero la línea va a ese kardex y no al principal.
+    const deSubKardex = this.subKardexAbiertos().map((k): DestinatarioKardex => {
+      const tipo: DestinoFila =
+        k.tipo === 'ACTOR' ? 'ACTOR'
+          : k.tipo === 'CLIENTE' ? 'CLIENTE'
+            : k.tipo === 'LABORATORIO' ? 'LABORATORIO'
+              : k.tipo === 'INVERSION' ? 'INVERSION'
+                : 'PERSONAL';
+      const id = String(
+        k.idActorProductivoMinero ?? k.idCliente ?? k.idLaboratorio ?? k.idInversion ?? k.idPersona ?? '',
+      );
+      const titular =
+        k.actorProductivoMinero?.nombre ??
+        k.cliente?.nombre ??
+        k.laboratorio?.nombre ??
+        k.inversion?.nombre ??
+        (k.persona
+          ? `${k.persona.nombres} ${k.persona.apellidoPaterno ?? ''} ${k.persona.apellidoMaterno ?? ''}`
+              .trim()
+              .replace(/\s+/g, ' ')
+          : '');
+      const label = [k.codigo, titular, k.descripcion || 'sub-kardex']
+        .filter(Boolean)
+        .join(' · ');
+      return { tipo, id, idKardex: k.id, label, buscar: label.toLowerCase() };
+    });
+    // Cada sub-kardex justo debajo de su principal, para que se vea el -2, -3.
+    const principales = [
+      ...dePersonas,
+      ...deActores,
+      ...deClientes,
+      ...deLaboratorios,
+      ...deInversiones,
+    ];
+    const resultado: DestinatarioKardex[] = [];
+    for (const p of principales) {
+      resultado.push(p);
+      resultado.push(...deSubKardex.filter((s) => s.tipo === p.tipo && s.id === p.id));
+    }
+    const sueltos = deSubKardex.filter((s) => !resultado.includes(s));
+    return [...resultado, ...sueltos];
   }
 
   displayDestinatario = (v: DestinatarioControlValue): string => {
@@ -719,6 +963,12 @@ export class ReciboFormDialogComponent implements OnInit {
   }
 
   // ---------- Forma de pago bancaria ----------
+
+/** Efectivo o depósito en Bs: el monto se redondea a décimos (no hay
+   *  monedas de menos de 10 centavos). */
+  get redondeaEfectivo(): boolean {
+    return !this.esUsd && esFormaEnEfectivo(this.formaPagoSeleccionada());
+  }
 
   private formaPagoSeleccionada(): FormaPago | undefined {
     const id = this.f.idFormaPago.value;
@@ -968,6 +1218,14 @@ export class ReciboFormDialogComponent implements OnInit {
         return v.idClienteContraparte
           ? { idCliente: v.idClienteContraparte }
           : `Elige el cliente (${this.labelContraparte.toLowerCase()})`;
+      case 'LABORATORIO':
+        return v.idLaboratorioContraparte
+          ? { idLaboratorio: v.idLaboratorioContraparte }
+          : `Elige el laboratorio (${this.labelContraparte.toLowerCase()})`;
+      case 'INVERSION':
+        return v.idInversionContraparte
+          ? { idInversion: v.idInversionContraparte }
+          : `Elige la inversión (${this.labelContraparte.toLowerCase()})`;
       case 'TEXTO': {
         const texto = (v.textoContraparte ?? '').trim();
         return texto
@@ -1021,6 +1279,8 @@ export class ReciboFormDialogComponent implements OnInit {
     idPersona?: string;
     idActorProductivoMinero?: string;
     idCliente?: string;
+    idLaboratorio?: string;
+    idInversion?: string;
   } {
     const src: ContraparteReciboRequest = this.esBorrador
       ? {
@@ -1028,6 +1288,8 @@ export class ReciboFormDialogComponent implements OnInit {
           idActorProductivoMinero:
             this.data.recibo!.idActorProductivoMinero ?? undefined,
           idCliente: this.data.recibo!.idCliente ?? undefined,
+          idLaboratorio: this.data.recibo!.idLaboratorio ?? undefined,
+          idInversion: this.data.recibo!.idInversion ?? undefined,
         }
       : (contraparte ?? {});
     if (src.idPersona) return { idPersona: String(src.idPersona) };
@@ -1035,6 +1297,9 @@ export class ReciboFormDialogComponent implements OnInit {
       return { idActorProductivoMinero: String(src.idActorProductivoMinero) };
     }
     if (src.idCliente) return { idCliente: String(src.idCliente) };
+    if (src.idLaboratorio) return { idLaboratorio: String(src.idLaboratorio) };
+    // Recibo a cuenta de una inversión: el efectivo es lo invertido (DEBE en su kardex).
+    if (src.idInversion) return { idInversion: String(src.idInversion) };
     return {};
   }
 
@@ -1069,11 +1334,38 @@ export class ReciboFormDialogComponent implements OnInit {
   /** Filas de reparto + fila EFECTIVO por el resto (si > 0). El destino del
    *  gasto viaja dentro de cada línea (`idPlanCuentas`); la línea EFECTIVO
    *  además lleva la contraparte (a quién se le entrega el efectivo). */
+  /** Inversión de la contraparte (la del borrador al procesarlo). */
+  private idInversionActual(): string | null {
+    const id = this.esBorrador
+      ? this.data.recibo!.idInversion
+      : this.f.contraparteTipo.value === 'INVERSION'
+        ? this.f.idInversionContraparte.value
+        : null;
+    return id != null ? String(id) : null;
+  }
+
+  /** Kardex abiertos de la inversión elegida: el principal (id null) y sus
+   *  sub-kardex. Con un solo kardex no hace falta elegir (lista de 1). */
+  kardexDeInversion(): { id: string | null; label: string }[] {
+    const idInv = this.idInversionActual();
+    if (!idInv) return [];
+    const principal = this.codigosKardex().get(`INVERSION:${idInv}`);
+    const subs = this.subKardexAbiertos()
+      .filter((k) => k.tipo === 'INVERSION' && String(k.idInversion ?? k.inversion?.id ?? '') === idInv)
+      .map((k) => ({ id: String(k.id), label: `${k.codigo} · ${k.descripcion || 'sub-kardex'}` }));
+    return [
+      ...(principal ? [{ id: null, label: `${principal} · principal` }] : []),
+      ...subs,
+    ];
+  }
+
   private construirDetalles(
     cpEfectivo: {
       idPersona?: string;
       idActorProductivoMinero?: string;
       idCliente?: string;
+      idLaboratorio?: string;
+      idInversion?: string;
     } = {},
   ): DetalleReciboRequest[] {
     const detalles: DetalleReciboRequest[] = this.filas.map((fila) => {
@@ -1089,7 +1381,10 @@ export class ReciboFormDialogComponent implements OnInit {
       };
       if (fv.destinatario.tipo === 'PERSONAL') linea.idPersona = fv.destinatario.id;
       else if (fv.destinatario.tipo === 'ACTOR') linea.idActorProductivoMinero = fv.destinatario.id;
+      else if (fv.destinatario.tipo === 'LABORATORIO') linea.idLaboratorio = fv.destinatario.id;
+      else if (fv.destinatario.tipo === 'INVERSION') linea.idInversion = fv.destinatario.id;
       else linea.idCliente = fv.destinatario.id;
+      if (fv.destinatario.idKardex) linea.idKardex = fv.destinatario.idKardex;
       if (this.data.prefill?.lote) linea.lote = this.data.prefill.lote;
       return linea;
     });
@@ -1100,6 +1395,12 @@ export class ReciboFormDialogComponent implements OnInit {
         monto: efectivo,
         ...cpEfectivo,
       };
+      // Inversión: lo invertido va al sub-kardex elegido (sin él, al principal).
+      const idKardex = this.f.idKardexInversion.value;
+      if (cpEfectivo.idInversion && idKardex &&
+          this.kardexDeInversion().some((k) => k.id === idKardex)) {
+        linea.idKardex = idKardex;
+      }
       const e = this.f.planCuentasEfectivo.value;
       if (e && typeof e === 'object') linea.idPlanCuentas = e.id;
       detalles.push(linea);
@@ -1165,6 +1466,16 @@ export class ReciboFormDialogComponent implements OnInit {
         ...contraparte,
       };
       if (v.moneda === 'USD') gen.tipoCambio = Number(v.tipoCambio);
+      if (this.pideNumeroRecibo && v.numeroRecibo != null && String(v.numeroRecibo).trim() !== '') {
+        gen.numeroRecibo = Number(v.numeroRecibo);
+      }
+      // Al corregir se conservan los vínculos del recibo original.
+      if (this.esCorregir) {
+        const r = this.data.recibo!;
+        if (r.idRecepcionMineral) gen.idRecepcionMineral = r.idRecepcionMineral;
+        if (r.idValorizacionMineral) gen.idValorizacionMineral = r.idValorizacionMineral;
+        if (r.idVentaLote) gen.idVentaLote = r.idVentaLote;
+      }
       if (this.data.prefill?.idRecepcionMineral) {
         gen.idRecepcionMineral = this.data.prefill.idRecepcionMineral;
       }
@@ -1189,12 +1500,17 @@ export class ReciboFormDialogComponent implements OnInit {
     }
 
     this.guardando.set(true);
-    const envio = this.esBorrador
-      ? this.reciboService.procesar(
+    const envio = this.esCorregir
+      ? this.reciboService.corregir(
           this.data.recibo!.id,
-          request as ProcesarReciboRequest,
+          request as GenerarReciboRequest,
         )
-      : this.reciboService.generar(request as GenerarReciboRequest);
+      : this.esBorrador
+        ? this.reciboService.procesar(
+            this.data.recibo!.id,
+            request as ProcesarReciboRequest,
+          )
+        : this.reciboService.generar(request as GenerarReciboRequest);
     envio.subscribe({
       next: (recibo) => {
         this.guardando.set(false);
@@ -1213,6 +1529,7 @@ export class ReciboFormDialogComponent implements OnInit {
   }
 
   private mensajeExito(): string {
+    if (this.esCorregir) return 'Recibo corregido: saldos de kardex, caja y bancos recalculados';
     if (this.esGenerar) return 'Recibo generado (borrador)';
     return this.esIngreso ? 'Ingreso procesado' : 'Egreso procesado';
   }

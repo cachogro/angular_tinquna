@@ -35,6 +35,7 @@ import { errorInterceptor } from './core/auth/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/loading/loading.interceptor';
 import { provideFechaDdMmAaaa } from './shared/utils/fecha-date-adapter';
 import { HoraServidorService } from './services/hora-servidor.service';
+import { providePaginadorEs } from './shared/utils/paginador-es';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -59,6 +60,8 @@ export const appConfig: ApplicationConfig = {
     provideAnimationsAsync(),
     // Fechas dd/mm/aaaa en todos los datepicker del sistema.
     provideFechaDdMmAaaa(),
+    // Paginador de las bandejas en español.
+    providePaginadorEs(),
     // Hora del servidor para todo el sistema (ahoraServidor()); no bloquea el arranque.
     provideAppInitializer(() => inject(HoraServidorService).iniciar()),
     importProvidersFrom(

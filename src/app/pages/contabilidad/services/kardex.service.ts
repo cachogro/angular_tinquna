@@ -10,6 +10,9 @@ import {
   FiltrosKardex,
   Kardex,
   KardexPaginado,
+  ModificarAperturaKardexRequest,
+  ResumenInversion,
+  ValorizacionesDeKardexPaginado,
 } from '../models/kardex.models';
 import { FormatoReporte } from '../../../shared/utils/descarga-archivo.util';
 
@@ -34,6 +37,10 @@ export class KardexService {
       );
     if (filtros.idPersona) params = params.set('idPersona', filtros.idPersona);
     if (filtros.idCliente) params = params.set('idCliente', filtros.idCliente);
+    if (filtros.idLaboratorio)
+      params = params.set('idLaboratorio', filtros.idLaboratorio);
+    if (filtros.idInversion)
+      params = params.set('idInversion', filtros.idInversion);
     if (filtros.codigo) params = params.set('codigo', filtros.codigo);
     if (filtros.busqueda) params = params.set('busqueda', filtros.busqueda);
     if (filtros.orderBy) params = params.set('orderBy', filtros.orderBy);
@@ -46,6 +53,18 @@ export class KardexService {
     return this.http.get<Kardex>(`${this.baseUrl}/${id}`);
   }
 
+  /** Valorizaciones del titular del kardex, solo para consulta. */
+  valorizaciones(
+    id: string,
+    page: number,
+    limit: number,
+  ): Observable<ValorizacionesDeKardexPaginado> {
+    return this.http.get<ValorizacionesDeKardexPaginado>(
+      `${this.baseUrl}/${id}/valorizaciones`,
+      { params: new HttpParams().set('page', page).set('limit', limit) },
+    );
+  }
+
   /** Abre el N°1 de un destinatario (actor o persona). */
   abrir(data: AbrirKardexRequest): Observable<Kardex> {
     return this.http.post<Kardex>(this.baseUrl, data);
@@ -54,19 +73,18 @@ export class KardexService {
   /** Cierra y abre el siguiente número con el arrastre del saldo.
    *  `fechaCierre` ("YYYY-MM-DD") es también la apertura del siguiente; sin
    *  ella el back usa hoy. */
-  cerrar(id: string, fechaCierre?: string): Observable<CerrarKardexResponse> {
-    return this.http.patch<CerrarKardexResponse>(
-      `${this.baseUrl}/${id}/cerrar`,
-      fechaCierre ? { fechaCierre } : {},
-    );
+  cerrar(id: string, fechaCierre?: string, abrirSiguiente = true): Observable<CerrarKardexResponse> {
+    return this.http.patch<CerrarKardexResponse>(`${this.baseUrl}/${id}/cerrar`, {
+      ...(fechaCierre ? { fechaCierre } : {}),
+      // false = cierre definitivo (inversiones: sin abrir el N° siguiente).
+      ...(abrirSiguiente ? {} : { abrirSiguiente: false }),
+    });
   }
 
   /** Corrige el saldo de apertura del N°1; el back recalcula las líneas y,
    *  en cadena, el cierre y la apertura de los N° siguientes. */
-  modificarSaldoInicial(id: string, saldoInicial: number): Observable<Kardex> {
-    return this.http.patch<Kardex>(`${this.baseUrl}/${id}/saldo-inicial`, {
-      saldoInicial,
-    });
+  modificarSaldoInicial(id: string, cambios: ModificarAperturaKardexRequest): Observable<Kardex> {
+    return this.http.patch<Kardex>(`${this.baseUrl}/${id}/saldo-inicial`, cambios);
   }
 
   /** Reabre; borra el N°+1 si no tuvo movimientos. */
@@ -87,15 +105,25 @@ export class KardexService {
     return this.http.patch<Kardex>(`${this.baseUrl}/${id}/reactivar`, {});
   }
 
-  /** Excel (o PDF) del kardex (cabecera + movimientos). */
+  /** Excel (o PDF) del kardex (cabecera + movimientos). En una inversión
+   *  trae debajo el resumen con sus sub-kardex; con `consolidado`, además
+   *  el detalle de las líneas de cada sub-kardex. */
   descargarExcel(
     id: string,
     formato: FormatoReporte = 'EXCEL',
+    consolidado = false,
   ): Observable<Blob> {
+    let params = new HttpParams().set('formato', formato);
+    if (consolidado) params = params.set('consolidado', true);
     return this.http.get(`${this.baseUrl}/${id}/excel`, {
-      params: new HttpParams().set('formato', formato),
+      params,
       responseType: 'blob',
     });
+  }
+
+  /** Resumen de una inversión: principal + sub-kardex + total invertido. */
+  resumenInversion(id: string): Observable<ResumenInversion> {
+    return this.http.get<ResumenInversion>(`${this.baseUrl}/${id}/inversion/resumen`);
   }
 
   /** Excel (o PDF) del resumen de deudas de todos los kardex. Sin `tipo` salen todos. */

@@ -1,7 +1,7 @@
 <h2 mat-dialog-title>
   @if (traspaso(); as t) {
-  <mat-icon [class.td-icono--deposito]="t.tipo === 'DEPOSITO'" [class.td-icono--retiro]="t.tipo === 'RETIRO'">
-    {{ t.tipo === 'DEPOSITO' ? 'call_made' : 'call_received' }}
+  <mat-icon [class.td-icono--deposito]="t.tipo === 'DEPOSITO'" [class.td-icono--retiro]="t.tipo !== 'DEPOSITO'">
+    {{ t.tipo === 'DEPOSITO' ? 'call_made' : t.tipo === 'RETIRO' ? 'call_received' : 'currency_exchange' }}
   </mat-icon>
   {{ tipoLabel(t) }}
   } @else {
@@ -49,16 +49,16 @@
       <strong>{{ t.planCuentas | planCuenta }}</strong>
     </div>
     <div class="td-tile td-tile--destacado">
-      <small>Monto</small>
+      <small>{{ t.tipo === 'COMPRA_USD' ? 'Dólares comprados' : 'Monto' }}</small>
       <strong>{{ moneda(t) }} {{ num(t.monto) | number:'1.2-2' }}</strong>
       @if (t.moneda === 'USD' && num(t.tipoCambio) > 0) {
-      <small>T.C. {{ num(t.tipoCambio) | number:'1.2-4' }} = Bs {{ equivalenteBs(t) | number:'1.2-2' }}</small>
+      <small>T.C. {{ num(t.tipoCambio) | number:'1.2-4' }} = Bs {{ equivalenteBs(t) | number:'1.2-2' }}{{ t.tipo === 'COMPRA_USD' ? ' (costo)' : '' }}</small>
       }
     </div>
   </div>
 
   <p class="td-linea"><strong>Concepto:</strong> {{ t.concepto }}</p>
-  <p class="td-linea"><strong>N° comprobante:</strong> <span class="nro-cpte">{{ t.nroComprobante || '—' }}</span></p>
+  <p class="td-linea"><strong>N° comprobante / transacción:</strong> <span class="nro-cpte">{{ t.nroComprobante || '—' }}</span></p>
 
   @if (t.movimientosCaja.length) {
   <h3>Movimiento en la caja de flujo</h3>

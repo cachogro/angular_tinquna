@@ -387,6 +387,7 @@ export interface Laboratorio {
   nombre: string;
   direccion?: string;
   telefono?: string;
+  nit?: string | null;
   activo: boolean;
   fechaRegistro?: string;
   fechaUltimaModificacion?: string;
@@ -398,6 +399,53 @@ export interface GuardarLaboratorioRequest {
   nombre: string;
   direccion?: string;
   telefono?: string;
+  /** NIT (solo dígitos). null = borrar el NIT. */
+  nit?: string | null;
+}
+
+// ==========================================================
+// INVERSIÓN (construcción, vehículo, maquinaria) con kardex propio
+// ==========================================================
+
+export type TipoInversion = 'CONSTRUCCION' | 'VEHICULO' | 'MAQUINARIA' | 'OTRO';
+export type EstadoInversion = 'EN_CURSO' | 'CONCLUIDA' | 'VENDIDA';
+
+export const TIPOS_INVERSION: { valor: TipoInversion; nombre: string }[] = [
+  { valor: 'CONSTRUCCION', nombre: 'Construcción' },
+  { valor: 'VEHICULO', nombre: 'Vehículo' },
+  { valor: 'MAQUINARIA', nombre: 'Maquinaria' },
+  { valor: 'OTRO', nombre: 'Otro' },
+];
+
+export const ESTADOS_INVERSION: { valor: EstadoInversion; nombre: string }[] = [
+  { valor: 'EN_CURSO', nombre: 'En curso' },
+  { valor: 'CONCLUIDA', nombre: 'Concluida' },
+  { valor: 'VENDIDA', nombre: 'Vendida' },
+];
+
+export interface Inversion {
+  id: string;
+  nombre: string;
+  tipo: TipoInversion;
+  descripcion?: string | null;
+  /** Placa, N° de chasis o de serie. */
+  placaSerie?: string | null;
+  /** "YYYY-MM-DD" */
+  fechaInicio?: string | null;
+  presupuesto?: string | number | null;
+  estado: EstadoInversion;
+  activo: boolean;
+}
+
+export interface GuardarInversionRequest {
+  id?: string | number;
+  nombre: string;
+  tipo: TipoInversion;
+  descripcion?: string;
+  placaSerie?: string;
+  fechaInicio?: string;
+  presupuesto?: number;
+  estado?: EstadoInversion;
 }
 
 // ==========================================================
@@ -434,6 +482,10 @@ export interface CuentaFinanciera {
   fechaSaldoInicial?: string | null;
   /** La cuenta usa chequera: los pagos con CHEQUE consumen sus talonarios. */
   manejaCheques?: boolean;
+  /** Cuenta contable de la cuenta bancaria (grupo 1101): se preselecciona
+   *  como cuenta del medio en cada movimiento de su libreta. */
+  idPlanCuentas?: number | null;
+  planCuentas?: PlanCuentasResumen | null;
   activo?: boolean;
   usuarioUltimaModificacion?: string | null;
   fechaUltimaModificacion?: string | null;
@@ -465,6 +517,8 @@ export interface GuardarCuentaFinancieraRequest {
   /** "YYYY-MM-DD" */
   fechaSaldoInicial?: string;
   manejaCheques?: boolean;
+  /** Cuenta contable (grupo 1101); null = sin asignar. */
+  idPlanCuentas?: number | null;
 }
 
 /** Un solo POST para crear y actualizar: sin `id` crea, con `id` actualiza.

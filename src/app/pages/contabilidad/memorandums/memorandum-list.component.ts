@@ -57,7 +57,7 @@ export class MemorandumListComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
-  readonly columnas = ['fecha', 'cite', 'persona', 'llamada', 'motivo', 'sancion', 'importe', 'estado', 'acciones'];
+  readonly columnas = ['idRegistro', 'fecha', 'cite', 'persona', 'llamada', 'motivo', 'sancion', 'importe', 'estado', 'acciones'];
 
   readonly cargando = signal(true);
   readonly registros = signal<MemorandumResumen[]>([]);

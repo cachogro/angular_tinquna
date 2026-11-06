@@ -1,0 +1,10 @@
+@use '../clientes-compradores/clientes-compradores.component';
+
+.inv-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.inv-excedido {
+  color: var(--tk-rojo, #c62828);
+}

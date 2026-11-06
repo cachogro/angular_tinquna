@@ -39,6 +39,8 @@ import {
   GuardarEntidadFinancieraRequest,
   GuardarFormaPagoRequest,
   GuardarLaboratorioRequest,
+  GuardarInversionRequest,
+  Inversion,
   GuardarLugarAcopioRequest,
   GuardarMineralRequest,
   GuardarTipoCalculoValorizacionRequest,
@@ -375,6 +377,28 @@ export class ParametricasService {
         .pipe(shareReplay(1));
     }
     return this.municipios$;
+  }
+
+  // ==========================================================
+  // INVERSIONES (construcciones, vehículos, maquinaria)
+  // ==========================================================
+
+  private readonly inversionUrl = `${this.baseUrl}/inversion`;
+
+  /** Pocas por empresa: sin paginación, el filtro se hace en el front. */
+  obtenerInversiones(): Observable<Inversion[]> {
+    return this.http.get<Inversion[]>(this.inversionUrl);
+  }
+
+  /** Sin `id` crea, con `id` actualiza. */
+  guardarInversion(data: GuardarInversionRequest): Observable<Inversion> {
+    return this.http.post<Inversion>(this.inversionUrl, data);
+  }
+
+  cambiarEstadoInversion(id: string, activo: boolean): Observable<Inversion> {
+    return this.http.patch<Inversion>(`${this.inversionUrl}/cambiar_estado/${id}`, {
+      activo,
+    });
   }
 
   // ==========================================================

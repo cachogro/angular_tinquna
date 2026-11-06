@@ -39,7 +39,9 @@ export type TipoOrigenMovimiento =
   | 'TRASPASO'
   | 'PAGO_VALORIZACION'
   | 'BIEN_DACION_VENTA'
-  | 'BIEN_DACION_GASTO';
+  | 'BIEN_DACION_GASTO'
+  // Constancia en 0 de una liquidación de minerales del kardex de un cliente.
+  | 'LIQUIDACION_KARDEX';
 
 /** Documento que generó un movimiento de caja o de libreta. Con origen, el
  *  movimiento se corrige o anula desde ese documento, no desde la bandeja. */
@@ -66,6 +68,7 @@ export const DESTINO_ORIGEN_MOVIMIENTO: Record<TipoOrigenMovimiento, DestinoOrig
   },
   BIEN_DACION_VENTA: { icono: 'sell', ruta: '/contabilidad/kardex', pantalla: 'Kardex' },
   BIEN_DACION_GASTO: { icono: 'sell', ruta: '/contabilidad/kardex', pantalla: 'Kardex' },
+  LIQUIDACION_KARDEX: { icono: 'menu_book', ruta: '/contabilidad/kardex', pantalla: 'Kardex' },
 };
 
 export interface MovimientoCaja {
@@ -98,6 +101,10 @@ export interface MovimientoCaja {
    *  mano pueden traerlo como texto libre. */
   idPlanCuentas?: number | null;
   planCuentas?: PlanCuentas | string | null;
+  /** Cuenta contable del medio (la caja): 110101001 Caja Moneda Nacional
+   *  por defecto; editable durante la migración. */
+  idPlanCuentasMedio?: number | null;
+  planCuentasMedio?: PlanCuentas | null;
   /** Presente cuando el movimiento nace de generar un recibo. */
   idRecibo?: string | null;
   /** Presente cuando el movimiento nace de un traspaso caja↔banco. */
@@ -115,6 +122,8 @@ export interface MovimientoCaja {
   /** Saldo corriente tras el movimiento (por moneda). */
   saldo: string;
   activo: boolean;
+  /** Hora en que se registró: ordena los reflejos bancarios del mismo día. */
+  fechaRegistro?: string | null;
   usuarioUltimaModificacion?: string | null;
   fechaUltimaModificacion?: string | null;
 }
@@ -127,11 +136,37 @@ export interface CajaEnMovimiento {
   fechaSaldoInicial: string | null;
 }
 
+/** Movimiento de una libreta bancaria (misma moneda) reflejado en la caja
+ *  de flujo principal: solo informativo, no mueve el saldo de caja. */
+export interface ReflejoBancoCaja {
+  id: string;
+  fecha: string;
+  folio: number | null;
+  /** "BNB 1234567" */
+  cuenta: string;
+  idCuentaBancaria: number;
+  concepto: string;
+  entregaFondosA: string | null;
+  facturaRecibo: string | null;
+  nroComprobante: string | null;
+  medio: string | null;
+  planCuentas: PlanCuentas | null;
+  /** Cuenta contable del medio (la cuenta bancaria). */
+  planCuentasMedio?: PlanCuentas | null;
+  ingresoBanco: number;
+  egresoBanco: number;
+  idRecibo: string | null;
+  idTraspaso: string | null;
+  fechaRegistro: string | null;
+}
+
 /** Respuesta de GET /contabilidad/movimiento-caja */
 export interface CajaFlujoResponse {
   caja: CajaEnMovimiento;
   periodos: PeriodoCaja[];
   movimientos: MovimientoCaja[];
+  /** Solo en la caja principal: movimientos bancarios reflejados. */
+  movimientosBanco?: ReflejoBancoCaja[];
 }
 
 /** POST /contabilidad/movimiento-caja — sin `id` crea, con `id` edita. */

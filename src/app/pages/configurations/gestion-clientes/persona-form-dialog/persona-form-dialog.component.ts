@@ -1,6 +1,6 @@
 // src/app/pages/configurations/gestion-clientes/persona-form-dialog/persona-form-dialog.component.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -45,6 +45,7 @@ import { PersonaTipoFormDialogComponent } from './persona-tipo-form-dialog/perso
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { AuthService } from 'src/app/core/auth/services/auth.service';
 export interface PersonaFormDialogData {
   persona: PersonaCI | null; // null = crear, con valor = editar
   /** Solo al crear: precarga este actor productivo en el formulario
@@ -93,6 +94,13 @@ export class PersonaFormDialogComponent implements OnInit {
   /** true cuando el actor productivo minero elegido es la propia empresa
    *  (id 1, "TINKURIKUNA"): se pide el registro completo de personal. */
   readonly esRegistroPersonalEmpresa = signal(false);
+
+  private readonly ocultaDatosContacto = inject(AuthService).ocultaDatosContacto;
+
+  /** Operador y técnico solo ven el celular del personal interno. */
+  readonly muestraCelular = computed(
+    () => !this.ocultaDatosContacto() || this.esRegistroPersonalEmpresa(),
+  );
 
   get esEdicion(): boolean {
     return !!this.data.persona;
@@ -516,12 +524,15 @@ export class PersonaFormDialogComponent implements OnInit {
       request.apellidoMaterno = '';
     }
 
-    // Celular es opcional (mismo criterio que apellido materno).
+    // Celular es opcional (mismo criterio que apellido materno). Si el rol
+    // no lo ve, no se envía y el back conserva el registrado.
     const celular = (v.celular ?? '').trim();
-    if (celular) {
-      request.celular = celular;
-    } else if (this.esEdicion) {
-      request.celular = '';
+    if (this.muestraCelular()) {
+      if (celular) {
+        request.celular = celular;
+      } else if (this.esEdicion) {
+        request.celular = '';
+      }
     }
 
     request.tratamiento = v.tratamiento || null;

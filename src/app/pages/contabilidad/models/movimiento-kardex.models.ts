@@ -13,7 +13,8 @@ import { MedioPagoRequest } from './medio-pago.models';
 
 export type { PlanCuentas, FormaPago, KardexSubcuenta };
 
-export type TipoMovimientoKardexLinea = 'DEBE' | 'HABER';
+/** RECONOCIMIENTO: bono con el mismo monto en DEBE y HABER; no cambia el saldo. */
+export type TipoMovimientoKardexLinea = 'DEBE' | 'HABER' | 'RECONOCIMIENTO';
 
 /** Persona tal como viene anidada como cobrador (subset). */
 export interface PersonaEnMovimientoKardex {
@@ -33,6 +34,8 @@ export interface MovimientoKardex {
   /** Documento que respalda la línea (ej. "REC:C-406", "DET. ADJ."). */
   facturaRecibo?: string | null;
   detalle: string;
+  /** Lote de mineral (venta / liquidación a un cliente). */
+  lote?: string | null;
   idSubcuenta?: number | null;
   subcuenta?: KardexSubcuenta | null;
   idFormaPago?: number | null;
@@ -51,6 +54,10 @@ export interface MovimientoKardex {
   planCuentas?: PlanCuentas | null;
   idCobrador?: string | null;
   cobrador?: PersonaEnMovimientoKardex | null;
+  /** Cobrador que no es una persona registrada (titular cliente / actor). */
+  cobradorNombre?: string | null;
+  /** Quién aprobó una línea sin recibo (las de recibo lo toman del recibo). */
+  idPersonaAutorizo?: string | null;
   idValorizacion?: string | null;
   valorizacion?: { id: string | number } | null;
   /** Moneda de la línea (BS por defecto). En USD la caja o el banco reciben
@@ -83,6 +90,8 @@ export interface MovimientoKardex {
 
 /** POST /contabilidad/movimiento-kardex — sin `id` crea, con `id` edita. */
 export interface GuardarMovimientoKardexRequest {
+  /** Migración (RECIBO_NUMERO_MANUAL): N° del recibo físico si el registro emite recibo. */
+  numeroRecibo?: number;
   id?: string | number;
   idKardex: string;
   fecha: string;
@@ -91,12 +100,17 @@ export interface GuardarMovimientoKardexRequest {
   /** Documento que respalda la línea (ej. "REC:C-406", "DET. ADJ."). */
   facturaRecibo?: string;
   detalle: string;
+  lote?: string;
   idSubcuenta?: number;
   idFormaPago?: number;
   /** Obligatorio cuando la forma de pago es bancaria (transacción, QR, cheque…). */
   idCuentaBancaria?: number;
   idPlanCuentas?: number;
   idCobrador?: string;
+  /** Cobrador como texto cuando no es una persona registrada. */
+  cobradorNombre?: string;
+  /** "Aprobado por": va al recibo si la línea genera uno; si no, a la línea. */
+  idPersonaAutorizo?: string;
   idValorizacion?: string;
   /** Pago de deuda mixto (HABER nuevo): genera recibo de ingreso. */
   pagos?: MedioPagoRequest[];

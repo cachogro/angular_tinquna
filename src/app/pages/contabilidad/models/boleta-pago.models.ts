@@ -179,6 +179,8 @@ export interface EmitirBoletaRequest extends DatosPagoRequest {
   otrosDescuentosLey?: number;
   /** Omitido = cuota pactada de cada préstamo; enviado (aunque sea []) = tal cual. */
   descuentos?: DescuentoPrestamoRequest[];
+  /** Anticipo de su kardex PERSONAL descontado del sueldo (Bs). El recibo sale por neto + anticipo. */
+  descuentoAnticipo?: number;
   concepto?: string;
   observaciones?: string;
 }

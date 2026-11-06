@@ -61,7 +61,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto (Bs)</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="pago.controls.enEfectivo.value" />
         @if (form.controls.monto.hasError('required') && form.controls.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }

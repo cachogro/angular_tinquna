@@ -54,6 +54,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
+import { unirComprobante } from 'src/app/shared/utils/comprobante.util';
 
 export interface MovimientoFormDialogData {
   idCuentaBancaria: number;
@@ -285,8 +286,9 @@ export class MovimientoFormDialogComponent implements OnInit {
           this.esUsd && m.tipoCambio != null ? Number(m.tipoCambio) : null,
         concepto: m.concepto,
         tipoTransaccion: m.tipoTransaccion ?? null,
-        nroTransaccion: m.nroTransaccion ?? '',
-        facturaRecibo: m.facturaRecibo ?? '',
+        // Campo único: comprobante o factura; si tenía los dos, la factura se conserva.
+        nroTransaccion: unirComprobante(m.nroTransaccion, m.facturaRecibo).comprobante,
+        facturaRecibo: unirComprobante(m.nroTransaccion, m.facturaRecibo).facturaConservada,
         idPlanCuentas: m.idPlanCuentas ?? null,
       });
       this.precargarContraparte(m);

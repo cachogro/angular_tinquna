@@ -1,0 +1,34 @@
+<h2 mat-dialog-title>Remuestreo</h2>
+
+<mat-dialog-content>
+  <p class="m-t-0">
+    La muestra de la recepción <strong>{{ registro.codigoOperacion }}</strong> se vuelve a mandar al laboratorio.
+    Queda registrado como un servicio más (lo paga la empresa).
+  </p>
+
+  <mat-form-field appearance="outline" class="w-100">
+    <mat-label>Laboratorio</mat-label>
+    <mat-select [formControl]="idLaboratorio">
+      <mat-option [value]="null">
+        El mismo ({{ registro.laboratorio?.nombre || 'de la valorización' }})
+      </mat-option>
+      @for (l of laboratorios(); track l.id) {
+      <mat-option [value]="l.id">{{ l.nombre }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" class="w-100">
+    <mat-label>Motivo (opcional)</mat-label>
+    <input matInput appMayusculas [formControl]="observacion" maxlength="255"
+      placeholder="Ej: NO ESTÁ DE ACUERDO CON LA LEY DE PLATA" />
+  </mat-form-field>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button mat-dialog-close>Cancelar</button>
+  <button mat-flat-button color="primary" (click)="confirmar()">
+    <mat-icon>science</mat-icon>
+    Pasar a remuestreo
+  </button>
+</mat-dialog-actions>

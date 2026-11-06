@@ -112,6 +112,7 @@
         }
       </mat-form-field>
 
+      @if (muestraCelular()) {
       <mat-form-field appearance="outline">
         <mat-label>Celular (opcional)</mat-label>
         <input matInput formControlName="celular" inputmode="numeric" />
@@ -119,6 +120,7 @@
         <mat-error>Solo números (6 a 15 dígitos)</mat-error>
         }
       </mat-form-field>
+      }
 
       <mat-form-field appearance="outline">
         <mat-label>Tratamiento (opcional)</mat-label>

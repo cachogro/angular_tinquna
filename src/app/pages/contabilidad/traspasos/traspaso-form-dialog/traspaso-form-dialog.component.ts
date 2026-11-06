@@ -12,6 +12,7 @@ import {
   tipoCambioCuatroDecimales,
 } from '../../../../shared/utils/numero.util';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -41,6 +42,7 @@ import {
   PersonaAutorizoEnTraspaso,
   Traspaso,
   TipoTraspaso,
+  costoCompraUsd,
 } from '../../models/traspaso.models';
 import { TraspasoService } from '../../services/traspaso.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
@@ -76,6 +78,7 @@ interface CuentaOpcion {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
     MatDatepickerModule,
     MatProgressSpinnerModule,
@@ -108,7 +111,25 @@ export class TraspasoFormDialogComponent implements OnInit {
     return !!this.data.traspaso;
   }
 
+  /** Compra de dólares: sale en Bs de la caja o de una cuenta en Bs y entra a
+   *  la caja en $us. */
+  get esCompra(): boolean {
+    return this.data.tipo === 'COMPRA_USD';
+  }
+
+  /** Compra pagada con la caja (sin cuenta bancaria). */
+  get compraDesdeCaja(): boolean {
+    return this.esCompra && this.f.origenCompra.value === 'CAJA';
+  }
+
+  /** En una compra solo se ofrecen las cuentas en Bs (con ellas se paga). */
+  cuentasVisibles(): CuentaOpcion[] {
+    return this.esCompra ? this.cuentas().filter((c) => c.moneda === 'BS') : this.cuentas();
+  }
+
   get titulo(): string {
+    // "Nueva compra" pero "Nuevo depósito / retiro".
+    if (this.esCompra) return `${this.esEdicion ? 'Editar' : 'Nueva'} compra de dólares — Bs → Caja $us`;
     const accion = this.esEdicion ? 'Editar' : 'Nuevo';
     return this.data.tipo === 'DEPOSITO'
       ? `${accion} depósito — Caja → Banco`
@@ -120,6 +141,8 @@ export class TraspasoFormDialogComponent implements OnInit {
     idCuentaBancaria: new FormControl<number | null>(null, [
       Validators.required,
     ]),
+    // Compra de dólares: se paga con la caja (Bs) o con una cuenta en Bs.
+    origenCompra: new FormControl<'CAJA' | 'CUENTA'>('CAJA', { nonNullable: true }),
     nroComprobante: new FormControl('', [Validators.maxLength(30)]),
     idPlanCuentas: new FormControl<number | null>(null),
     concepto: new FormControl('', [
@@ -155,6 +178,8 @@ export class TraspasoFormDialogComponent implements OnInit {
     this.f.idCuentaBancaria.valueChanges.subscribe(() =>
       this.sincronizarTipoCambio(),
     );
+    this.f.origenCompra.valueChanges.subscribe(() => this.sincronizarOrigenCompra());
+    this.sincronizarOrigenCompra();
 
     forkJoin({
       entidades: this.parametricasService.obtenerEntidadesFinancieras(),
@@ -204,6 +229,7 @@ export class TraspasoFormDialogComponent implements OnInit {
     const t = this.data.traspaso;
     if (!t) return;
     this.form.patchValue({
+      origenCompra: t.idCuentaBancaria ? 'CUENTA' : 'CAJA',
       fecha: this.parseFecha(t.fecha),
       idCuentaBancaria: t.idCuentaBancaria,
       nroComprobante: t.nroComprobante ?? '',
@@ -217,8 +243,10 @@ export class TraspasoFormDialogComponent implements OnInit {
         ? String(t.personaAutorizo.id)
         : null,
     });
-    // Cuenta bancaria: no se puede cambiar en un update.
+    // Cuenta bancaria (y en una compra, con qué se pagó): no se cambia en un update.
     this.form.controls.idCuentaBancaria.disable();
+    this.form.controls.origenCompra.disable({ emitEvent: false });
+    this.sincronizarOrigenCompra();
     this.sincronizarTipoCambio();
   }
 
@@ -227,6 +255,8 @@ export class TraspasoFormDialogComponent implements OnInit {
   /** Moneda de la cuenta elegida; en edición, si la cuenta ya no está en el
    *  catálogo (inactiva), vale la guardada en el traspaso. */
   get moneda(): MonedaCuentaBancaria | null {
+    // En una compra el monto son los dólares que entran a la caja.
+    if (this.esCompra) return 'USD';
     const id = this.f.idCuentaBancaria.value;
     const cuenta = this.cuentas().find((c) => c.idCuenta === id);
     return cuenta?.moneda ?? (id != null ? this.data.traspaso?.moneda : null) ?? null;
@@ -259,6 +289,23 @@ export class TraspasoFormDialogComponent implements OnInit {
   tipoCambio(): number {
     const v = Number(this.f.tipoCambio.value);
     return Number.isFinite(v) && v > 0 ? v : 0;
+  }
+
+  /** Cuenta obligatoria salvo en una compra pagada con la caja. */
+  private sincronizarOrigenCompra(): void {
+    const cuenta = this.f.idCuentaBancaria;
+    if (this.compraDesdeCaja) {
+      cuenta.clearValidators();
+      if (!this.esEdicion) cuenta.setValue(null, { emitEvent: false });
+    } else {
+      cuenta.setValidators([Validators.required]);
+    }
+    cuenta.updateValueAndValidity({ emitEvent: false });
+  }
+
+  /** Lo que cuesta en Bs la compra de dólares ($us × T.C.). */
+  costoBs(): number {
+    return costoCompraUsd(Number(this.f.monto.value), this.tipoCambio(), this.compraDesdeCaja);
   }
 
   /** Referencial: lo que representa el traspaso en Bs (monto × T.C.). */
@@ -319,7 +366,7 @@ export class TraspasoFormDialogComponent implements OnInit {
     const request: GuardarTraspasoRequest = {
       ...(this.data.traspaso ? { id: this.data.traspaso.id } : {}),
       fecha: this.formatFecha(v.fecha!),
-      idCuentaBancaria: v.idCuentaBancaria!,
+      ...(this.compraDesdeCaja ? {} : { idCuentaBancaria: v.idCuentaBancaria! }),
       tipo: this.data.tipo,
       concepto: v.concepto!.trim(),
       monto: Number(v.monto),

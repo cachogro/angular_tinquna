@@ -53,11 +53,6 @@
     } @else {
     <table mat-table [dataSource]="actores()" class="actores-table">
 
-      <ng-container matColumnDef="id">
-        <th mat-header-cell *matHeaderCellDef>N°</th>
-        <td mat-cell *matCellDef="let row; let i = index">{{ numeroFila(i) }}</td>
-      </ng-container>
-
       <ng-container matColumnDef="actor">
         <th mat-header-cell *matHeaderCellDef>Actor productivo</th>
         <td mat-cell *matCellDef="let row">
@@ -66,6 +61,28 @@
           <div class="actor-cell__telefono">
             <mat-icon inline>call</mat-icon> {{ row.telefono }}
           </div>
+          }
+        </td>
+      </ng-container>
+
+      <!-- Kardex abiertos: el principal y debajo sus sub-kardex (KA-005-2…) -->
+      <ng-container matColumnDef="kardex">
+        <th mat-header-cell *matHeaderCellDef>Kardex</th>
+        <td mat-cell *matCellDef="let row">
+          @for (k of kardexDe(row); track k.id) {
+          <button type="button" class="kardex-link" [class.kardex-link--sub]="!!k.subKardex"
+            (click)="abrirKardex(row, k)"
+            [matTooltip]="(k.descripcion || 'Sin descripción') + ' · Saldo Bs ' + (k.saldoActual | number:'1.2-2')">
+            @if (k.subKardex) {
+            <mat-icon inline>subdirectory_arrow_right</mat-icon>
+            }
+            <span class="kardex-link__codigo">{{ k.codigo }}</span>
+            @if (k.subKardex && k.descripcion) {
+            <span class="kardex-link__desc">{{ k.descripcion }}</span>
+            }
+          </button>
+          } @empty {
+          <span class="kardex-link__vacio">—</span>
           }
         </td>
       </ng-container>
@@ -96,7 +113,7 @@
           <button mat-icon-button (click)="verPersonas(row)" matTooltip="Ver personas asociadas">
             <mat-icon>groups</mat-icon>
           </button>
-          <button mat-icon-button (click)="abrirKardex(row)" matTooltip="Kardex">
+          <button mat-icon-button (click)="abrirKardex(row)" matTooltip="Ver kardex">
             <mat-icon>menu_book</mat-icon>
           </button>
           <button mat-icon-button (click)="abrirDialogo(row)" matTooltip="Editar">
@@ -109,6 +126,11 @@
             </mat-icon>
           </button>
         </td>
+      </ng-container>
+
+      <ng-container matColumnDef="idRegistro">
+        <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+        <td mat-cell *matCellDef="let row" class="col-id">{{ row.id }}</td>
       </ng-container>
 
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>

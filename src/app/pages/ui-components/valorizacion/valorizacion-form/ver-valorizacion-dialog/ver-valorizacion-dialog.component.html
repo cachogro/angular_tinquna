@@ -80,8 +80,8 @@
             </tr>
             }
             <tr>
-              <td class="ticket__td-label">Valor Bruto de Venta (Bs)</td>
-              <td class="ticket__td-valor">{{ formatNumero(data.totalValorBrutoBolivianos) }}</td>
+              <td class="ticket__td-label">VALOR BRUTO DE VENTA (VBV)</td>
+              <td class="ticket__td-valor">{{ formatNumero(redondearEntero(data.valorBrutoVentaBs)) }}</td>
             </tr>
             <tr>
               <td class="ticket__td-label">ANTICIPO</td>
@@ -103,8 +103,8 @@
         </table>
 
         <div class="ticket__saldo">
-          <span>SALDO A PAGAR (VLV)</span>
-          <span class="ticket__saldo-valor">{{ formatNumero(data.totalValorLiquidoVentaBolivianos) }}</span>
+          <span>LÍQUIDO PAGABLE (LP)</span>
+          <span class="ticket__saldo-valor">{{ formatNumero(data.liquidoPagableBs) }}</span>
         </div>
       </div>
 

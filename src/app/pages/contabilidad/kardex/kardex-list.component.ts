@@ -1,7 +1,7 @@
 // src/app/pages/contabilidad/kardex/kardex-list.component.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
@@ -42,6 +42,11 @@ import { PERMISO } from 'src/app/core/auth/models/permisos';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+import {
+  TIPOS_KARDEX_ETIQUETAS,
+  TOOLTIP_VER_KARDEX,
+  etiquetaTipoKardex,
+} from './kardex-tipos';
 @Component({
   selector: 'app-kardex-list',
   standalone: true,
@@ -75,18 +80,18 @@ export class KardexListComponent implements OnInit {
   private readonly kardexService = inject(KardexService);
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly snackBar = inject(MatSnackBar);
   private readonly authService = inject(AuthService);
 
   readonly columnas = [
-    'codigo',
+    'idRegistro', 'codigo',
     'destinatario',
     'numero',
     'tipo',
-    'apertura',
     'descripcion',
+    // Estado + actividad en una sola columna (ver estado en el .html).
     'estado',
-    'actividad',
     'saldoInicial',
     'saldo',
     'acciones',
@@ -105,11 +110,11 @@ export class KardexListComponent implements OnInit {
   /** Pestañas de la bandeja: cada una filtra por un tipo de kardex. */
   readonly pestanas: { label: string; tipo: TipoKardex | null }[] = [
     { label: 'Todos', tipo: null },
-    { label: 'Compras (Actores)', tipo: 'ACTOR' },
-    { label: 'Compras (Asociados)', tipo: 'ASOCIADO' },
-    { label: 'Ventas (Clientes)', tipo: 'CLIENTE' },
-    { label: 'Personal interno', tipo: 'PERSONAL' },
+    // Mismos nombres y orden que "Actores productivos y clientes" (kardex-tipos.ts).
+    ...TIPOS_KARDEX_ETIQUETAS.map((t) => ({ label: t.pestana, tipo: t.tipo })),
   ];
+
+  readonly tooltipVerKardex = TOOLTIP_VER_KARDEX;
   pestanaIndex = 0;
 
   readonly tipoControl = new FormControl<TipoKardex | null>(null);
@@ -132,6 +137,17 @@ export class KardexListComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    // Pestaña guardada en la URL (?tipo=INVERSION): al volver de un kardex
+    // con el botón Atrás se regresa a la misma pestaña, no a "Todos".
+    const tipoUrl = this.route.snapshot.queryParamMap.get('tipo');
+    const indiceUrl = this.pestanas.findIndex((p) => p.tipo === tipoUrl);
+    if (tipoUrl && indiceUrl > 0) {
+      this.pestanaIndex = indiceUrl;
+      this.tipoControl.setValue(this.pestanas[indiceUrl].tipo, {
+        emitEvent: false,
+      });
+    }
+
     this.searchControl.valueChanges
       .pipe(debounceTime(400), distinctUntilChanged())
       .subscribe(() => this.reiniciarYcargar());
@@ -237,20 +253,19 @@ export class KardexListComponent implements OnInit {
 
   onPestanaChange(index: number): void {
     this.pestanaIndex = index;
-    this.tipoControl.setValue(this.pestanas[index].tipo);
+    const tipo = this.pestanas[index].tipo;
+    this.tipoControl.setValue(tipo);
+    // Se anota en la URL (sin agregar historial) para volver a esta pestaña.
+    this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { tipo: tipo ?? null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
   }
 
   etiquetaTipo(tipo: TipoKardex): string {
-    switch (tipo) {
-      case 'ACTOR':
-        return 'Compra · Actor';
-      case 'ASOCIADO':
-        return 'Compra · Asociado';
-      case 'CLIENTE':
-        return 'Venta · Cliente';
-      default:
-        return 'Personal';
-    }
+    return etiquetaTipoKardex(tipo);
   }
 
   limpiarFiltros(): void {
@@ -274,6 +289,12 @@ export class KardexListComponent implements OnInit {
     if (k.tipo === 'CLIENTE') {
       return k.cliente?.nombre ?? `Cliente #${k.idCliente}`;
     }
+    if (k.tipo === 'LABORATORIO') {
+      return k.laboratorio?.nombre ?? `Laboratorio #${k.idLaboratorio}`;
+    }
+    if (k.tipo === 'INVERSION') {
+      return k.inversion?.nombre ?? `Inversión #${k.idInversion}`;
+    }
     const p = k.persona;
     return p
       ? `${p.nombres} ${p.apellidoPaterno} ${p.apellidoMaterno ?? ''}`
@@ -288,7 +309,10 @@ export class KardexListComponent implements OnInit {
       idActorProductivoMinero: k.idActorProductivoMinero ?? undefined,
       idPersona: k.idPersona ?? undefined,
       idCliente: k.idCliente ?? undefined,
+      idLaboratorio: k.idLaboratorio ?? undefined,
+      idInversion: k.idInversion ?? undefined,
       nombreDestinatario: this.nombreDestinatario(k),
+      subKardex: k.subKardex ?? undefined,
     };
     irAGestionKardex(this.router, data);
   }
@@ -377,5 +401,10 @@ export class KardexListComponent implements OnInit {
   num(v: string | null | undefined): number {
     const n = Number(v);
     return Number.isFinite(n) ? n : 0;
+  }
+
+  /** Saldo sin signo: cuando le debemos al titular no se muestra en negativo. */
+  abs(v: string | null | undefined): number {
+    return Math.abs(this.num(v));
   }
 }

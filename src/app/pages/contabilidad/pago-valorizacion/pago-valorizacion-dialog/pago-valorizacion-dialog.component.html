@@ -69,7 +69,7 @@
     }
     @for (d of pago.detalles ?? []; track d.id) {
     <div class="pv-linea">
-      <span>{{ etiquetaConcepto(d.concepto) }} · {{ nombreKardex(d) }} (HABER)</span>
+      <span>{{ etiquetaConcepto(d.concepto) }} · {{ nombreKardex(d) }} ({{ d.concepto === 'CANCELADO' ? 'DEBE' : 'HABER' }})</span>
       <span>Bs {{ num(d.monto) | number:'1.2-2' }}</span>
     </div>
     }
@@ -139,7 +139,7 @@
       </button>
     </div>
     @if (filas.length === 0) {
-    <p class="pv-nota">Sin reparto: todo el líquido se paga y no se anota en ningún kardex.</p>
+    <p class="pv-nota">Sin reparto: todo el líquido se paga. En el kardex queda la valorización (HABER) y lo cancelado (DEBE), sin cambiar el saldo.</p>
     }
     @for (fila of filas; track fila; let i = $index) {
     <div class="pv-fila" [formGroup]="fila">

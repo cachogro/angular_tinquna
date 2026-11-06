@@ -1,3 +1,4 @@
+import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
 // src/app/pages/contabilidad/kardex/movimiento-kardex-form-dialog/movimiento-kardex-form-dialog.component.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -14,6 +15,7 @@ import {
 } from '../../../../shared/utils/numero.util';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -43,18 +45,19 @@ import {
   textoPlanCuentas,
   EntidadFinanciera,
   FormaPago,
-  KardexSubcuenta,
   MonedaCuenta,
   SIMBOLO_MONEDA,
 } from '../../../configurations/parametricas/models/parametricas.models';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
+import { APP_CONFIG } from 'src/app/config';
 import {
   GuardarMovimientoKardexRequest,
   MovimientoKardex,
   PersonaEnMovimientoKardex,
   TipoMovimientoKardexLinea,
 } from '../../models/movimiento-kardex.models';
+import { TipoKardex } from '../../models/kardex.models';
 import { MovimientoKardexService } from '../../services/movimiento-kardex.service';
 import { ReciboService } from '../../services/recibo.service';
 import { mensajeErrorBlob } from '../../../../shared/utils/descarga-archivo.util';
@@ -67,9 +70,15 @@ import {
   leerPagosMixtos,
 } from '../../components/pagos-adicionales-fields/pagos-adicionales-fields.component';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
+import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
+import { AuthService } from '../../../../core/auth/services/auth.service';
+import { unirComprobante } from 'src/app/shared/utils/comprobante.util';
 
 export interface MovimientoKardexFormDialogData {
   idKardex: string;
+  /** Tipo del kardex: en el de un CLIENTE la línea es una liquidación de
+   *  minerales (DEBE, sin dinero) o un anticipo recibido (HABER, con recibo). */
+  tipoKardex?: TipoKardex;
   movimiento?: MovimientoKardex | null;
   /** "YYYY-MM-DD" a proponer al crear. */
   fechaSugerida?: string;
@@ -104,6 +113,7 @@ type PlanCuentasControlValue = PlanCuentas | string | null;
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatIconModule,
     MatAutocompleteModule,
     MatDatepickerModule,
@@ -124,15 +134,16 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
   private readonly reciboService = inject(ReciboService);
   private readonly parametricasService = inject(ParametricasService);
   private readonly personaService = inject(PersonaService);
+  private readonly authService = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly cargandoCatalogos = signal(true);
   readonly guardando = signal(false);
 
-  readonly subcuentas = signal<KardexSubcuenta[]>([]);
   readonly formasPago = signal<FormaPago[]>([]);
   readonly cuentasPlan = signal<PlanCuentas[]>([]);
   readonly personas = signal<PersonaCI[]>([]);
+  readonly personasAutorizadas = signal<PersonaCI[]>([]);
   readonly entidadesFinancieras = signal<EntidadFinanciera[]>([]);
 
   /** Códigos de forma de pago que NO usan cuenta bancaria (efectivo). El resto
@@ -150,6 +161,8 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
 
   readonly form = new FormGroup({
     fecha: new FormControl<Date | null>(null, [Validators.required]),
+    /** Migración: N° del recibo físico cuando el pago genera recibo. */
+    numeroRecibo: new FormControl<number | null>(null, [Validators.min(1), Validators.pattern(/^[0-9]+$/)]),
     tipo: new FormControl<TipoMovimientoKardexLinea | null>(null, [
       Validators.required,
     ]),
@@ -169,6 +182,14 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     ]),
     nroComprobante: new FormControl('', [Validators.maxLength(30)]),
     facturaRecibo: new FormControl('', [Validators.maxLength(50)]),
+    // Obligatorio en la liquidación de minerales de un cliente.
+    lote: new FormControl('', [Validators.maxLength(100)]),
+    // "Aprobado por" del kardex; obligatorio en el kardex de un cliente.
+    idPersonaAutorizo: new FormControl<string | null>(null),
+    // Cheque recibido: se cobró en ventanilla (caja) o se depositó en una cuenta.
+    destinoCheque: new FormControl<'CAJA' | 'CUENTA'>('CUENTA', { nonNullable: true }),
+    // Sin campo en pantalla: solo conserva la subcuenta de las líneas viejas
+    // al editarlas (el back la borra si no llega).
     idSubcuenta: new FormControl<number | null>(null),
     idFormaPago: new FormControl<number | null>(null),
     // Solo con forma de pago bancaria; validadores dinámicos.
@@ -178,6 +199,13 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     // Pago de deuda mixto: otros medios; la forma de pago principal cubre el resto.
     pagosAdicionales: crearFormPagosAdicionales(),
   });
+
+  /** Migración: pide el N° del recibo físico cuando el registro emite un
+   *  recibo de ingreso (pago de deuda, anticipo de cliente o pago mixto).
+   *  Si al final no se emite recibo, el back lo ignora. */
+  get pideNumeroRecibo(): boolean {
+    return APP_CONFIG.migracion.reciboNumeroManual && (this.generaRecibo || this.permitePagoMixto);
+  }
 
   get f() {
     return this.form.controls;
@@ -203,12 +231,111 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     return id == null ? undefined : this.formasPago().find((fp) => fp.id === id);
   }
 
-  /** true cuando la forma de pago elegida exige cuenta bancaria + comprobante. */
+  // ---------- Kardex de cliente ----------
+
+  get esCliente(): boolean {
+    return this.data.tipoKardex === 'CLIENTE';
+  }
+
+  /** DEBE en el kardex de un cliente: amortiza lo que le debemos con el
+   *  mineral vendido. No mueve dinero; en caja queda una constancia en 0. */
+  get esLiquidacionCliente(): boolean {
+    return this.esCliente && this.f.tipo.value === 'DEBE';
+  }
+
+  /** HABER en el kardex de un cliente: anticipo que nos entrega (sube lo que
+   *  le debemos). Entra a caja o a libreta con su recibo de ingreso. */
+  get esAnticipoCliente(): boolean {
+    return this.esCliente && this.f.tipo.value === 'HABER';
+  }
+
+  /** Forma de pago interna (no mueve fondos) con la que va la liquidación. */
+  private formaInterna(): FormaPago | undefined {
+    const internas = this.formasPago().filter((fp) => fp.afectaFondo === false);
+    return (
+      internas.find((fp) => (fp.codigo ?? '').toUpperCase() === 'TRANZADO') ??
+      internas[0]
+    );
+  }
+
+  /** Reconocimiento (bono): solo en kardex de actores, asociados o personal. */
+  get admiteReconocimiento(): boolean {
+    return (
+      !this.esCliente &&
+      this.data.tipoKardex !== 'LABORATORIO' &&
+      this.data.tipoKardex !== 'INVERSION'
+    );
+  }
+
+  /** Bono al titular: sale de la caja o del banco y no cambia su saldo. */
+  get esReconocimiento(): boolean {
+    return this.f.tipo.value === 'RECONOCIMIENTO';
+  }
+
+  /** El anticipo de un cliente y el reconocimiento son dinero real: sin
+   *  formas internas. */
+  formasPagoVisibles(): FormaPago[] {
+    return this.esAnticipoCliente || this.esReconocimiento
+      ? this.formasPago().filter((fp) => fp.afectaFondo !== false)
+      : this.formasPago();
+  }
+
+  /** Cheque que nos entregan (HABER): puede ir a caja o a una cuenta. */
+  get chequeRecibido(): boolean {
+    return (
+      this.f.tipo.value === 'HABER' &&
+      (this.formaPagoSeleccionada()?.codigo ?? '').toUpperCase() === 'CHEQUE'
+    );
+  }
+
+  /** Muestra "Autorizó" cuando la línea lo lleva: kardex de cliente o pago
+   *  que genera recibo. */
+  get muestraAutorizo(): boolean {
+    // Al editar siempre: así no se pierde el que ya tenía la línea.
+    return this.esCliente || this.esReconocimiento || this.generaRecibo || this.esEdicion;
+  }
+
+  /** Ajusta forma de pago, lote y autorizó según la liquidación o el
+   *  anticipo de un cliente. */
+  private sincronizarConceptoCliente(): void {
+    const { idFormaPago, lote, idPersonaAutorizo, planCuentas } = this.f;
+    const editable = !this.origen;
+    const dineroObligatorio = (this.esAnticipoCliente || this.esReconocimiento) && editable;
+    if (this.esLiquidacionCliente && editable) {
+      const interna = this.formaInterna();
+      if (interna && idFormaPago.value !== interna.id) {
+        idFormaPago.setValue(interna.id, { emitEvent: false });
+      }
+      this.f.pagosAdicionales.clear({ emitEvent: false });
+    } else if (dineroObligatorio) {
+      const fp = this.formaPagoSeleccionada();
+      if (fp && fp.afectaFondo === false) {
+        idFormaPago.setValue(null, { emitEvent: false });
+      }
+    }
+    idFormaPago.setValidators(dineroObligatorio ? [Validators.required] : []);
+    lote.setValidators(
+      this.esLiquidacionCliente && editable
+        ? [Validators.required, Validators.maxLength(100)]
+        : [Validators.maxLength(100)],
+    );
+    idPersonaAutorizo.setValidators(
+      (this.esCliente || this.esReconocimiento) && editable ? [Validators.required] : [],
+    );
+    planCuentas.setValidators(this.esReconocimiento && editable ? [Validators.required] : []);
+    idFormaPago.updateValueAndValidity({ emitEvent: false });
+    lote.updateValueAndValidity({ emitEvent: false });
+    idPersonaAutorizo.updateValueAndValidity({ emitEvent: false });
+    planCuentas.updateValueAndValidity({ emitEvent: false });
+    this.sincronizarCamposBanco();
+  }
+
   /** El pago de una deuda personal (HABER nuevo en un kardex PERSONAL o
-   *  ASOCIADO, con una forma de pago que mueve dinero) genera en el mismo
-   *  paso un recibo de ingreso ya procesado. */
+   *  ASOCIADO, con una forma de pago que mueve dinero) o el anticipo que nos
+   *  entrega un cliente generan en el mismo paso un recibo de ingreso ya
+   *  procesado. */
   get generaRecibo(): boolean {
-    if (this.esEdicion || !this.data.idPersonaPropietario) return false;
+    if (this.esEdicion || (!this.data.idPersonaPropietario && !this.esCliente)) return false;
     if (this.f.tipo.value !== 'HABER') return false;
     const formaPago = this.formasPago().find(
       (fp) => fp.id === this.f.idFormaPago.value,
@@ -225,12 +352,22 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     return !!fp && fp.afectaFondo !== false;
   }
 
-  get requiereCuentaBancaria(): boolean {
+  /** Forma de pago bancaria: exige N° de comprobante (en un cheque, su N°). */
+  get requiereComprobante(): boolean {
     const fp = this.formaPagoSeleccionada();
     return (
       !!fp &&
       fp.afectaFondo !== false &&
       !this.CODIGOS_SIN_BANCO.has((fp.codigo ?? '').toUpperCase())
+    );
+  }
+
+  /** true cuando la forma de pago elegida exige cuenta bancaria. Un cheque
+   *  recibido que se cobró en ventanilla entra a la caja, sin cuenta. */
+  get requiereCuentaBancaria(): boolean {
+    return (
+      this.requiereComprobante &&
+      !(this.chequeRecibido && this.f.destinoCheque.value === 'CAJA')
     );
   }
 
@@ -248,10 +385,16 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     );
   }
 
-  /** DEBE (sale plata como anticipo) pagado con cheque. */
+/** Efectivo o depósito en Bs: el monto se redondea a décimos (no hay
+   *  monedas de menos de 10 centavos). */
+  get redondeaEfectivo(): boolean {
+    return !this.esUsd && esFormaEnEfectivo(this.formaPagoSeleccionada());
+  }
+
+  /** DEBE o reconocimiento (sale plata) pagado con cheque. */
   get pagoConCheque(): boolean {
     return (
-      this.f.tipo.value === 'DEBE' &&
+      (this.f.tipo.value === 'DEBE' || this.esReconocimiento) &&
       (this.formaPagoSeleccionada()?.codigo ?? '').toUpperCase() === 'CHEQUE'
     );
   }
@@ -324,15 +467,15 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     const { idCuentaBancaria, nroComprobante } = this.f;
     if (this.requiereCuentaBancaria) {
       idCuentaBancaria.setValidators([Validators.required]);
-      nroComprobante.setValidators([
-        Validators.required,
-        Validators.maxLength(30),
-      ]);
     } else {
       idCuentaBancaria.clearValidators();
-      nroComprobante.setValidators([Validators.maxLength(30)]);
       idCuentaBancaria.setValue(null, { emitEvent: false });
     }
+    nroComprobante.setValidators(
+      this.requiereComprobante
+        ? [Validators.required, Validators.maxLength(30)]
+        : [Validators.maxLength(30)],
+    );
     idCuentaBancaria.updateValueAndValidity({ emitEvent: false });
     nroComprobante.updateValueAndValidity({ emitEvent: false });
   }
@@ -372,12 +515,15 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         this.f.planCuentas.setValue(null);
       }
       this.descartarCuentaSinChequera();
+      this.sincronizarConceptoCliente();
     });
     // Al cambiar la forma de pago se prende/apaga cuenta bancaria + comprobante.
     this.f.idFormaPago.valueChanges.subscribe(() => {
       this.sincronizarCamposBanco();
       this.descartarCuentaSinChequera();
     });
+    // Cheque recibido: en caja no lleva cuenta bancaria.
+    this.f.destinoCheque.valueChanges.subscribe(() => this.sincronizarCamposBanco());
     // Al cambiar la moneda: T.C. obligatorio solo en USD y la cuenta elegida
     // se limpia (la lista se filtra por moneda).
     this.f.moneda.valueChanges.subscribe(() => {
@@ -388,9 +534,6 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     // Cada catálogo con su propio catchError: si uno falla, los demás igual
     // llenan sus listas (mismos GET que usa el diálogo de recibo).
     forkJoin({
-      subcuentas: this.parametricasService
-        .obtenerKardexSubcuentas()
-        .pipe(catchError(() => of([] as KardexSubcuenta[]))),
       formasPago: this.parametricasService
         .obtenerFormasPago()
         .pipe(catchError(() => of([] as FormaPago[]))),
@@ -403,15 +546,17 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
       entidadesFinancieras: this.parametricasService
         .obtenerEntidadesFinancieras()
         .pipe(catchError(() => of([] as EntidadFinanciera[]))),
+      personasAutorizadas: this.personaService
+        .listarPersonasAutorizadas()
+        .pipe(catchError(() => of([] as PersonaCI[]))),
     }).subscribe({
       next: ({
-        subcuentas,
         formasPago,
         cuentasPlan,
         personas,
         entidadesFinancieras,
+        personasAutorizadas,
       }) => {
-        this.subcuentas.set(subcuentas.filter((s) => s.activo !== false));
         this.formasPago.set(formasPago.filter((f) => f.activo !== false));
         this.cuentasPlan.set(
           cuentasPlan.filter((d) => d.activo !== false),
@@ -420,9 +565,21 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         this.entidadesFinancieras.set(
           (entidadesFinancieras ?? []).filter((e) => e.activo !== false),
         );
+        this.personasAutorizadas.set(
+          (personasAutorizadas ?? []).filter(
+            (p) => p.autorizado !== false && p.activo !== false,
+          ),
+        );
         this.cargandoCatalogos.set(false);
         this.precargarSiEdicion();
-        this.sincronizarCamposBanco();
+        if (!this.esEdicion) {
+          precargarAutorizoUsuario(
+            this.f.idPersonaAutorizo,
+            this.personasAutorizadas(),
+            this.authService.user(),
+          );
+        }
+        this.sincronizarConceptoCliente();
         this.sincronizarTipoCambio();
       },
       error: () => {
@@ -440,6 +597,7 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     if (m) {
       const esUsd = m.moneda === 'USD';
       const debe = Number(m.debe);
+      const haber = Number(m.haber);
       // En USD el monto editable es el original en dólares; debe/haber
       // vienen convertidos a Bs.
       const monto = esUsd
@@ -455,28 +613,35 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         null;
       this.form.patchValue({
         fecha: this.parseFecha(m.fecha),
-        tipo: debe > 0 ? 'DEBE' : 'HABER',
+        tipo: debe > 0 && haber > 0 ? 'RECONOCIMIENTO' : debe > 0 ? 'DEBE' : 'HABER',
         monto,
         moneda: m.moneda ?? 'BS',
         tipoCambio: m.tipoCambio != null ? Number(m.tipoCambio) : null,
         detalle: m.detalle,
-        nroComprobante: m.nroComprobante ?? '',
-        facturaRecibo: m.facturaRecibo ?? '',
+        // Campo único: comprobante o factura; si tenía los dos, la factura se conserva.
+        nroComprobante: unirComprobante(m.nroComprobante, m.facturaRecibo).comprobante,
+        facturaRecibo: unirComprobante(m.nroComprobante, m.facturaRecibo).facturaConservada,
+        lote: m.lote ?? '',
+        idPersonaAutorizo: m.idPersonaAutorizo ? String(m.idPersonaAutorizo) : null,
+        destinoCheque: m.idCuentaBancaria || m.cuentaBancaria ? 'CUENTA' : 'CAJA',
         idSubcuenta: m.subcuenta?.id ?? m.idSubcuenta ?? null,
         idFormaPago: m.formaPago?.id ?? m.idFormaPago ?? null,
         idCuentaBancaria: m.cuentaBancaria?.id ?? m.idCuentaBancaria ?? null,
         planCuentas,
-        cobrador: m.cobrador ?? null,
+        cobrador: m.cobrador ?? m.cobradorNombre ?? null,
       });
+      // Línea sin cobrador (ej. generada por un recibo antes de este ajuste):
+      // se propone el titular del kardex.
+      if (!m.cobrador && !m.cobradorNombre) this.precargarCobradorTitular();
       if (this.origen) {
-        // El back solo aplica la clasificación de la línea en estas filas.
+        // El back solo aplica la clasificación de la línea y los datos que su
+        // documento no trae (comprobante, autorizó, cobrador).
         for (const control of [
           this.f.fecha,
           this.f.tipo,
           this.f.monto,
           this.f.moneda,
           this.f.tipoCambio,
-          this.f.nroComprobante,
           this.f.facturaRecibo,
           this.f.idFormaPago,
           this.f.idCuentaBancaria,
@@ -490,20 +655,32 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
           this.parseFecha(this.data.fechaSugerida),
         );
       }
-      // Cobrador por defecto: el propietario del kardex. Si es una persona
-      // registrada la vinculamos de verdad (queda con id); si es un actor
-      // (o no se encontró la persona) solo sugerimos el texto, editable.
-      const propia = this.data.idPersonaPropietario
-        ? this.personas().find(
-            (p) => String(p.id) === String(this.data.idPersonaPropietario),
-          )
-        : null;
-      if (propia) {
-        this.form.controls.cobrador.setValue(propia);
-      } else if (this.data.nombreDestinatario) {
-        this.form.controls.cobrador.setValue(this.data.nombreDestinatario);
-      }
+      this.precargarCobradorTitular();
     }
+  }
+
+  /** Cobrador por defecto: el propietario del kardex. Si es una persona
+   *  registrada queda vinculada de verdad (con id); si es un cliente o un
+   *  actor queda su nombre, que se guarda como texto. */
+  private precargarCobradorTitular(): void {
+    const propia = this.data.idPersonaPropietario
+      ? this.personas().find(
+          (p) => String(p.id) === String(this.data.idPersonaPropietario),
+        )
+      : null;
+    if (propia) {
+      this.form.controls.cobrador.setValue(propia);
+    } else if (this.data.nombreDestinatario) {
+      this.form.controls.cobrador.setValue(this.data.nombreDestinatario);
+    }
+  }
+
+  /** El titular del kardex no es una persona registrada (cliente o actor):
+   *  se ofrece en el autocomplete como texto. */
+  get titularComoTexto(): string | null {
+    return !this.data.idPersonaPropietario && this.data.nombreDestinatario
+      ? this.data.nombreDestinatario
+      : null;
   }
 
   // ---------- Autocomplete cobrador ----------
@@ -576,8 +753,16 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     if (nroComprobante) request.nroComprobante = nroComprobante;
     const facturaRecibo = (v.facturaRecibo ?? '').trim();
     if (facturaRecibo) request.facturaRecibo = facturaRecibo;
+    const lote = (v.lote ?? '').trim();
+    if (lote) request.lote = lote;
+    if (this.muestraAutorizo && v.idPersonaAutorizo) {
+      request.idPersonaAutorizo = v.idPersonaAutorizo;
+    }
     if (v.idSubcuenta) request.idSubcuenta = v.idSubcuenta;
     if (v.idFormaPago) request.idFormaPago = v.idFormaPago;
+    if (this.pideNumeroRecibo && v.numeroRecibo != null && String(v.numeroRecibo).trim() !== '') {
+      request.numeroRecibo = Number(v.numeroRecibo);
+    }
     if (this.requiereCuentaBancaria && v.idCuentaBancaria) {
       request.idCuentaBancaria = v.idCuentaBancaria;
     }
@@ -589,7 +774,10 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         {
           idFormaPago: v.idFormaPago!,
           ...(this.requiereCuentaBancaria
-            ? { idCuentaBancaria: v.idCuentaBancaria!, nroComprobante: (v.nroComprobante ?? '').trim() }
+            ? { idCuentaBancaria: v.idCuentaBancaria! }
+            : {}),
+          ...(this.requiereComprobante
+            ? { nroComprobante: (v.nroComprobante ?? '').trim() }
             : {}),
         },
         this.f.pagosAdicionales,
@@ -600,6 +788,9 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     const cobrador = v.cobrador;
     if (cobrador && typeof cobrador === 'object' && 'id' in cobrador) {
       request.idCobrador = String(cobrador.id);
+    } else if (typeof cobrador === 'string' && cobrador.trim()) {
+      // No es una persona registrada (ej. el titular cliente): va como texto.
+      request.cobradorNombre = cobrador.trim().toUpperCase();
     }
 
     this.movimientoService.guardar(request).subscribe({
@@ -608,7 +799,7 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         const recibo = movimiento?.recibo;
         this.snackBar.open(
           recibo
-            ? `Pago registrado: se generó el recibo ${recibo.serie}-${String(recibo.numero).padStart(4, '0')}`
+            ? `Registrado: se generó el recibo ${recibo.serie}-${String(recibo.numero).padStart(4, '0')}`
             : this.esEdicion
               ? 'Movimiento actualizado'
               : 'Movimiento registrado',

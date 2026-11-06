@@ -62,7 +62,7 @@ export class VentaLoteListComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
-    'lote',
+    'idRegistro', 'lote',
     'cliente',
     'fecha',
     'moneda',

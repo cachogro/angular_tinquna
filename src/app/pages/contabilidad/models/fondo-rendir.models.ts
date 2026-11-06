@@ -134,6 +134,8 @@ export interface FondoRendirCuentas {
  *  edición de la cabecera). `idPersona`/`idActorProductivoMinero` son
  *  mutuamente excluyentes, uno de los dos es obligatorio. */
 export interface EntregarFondoRendirRequest {
+  /** Migración (RECIBO_NUMERO_MANUAL): N° del recibo físico; sin él lo asigna el sistema. */
+  numeroRecibo?: number;
   idPersona?: string;
   idActorProductivoMinero?: string;
   /** "YYYY-MM-DD" */

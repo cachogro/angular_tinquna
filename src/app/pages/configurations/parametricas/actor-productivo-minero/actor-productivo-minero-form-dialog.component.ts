@@ -40,6 +40,7 @@ import { ParametricasService } from '../../services/parametricas.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { AuthService } from 'src/app/core/auth/services/auth.service';
 export interface ActorProductivoMineroDialogData {
   actorProductivoMinero?: ActorProductivoMinero;
 }
@@ -108,6 +109,9 @@ export class ActorProductivoMineroFormDialogComponent implements OnInit {
     inject<ActorProductivoMineroDialogData>(MAT_DIALOG_DATA, {
       optional: true,
     }) ?? {};
+
+  /** Operador y técnico no ven ni cargan el teléfono del actor. */
+  readonly ocultaTelefono = inject(AuthService).ocultaDatosContacto();
 
   guardando = false;
 
@@ -179,6 +183,10 @@ export class ActorProductivoMineroFormDialogComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    if (this.ocultaTelefono) {
+      // Oculto: no se exige ni se envía (el back conserva el registrado).
+      this.form.get('telefono')!.disable();
+    }
     this.cargarTipos();
     this.cargarMunicipios();
 
@@ -436,7 +444,7 @@ export class ActorProductivoMineroFormDialogComponent implements OnInit {
         id: this.actorEditando?.id,
         nombre,
         direccion,
-        telefono,
+        telefono: this.ocultaTelefono ? undefined : telefono,
         idTipoActorProductivoMinero,
         idMunicipio: idMunicipio ?? undefined,
         fechaInicioOperaciones: fechaInicioOperaciones

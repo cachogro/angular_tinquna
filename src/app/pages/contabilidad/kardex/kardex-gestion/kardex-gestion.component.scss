@@ -45,6 +45,18 @@
   grid-column: 1 / -1;
 }
 
+.kx-sentido {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.kx-sentido__label {
+  font-size: 0.875rem;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+}
+
 /* ===== Resumen del kardex abierto ===== */
 .kx-resumen {
   border: 1px solid var(--mat-sys-outline-variant, var(--tk-borde, #e0e0e0));
@@ -323,4 +335,97 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* Botón del recibo que generó la línea (abre su PDF). */
+.kx-recibo {
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+
+  mat-icon {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    margin-right: 4px;
+  }
+}
+
+/* ===== Sub-kardex (KA-005-2...) ===== */
+.kx-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgb(var(--tk-ink, 0 0 0) / 0.04);
+  font-size: 13px;
+
+  > mat-icon {
+    opacity: 0.6;
+  }
+}
+
+.kx-sub__item {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.kx-sub__desc,
+.kx-sub__vacio {
+  opacity: 0.7;
+}
+
+/* ===== Resumen de la inversión (principal + sub-kardex) ===== */
+.kx-inv__tabla {
+  overflow-x: auto;
+  margin-bottom: 8px;
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th,
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant, var(--tk-borde, #e0e0e0));
+    text-align: left;
+    white-space: nowrap;
+  }
+  th {
+    font-weight: 600;
+    opacity: 0.8;
+  }
+  tfoot td {
+    border-bottom: none;
+    border-top: 2px solid var(--mat-sys-outline-variant, var(--tk-borde, #e0e0e0));
+  }
+}
+
+.kx-inv__num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.kx-inv__fila {
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-primary) 6%, transparent);
+  }
+}
+
+.kx-inv__fila--actual {
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+  font-weight: 600;
+}
+
+.kx-inv__presupuesto {
+  font-size: 13px;
+  margin: 4px 0 8px;
 }

@@ -27,6 +27,7 @@ import {
   DatosEmpleador,
   EmitirAguinaldoRequest,
   EmitirFiniquitoRequest,
+  EmitirComplementarioRequest,
   EmitirRetroactivoRequest,
   EscalaPlanilla,
   GuardarConceptoRequest,
@@ -216,6 +217,20 @@ export class PlanillaService {
 
   emitirRetroactivo(data: EmitirRetroactivoRequest): Observable<BoletaPago> {
     return this.http.post<BoletaPago>(`${this.boletaUrl}/retroactivo`, data);
+  }
+
+  /** Horas extra, dominicales u otro ingreso de un periodo ya pagado: boleta
+   *  COMPLEMENTARIO con su recibo; en el kardex queda solo de control. */
+  /** Vista previa: valores sugeridos por los parámetros de planilla,
+   *  descuentos de ley de la persona y líquido. No guarda nada. */
+  calcularComplementario(
+    data: Pick<EmitirComplementarioRequest, 'idPersona' | 'fechaDesde' | 'fechaHasta' | 'tipoIngreso' | 'cantidad' | 'valorUnitario' | 'monto'>,
+  ): Observable<CalculoBoleta> {
+    return this.http.post<CalculoBoleta>(`${this.boletaUrl}/complementario/calcular`, data);
+  }
+
+  emitirComplementario(data: EmitirComplementarioRequest): Observable<BoletaPago> {
+    return this.http.post<BoletaPago>(`${this.boletaUrl}/complementario`, data);
   }
 
   // ---------------------------------------------------------- planilla mensual

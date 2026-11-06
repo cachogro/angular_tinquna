@@ -1,0 +1,111 @@
+<h2 mat-dialog-title>Pago complementario</h2>
+
+<mat-dialog-content class="pc-content">
+  <p class="pc-nota">
+    Para pagar horas extra, dominicales u otro ingreso de un periodo cuyo sueldo ya se pagó. Genera su propio recibo y
+    en su kardex queda una línea de control (mismo monto en DEBE y HABER: no le debe ni le debemos).
+  </p>
+
+  <form [formGroup]="form">
+    <div class="pc-grid">
+      <mat-form-field appearance="outline" class="pc-span2">
+        <mat-label>Persona (personal interno)</mat-label>
+        <mat-select formControlName="idPersona">
+          @for (p of personal(); track p.id) {
+          <mat-option [value]="p.id">{{ nombre(p) }} · {{ p.numeroDocumento }}</mat-option>
+          }
+        </mat-select>
+        @if (f.idPersona.hasError('required') && f.idPersona.touched) { <mat-error>Obligatorio</mat-error> }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha de pago</mat-label>
+        <input matInput [matDatepicker]="pPago" [max]="hoy" formControlName="fechaPago" />
+        <mat-datepicker-toggle matSuffix [for]="pPago"></mat-datepicker-toggle>
+        <mat-datepicker #pPago></mat-datepicker>
+        @if (f.fechaPago.invalid && f.fechaPago.touched) { <mat-error>Obligatoria, no futura</mat-error> }
+      </mat-form-field>
+
+      <div class="pc-span3 pc-tipo">
+        <span>Qué se paga</span>
+        <mat-button-toggle-group formControlName="tipoIngreso">
+          <mat-button-toggle value="HORAS_EXTRA">Horas extra</mat-button-toggle>
+          <mat-button-toggle value="DOMINICALES">Domingos trabajados</mat-button-toggle>
+          <mat-button-toggle value="OTRO_INGRESO">Otro ingreso</mat-button-toggle>
+        </mat-button-toggle-group>
+      </div>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Periodo desde</mat-label>
+        <input matInput [matDatepicker]="pDesde" formControlName="fechaDesde" />
+        <mat-datepicker-toggle matSuffix [for]="pDesde"></mat-datepicker-toggle>
+        <mat-datepicker #pDesde></mat-datepicker>
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Periodo hasta</mat-label>
+        <input matInput [matDatepicker]="pHasta" formControlName="fechaHasta" />
+        <mat-datepicker-toggle matSuffix [for]="pHasta"></mat-datepicker-toggle>
+        <mat-datepicker #pHasta></mat-datepicker>
+      </mat-form-field>
+      <div></div>
+
+      @if (conCantidad) {
+      @if (f.tipoIngreso.value === 'HORAS_EXTRA') {
+      <mat-form-field appearance="outline">
+        <mat-label>Horas extra</mat-label>
+        <input matInput appMonto="2" min="0" formControlName="cantidad" />
+      </mat-form-field>
+      } @else {
+      <mat-form-field appearance="outline">
+        <mat-label>Domingos trabajados</mat-label>
+        <input matInput appEntero min="0" max="31" formControlName="cantidad" />
+      </mat-form-field>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>{{ f.tipoIngreso.value === 'HORAS_EXTRA' ? 'Valor de cada hora (Bs)' : 'Valor de cada dominical (Bs)' }}</mat-label>
+        <input matInput appMonto="2" min="0" formControlName="valorUnitario" />
+      </mat-form-field>
+      } @else {
+      <mat-form-field appearance="outline" class="pc-span2">
+        <mat-label>Monto (Bs): bono, comisión…</mat-label>
+        <input matInput appMonto="2" min="0" formControlName="monto" />
+      </mat-form-field>
+      }
+      <div class="pc-total" [class.pc-total--cargando]="calculando()">
+        <small>Total ganado</small>
+        <strong>Bs {{ num(calculo()?.totalGanado) | number: '1.2-2' }}</strong>
+      </div>
+      @if (errorCalculo(); as err) {
+      <p class="pc-error pc-span3"><mat-icon inline>error_outline</mat-icon> {{ err }}</p>
+      }
+
+      <mat-form-field appearance="outline" class="pc-span3">
+        <mat-label>Concepto (opcional)</mat-label>
+        <input matInput appMayusculas formControlName="concepto" maxlength="150"
+          placeholder="VACÍO = PAGO DE HORAS EXTRA - PERIODO" />
+        <mat-hint align="end">{{ (f.concepto.value ?? '').length }}/150</mat-hint>
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="pc-span3">
+        <mat-label>Observaciones (opcional)</mat-label>
+        <input matInput appMayusculas formControlName="observaciones" maxlength="255" />
+        <mat-hint align="end">{{ (f.observaciones.value ?? '').length }}/255</mat-hint>
+      </mat-form-field>
+    </div>
+  </form>
+
+  <h3>Datos de pago</h3>
+  <app-datos-pago-fields [form]="pago" [esEgreso]="true" codigoDestinoPorDefecto="610101001"
+    [montoTotal]="liquido" [pedirNumeroRecibo]="true" />
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="emitir()"
+    [disabled]="guardando() || calculando() || liquido <= 0 || !!errorCalculo()">
+    @if (guardando()) {
+    <mat-spinner diameter="18" class="pc-spinner"></mat-spinner><span>Registrando...</span>
+    } @else {
+    <span>Registrar y pagar</span>
+    }
+  </button>
+</mat-dialog-actions>

@@ -10,7 +10,13 @@
 // kardex; el back igual lo valida y rechaza si no coincide.
 import { ResumenInteresKardex } from './kardex-interes.models';
 
-export type TipoKardex = 'ACTOR' | 'ASOCIADO' | 'PERSONAL' | 'CLIENTE';
+export type TipoKardex =
+  | 'ACTOR'
+  | 'ASOCIADO'
+  | 'PERSONAL'
+  | 'CLIENTE'
+  | 'LABORATORIO'
+  | 'INVERSION';
 export type EstadoKardex = 'ABIERTO' | 'CERRADO';
 
 /** Actividad calculada por el back: baja lógica por días sin movimientos
@@ -50,21 +56,41 @@ export interface ClienteEnKardex {
   nombre: string;
 }
 
+/** Laboratorio tal como viene anidado en el kardex (subset). */
+export interface LaboratorioEnKardex {
+  id: string;
+  nombre: string;
+}
+
+/** Inversión (construcción, vehículo, maquinaria) anidada en el kardex. */
+export interface InversionEnKardex {
+  id: string;
+  nombre: string;
+  tipo?: string;
+}
+
 export interface Kardex {
   id: string;
   tipo: TipoKardex;
   idActorProductivoMinero?: string | null;
   idPersona?: string | null;
   idCliente?: string | null;
+  idLaboratorio?: string | null;
+  idInversion?: string | null;
   actorProductivoMinero?: ActorEnKardex | null;
   persona?: PersonaEnKardex | null;
   cliente?: ClienteEnKardex | null;
+  laboratorio?: LaboratorioEnKardex | null;
+  inversion?: InversionEnKardex | null;
   /** N° del libro (1, 2, 3…), correlativo por destinatario. No es el id. */
   numero: number;
   /** Código legible y único, ej. "KA-001" (A = actor, S = asociado,
-   *  P = personal, C = cliente). Lo asigna el back: nunca se envía. Al
+   *  P = personal, C = cliente, L = laboratorio, I = inversión). Lo asigna el back: nunca se envía. Al
    *  cerrar, el kardex nuevo recibe el siguiente código libre de su sigla. */
   codigo: string;
+  /** null = kardex principal; 2, 3... = sub-kardex del mismo titular
+   *  (código "KA-005-2"), con apertura, movimientos, saldo y cierre propios. */
+  subKardex?: number | null;
   gestion: number;
   descripcion: string;
   estado: EstadoKardex;
@@ -99,11 +125,20 @@ export interface AbrirKardexRequest {
   idActorProductivoMinero?: string;
   idPersona?: string;
   idCliente?: string;
+  idLaboratorio?: string;
+  idInversion?: string;
   descripcion?: string;
   gestion?: number;
   /** "YYYY-MM-DD"; sin ella el back usa hoy. */
   fechaApertura?: string;
   saldoInicial: number;
+  /** true = abre un sub-kardex del titular (KA-005-2, KA-005-3...). */
+  subKardex?: boolean;
+}
+
+/** Código con el sub-kardex resaltado: "KA-005-2 · CAMIÓN". */
+export function etiquetaKardex(k: Pick<Kardex, 'codigo' | 'descripcion' | 'subKardex'>): string {
+  return k.subKardex && k.descripcion ? `${k.codigo} · ${k.descripcion}` : k.codigo;
 }
 
 export type OrdenKardex =
@@ -135,6 +170,10 @@ export interface FiltrosKardex {
   idPersona?: string;
   /** Historial completo de un cliente puntual. */
   idCliente?: string;
+  /** Historial completo de un laboratorio puntual. */
+  idLaboratorio?: string;
+  /** Historial completo de una inversión puntual. */
+  idInversion?: string;
   /** Coincidencia parcial sin distinguir mayúsculas: "KA-001" trae ese
    *  kardex; "KA" trae todos los de actor. */
   codigo?: string;
@@ -152,8 +191,72 @@ export interface KardexPaginado {
   totalPages: number;
 }
 
+/** Valorización del titular de un kardex (solo consulta: no toca su saldo). */
+export interface ValorizacionDeKardex {
+  id: string;
+  codigoOperacion: string;
+  fechaValorizacion: string | null;
+  estado: string | null;
+  entregadoPor: string;
+  totalLiquidacion: string | number;
+  anticipos: number;
+  liquidoPagable: string | number;
+  /** null: no hay un pago registrado para esta valorización. */
+  pago: {
+    fecha: string;
+    montoPagado: string | number;
+    montoAbonoKardex: string | number;
+  } | null;
+}
+
+export interface ValorizacionesDeKardexPaginado {
+  data: ValorizacionDeKardex[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 /** Respuesta de PATCH /contabilidad/kardex/:id/cerrar */
 export interface CerrarKardexResponse {
   cerrado: Kardex;
   nuevo: Kardex;
+}
+
+/** Una fila de GET kardex/:id/inversion/resumen (principal o sub-kardex). */
+export interface FilaResumenInversion {
+  idKardex: string;
+  codigo: string;
+  numero: number;
+  subKardex: number | null;
+  principal: boolean;
+  descripcion: string | null;
+  estado: string;
+  fechaApertura: string;
+  saldoInicial: number;
+  /** DEBE de sus líneas. */
+  invertido: number;
+  /** HABER (venta, devolución). */
+  recuperado: number;
+  /** Saldo actual = apertura + invertido − recuperado. */
+  total: number;
+  lineas: number;
+}
+
+/** GET kardex/:id/inversion/resumen — desde cualquier kardex de la inversión. */
+export interface ResumenInversion {
+  inversion: { id: string; nombre: string; tipo: string | null; estado: string | null; presupuesto: number | null };
+  kardex: FilaResumenInversion[];
+  totales: { saldoInicial: number; invertido: number; recuperado: number; total: number };
+  /** % del presupuesto ya invertido; null sin presupuesto. */
+  porcentajePresupuesto: number | null;
+  saldoPresupuesto: number | null;
+}
+
+/** PATCH kardex/:id/saldo-inicial — solo lo que cambia (al menos uno). */
+export interface ModificarAperturaKardexRequest {
+  /** Con signo: positivo nos debe / invertido (DEBE), negativo le debemos. */
+  saldoInicial?: number;
+  /** "YYYY-MM-DD"; su año pasa a ser la gestión. */
+  fechaApertura?: string;
 }

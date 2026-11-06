@@ -26,6 +26,8 @@ import {
   TipoActorProductivoMinero,
 } from '../parametricas/models/parametricas.models';
 import { ParametricasService } from '../services/parametricas.service';
+import { Kardex } from '../../contabilidad/models/kardex.models';
+import { KardexService } from '../../contabilidad/services/kardex.service';
 
 /** Id del actor productivo minero que representa a la propia empresa
  *  (TINKURIKUNA): esta bandeja es "Compras (Actores productivos)" — la
@@ -63,10 +65,15 @@ export class ActoresProductivosComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly kardexService = inject(KardexService);
+
+  /** Kardex abiertos de cada actor: el principal y sus sub-kardex
+   *  (KA-005, KA-005-2...), para verlos enlazados en la fila. */
+  readonly kardexPorActor = signal(new Map<string, Kardex[]>());
 
   readonly displayedColumns = [
-    'id',
-    'actor',
+    'idRegistro', 'actor',
+    'kardex',
     'tipo',
     'direccion',
     'estado',
@@ -149,6 +156,7 @@ export class ActoresProductivosComponent implements OnInit {
             ),
           );
           this.loading.set(false);
+          this.cargarKardex();
         },
         error: () => {
           this.loading.set(false);
@@ -180,15 +188,6 @@ export class ActoresProductivosComponent implements OnInit {
     this.reiniciarYcargar();
   }
 
-  /** Numeración correlativa (no el id real, que queda con huecos por bajas):
-   *  el más antiguo es 1 y el más nuevo es `total()`. Se invierte según el
-   *  sentido del orden para que el número quede ligado al registro. */
-  numeroFila(i: number): number {
-    const offset = this.pageIndex() * this.pageSize() + i;
-    return this.orderDirectionControl.value === 'ASC'
-      ? offset + 1
-      : this.total() - offset;
-  }
 
   /** Descripción del tipo, usando el catálogo cacheado si el back no lo
    *  devuelve anidado en cada fila. */
@@ -202,11 +201,42 @@ export class ActoresProductivosComponent implements OnInit {
     return tipo?.descripcion ?? '—';
   }
 
-  abrirKardex(actor: ActorProductivoMinero): void {
+  /** Kardex abiertos de tipo ACTOR (una sola consulta para toda la bandeja). */
+  private cargarKardex(): void {
+    this.kardexService
+      .listar({
+        tipo: 'ACTOR',
+        estado: 'ABIERTO',
+        limit: 1000,
+        orderBy: 'codigo',
+        orderDirection: 'ASC',
+      })
+      .subscribe({
+        next: (res) => {
+          const mapa = new Map<string, Kardex[]>();
+          for (const k of res.data ?? []) {
+            const id = String(k.idActorProductivoMinero ?? '');
+            mapa.set(id, [...(mapa.get(id) ?? []), k]);
+          }
+          for (const lista of mapa.values()) {
+            lista.sort((a, b) => (a.subKardex ?? 0) - (b.subKardex ?? 0));
+          }
+          this.kardexPorActor.set(mapa);
+        },
+        error: () => this.kardexPorActor.set(new Map()),
+      });
+  }
+
+  kardexDe(actor: ActorProductivoMinero): Kardex[] {
+    return this.kardexPorActor().get(String(actor.id)) ?? [];
+  }
+
+  abrirKardex(actor: ActorProductivoMinero, kardex?: Kardex): void {
     const data: KardexGestionData = {
       tipo: 'ACTOR',
       idActorProductivoMinero: actor.id,
       nombreDestinatario: actor.nombre,
+      subKardex: kardex?.subKardex ?? undefined,
     };
     irAGestionKardex(this.router, data);
   }

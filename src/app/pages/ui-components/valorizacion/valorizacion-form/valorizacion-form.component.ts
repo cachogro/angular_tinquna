@@ -18,6 +18,10 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
+import {
+  MatAutocompleteModule,
+  MatAutocompleteSelectedEvent,
+} from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -32,6 +36,8 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { StepperSelectionEvent } from '@angular/cdk/stepper';
 import { MatStepperModule } from '@angular/material/stepper';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { finalize, forkJoin, switchMap, tap } from 'rxjs';
 import { CotizacionFormDialogComponent } from 'src/app/pages/configurations/parametricas/cotizacion/cotizacion-form-dialog.component';
@@ -181,7 +187,7 @@ interface FilaLeyMineral {
    *  cotización. Se teclea como porcentaje (ej. 83 = 83%), no como
    *  fracción. */
   factorPorsentaje?: number | null;
-  /** Solo AC: P/KL tecleado a mano (ver DetalleValorizacionRequest.pKlManual). */
+  /** Estándar/ICC y AC: P/KL tecleado a mano (ver DetalleValorizacionRequest.pKlManual). */
   pKlManual?: number | null;
 }
 
@@ -256,8 +262,11 @@ interface EscalaPrecioMineralEstado {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatAutocompleteModule,
     MatStepperModule,
     MatTooltipModule,
+    MatDatepickerModule,
+    FechaInputDirective,
   ],
   templateUrl: './valorizacion-form.component.html',
   styleUrl: './valorizacion-form.component.scss',
@@ -386,6 +395,10 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   readonly valorBrutoVenta = signal(0);
   /** Saldo a pagar = líquido pagable − anticipo − total de aportes (descuentos de ley). */
   readonly valorLiquidoVentaBs = signal(0);
+  /** Total de descuentos de ley SIN redondear (Σ VBV × alícuota), como las
+   *  hojas reales; con este se calculan VNV y Líquido Pagable, que se
+   *  redondean a Bs enteros una sola vez al final (todas las codificaciones). */
+  private totalAportesRaw = 0;
   /** Saldo a pagar en USD = saldo a pagar (Bs) ÷ tipo de cambio. 0 si aún no
    *  hay tipo de cambio cargado. */
   readonly saldoAPagarUsd = signal(0);
@@ -558,6 +571,13 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
    *  necesite distinguir cuál de las dos es (hoy, nada además de detectarla). */
   readonly esCodificacionConcentrado = computed(
     () => this.esCodificacionBcl() || this.esCodificacionBzl(),
+  );
+
+  /** P/KL tecleable a mano (etapa de migración, para cuadrar con las
+   *  valorizaciones ya hechas): en todo lo que usa P/KL, es decir estándar/ICC
+   *  y AC. RAM y BCL/BZL no muestran P/KL. */
+  readonly permitePKlManual = computed(
+    () => !this.esCodificacionRam() && !this.esCodificacionConcentrado(),
   );
 
   /** AC (Plata + Estaño): layout de ley estándar/ICC; la fila de Estaño toma
@@ -762,15 +782,28 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   // FORMULARIO
   // ==========================================================
 
-  /** Momento exacto en que se abrió el formulario: es lo que se guarda en fechaValorizacion. */
-  private readonly fechaTransaccion = ahoraServidor();
-  readonly fechaTransaccionTexto = this.formatFechaHoraLocal(
-    this.fechaTransaccion,
+  /** Hoy (hora del servidor): fecha por defecto de una valorización nueva
+   *  y tope del selector de fecha. */
+  readonly hoy = ahoraServidor();
+
+  /** Fecha de entrega del mineral (inicio de la recepción): la fecha de la
+   *  transacción no puede ser anterior. */
+  readonly fechaMinimaTransaccion = computed(() =>
+    fechaLocalDeIso(this.valorizacion()?.recepcionMineral?.fechaRecepcion),
   );
+
+  /** Fecha de la transacción tal como está en el form, 'dd-MM-yyyy'. */
+  get fechaTransaccionTexto(): string {
+    const f = this.form.get('fechaValorizacion')?.value as Date | null;
+    return f ? fechaDeIso(formatFechaIso(f)) : '—';
+  }
 
   readonly form: FormGroup = this.fb.group({
     idLaboratorio: [null as number | null, [Validators.required]],
-    fechaValorizacion: [this.fechaTransaccion, [Validators.required]],
+    /** Fecha de la transacción (la del talonario). Arranca con la guardada;
+     *  solo si la valorización todavía no tiene una, con la de hoy. Antes
+     *  se fijaba al abrir el form y se pisaba en cada autoguardado. */
+    fechaValorizacion: [this.hoy as Date | null, [Validators.required]],
     taraKilogramos: [0, [Validators.min(0)]],
     humedadPorcentaje: [0, [Validators.min(0)]],
     mermaPorcentaje: [0, [Validators.min(0)]],
@@ -891,7 +924,14 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       .subscribe((data) => this.codificacionesCatalogo.set(data));
     this.parametricasService
       .obtenerAllEntidadesAporte()
-      .subscribe((data: EntidadAporte[]) => this.entidadesAporte.set(data));
+      .subscribe((data: EntidadAporte[]) => {
+        this.entidadesAporte.set(data);
+        // Las filas que se armaron antes de tener el catálogo muestran ahora
+        // el nombre de su entidad en el buscador.
+        this.aportesArray.controls.forEach((fila) =>
+          this.restaurarTextoEntidad(fila),
+        );
+      });
     // El catálogo de minerales y el de "tipo de cálculo" (Gastos de
     // Tratamiento/Penalidades/Otros) tienen que estar cargados ANTES de
     // armar las filas de ley y de restaurar AL/ROLLBACK desde `calculos`
@@ -958,6 +998,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     );
     if (this.esEditable) this.codificacionValorizacionControl.enable();
     else this.codificacionValorizacionControl.disable();
+    if (this.esEditable) this.form.get('fechaValorizacion')?.enable({ emitEvent: false });
+    else this.form.get('fechaValorizacion')?.disable({ emitEvent: false });
     this.usarBalanzaT.set(this.resolverUsarBalanzaTInicial(v));
     // Ver comentario de llegoAlStepGastosBcl: si ya había calculos
     // guardados de una sesión anterior, no hace falta revisitar el step
@@ -1002,10 +1044,11 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     this.fleteTransporteTocado = fleteTransporteGuardado != null;
 
     this.form.patchValue({
+      fechaValorizacion: fechaLocalDeIsoODate(v.fechaValorizacion) ?? this.hoy,
       // pesoNetoHumedoKilogramos:Number(v.recepcionMineral?.balanzaL ?? 0) || null,
       humedadPorcentaje: this.resolverHumedadInicial(v),
       idLaboratorio: v.idLaboratorio ?? null,
-      tipoCambio: v.cotizacionDolar != null ? Number(v.cotizacionDolar) : null,
+      tipoCambio: v.tipoCambio != null ? Number(v.tipoCambio) : null,
       taraKilogramos: v.taraKilogramos != null ? Number(v.taraKilogramos) : 0,
       mermaPorcentaje:
         v.mermaPorcentaje != null ? Number(v.mermaPorcentaje) : 0,
@@ -1238,12 +1281,15 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       /** Calculado: ley pagable × 1000 × tipo de cambio (estándar) o
        *  (precioTmEscala / 1000) × tipo de cambio (RAM). */
       precioPorKilo: [{ value: 0, disabled: true }],
-      /** Calculado: precio por kilo redondeado. En AC (Plata + Estaño) se
-       *  puede teclear a mano (etapa de migración, ver editarPKl). */
-      pKl: [{ value: 0, disabled: !this.esCodificacionAc() || !this.esEditable }],
-      /** Solo AC: P/KL tecleado a mano; null = se usa el calculado. Manda
-       *  sobre el cálculo hasta que el liquidador lo borre o lo restaure. */
+      /** Calculado: precio por kilo redondeado. Se puede teclear a mano
+       *  (etapa de migración, ver editarPKl / permitePKlManual). */
+      pKl: [{ value: 0, disabled: !this.esEditable }],
+      /** P/KL tecleado a mano; null = se usa el calculado. Manda sobre el
+       *  cálculo hasta que el liquidador lo borre o lo restaure. */
       pKlManual: [valor.pKlManual ?? (null as number | null)],
+      /** Solo RAM: Bs/Kg del mineral (USD/TM ÷ 1000 × tipo de cambio).
+       *  Editable; lo tecleado se guarda en pKlManual (ver editarBsKgRam). */
+      bsKgRam: [{ value: 0, disabled: !this.esEditable }],
     });
     this.detallesMineralesArray.push(fila);
     if (esRam || esAcEstano) {
@@ -1850,11 +1896,11 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     );
   }
 
-  /** P/KL de la fila: el tecleado a mano si lo hay (solo AC, etapa de
-   *  migración), si no el precio por kilo truncado. */
+  /** P/KL de la fila: el tecleado a mano si lo hay (estándar/ICC y AC, etapa
+   *  de migración), si no el precio por kilo truncado. */
   private pKlFila(fila: AbstractControl, precioPorKilo: number): number {
     const manual = fila.get('pKlManual')?.value;
-    if (this.esCodificacionAc() && manual != null) return Number(manual);
+    if (this.permitePKlManual() && manual != null) return Number(manual);
     return Math.floor(precioPorKilo);
   }
 
@@ -1890,7 +1936,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   /** AC: true si el P/KL de la fila fue tecleado a mano. */
   pKlEditadoAMano(i: number): boolean {
     return (
-      this.esCodificacionAc() &&
+      this.permitePKlManual() &&
       this.detallesMineralesArray.at(i)?.get('pKlManual')?.value != null
     );
   }
@@ -1942,10 +1988,13 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
    *  tramo = fila de la tabla de Escala de Precio vigente del mineral cuyo
    *  bracket contiene a la ley ajustada, es decir la de mayor ley tabulada
    *  que no la supere (ver buscarTramoEscalaPrecio)
-   *  USD/TM = ley ajustada (recortada al rango de la tabla) × USD/Punto del
-   *  tramo encontrado — no el USD/TM tabulado tal cual, porque ese valor
-   *  solo es exacto cuando la ley cae justo en un tramo entero; con
-   *  decimales hay que recalcular con la ley real.
+   *  USD/TM = ley ajustada REAL × USD/Punto del tramo encontrado — no el
+   *  USD/TM tabulado tal cual, porque ese valor solo es exacto cuando la ley
+   *  cae justo en un tramo entero; con decimales hay que recalcular con la
+   *  ley real. Si la ley pasa el último tramo, se usa el USD/Punto del
+   *  último tramo pero multiplicado por la ley real (hoja real RAM-2118: Zn
+   *  31 % con tabla hasta 25 → 31 × 22 = 682 USD/TM, no 25 × 22 = 550).
+   *  Cambio pedido por el usuario 2026-11-05 (antes se recortaba la ley).
    *  precio por kilo = (USD/TM recalculado ÷ 1000) × tipo de cambio
    *  P/KL = precio por kilo redondeado hacia abajo (truncado) */
   private recalcularFilaLeyRam(fila: AbstractControl): void {
@@ -1956,7 +2005,9 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
 
     const leyAjustada = this.redondear(ley - ajustePuntos, 3);
     const tramo = this.buscarTramoEscalaPrecio(idMineral, leyAjustada);
-    const leyParaPrecio = this.clamparLeyARangoDeTabla(idMineral, leyAjustada);
+    // El tramo se busca dentro de la tabla (buscarTramoEscalaPrecio recorta),
+    // pero el precio se calcula con la ley real, sin recortar.
+    const leyParaPrecio = Math.max(leyAjustada, 0);
 
     const precioPuntoEscala = tramo?.precioPunto ?? 0;
     const precioTmEscala = tramo
@@ -1967,18 +2018,85 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       2,
     );
     const pKl = Math.floor(precioPorKilo);
+    // Bs/Kg del mineral (hoja real: Pb 4 % → 18 USD/TM ÷ 1000 × 7 = 0.126;
+    // Zn 31 % → 682 ÷ 1000 × 7 = 4.774). Editable: si el liquidador lo
+    // tecleó (pKlManual), manda sobre el calculado. Se calcula con el
+    // precioTmEscala recién obtenido arriba, NO leyéndolo de la fila: ahí
+    // todavía está el valor anterior (0 al cargar un borrador), porque el
+    // patchValue va recién abajo.
+    const manual = fila.get('pKlManual')?.value;
+    const bsKgRam =
+      manual != null
+        ? Number(manual)
+        : this.redondear((precioTmEscala / 1000) * tipoCambio, 4);
 
     fila.patchValue(
-      { leyAjustada, precioPuntoEscala, precioTmEscala, precioPorKilo, pKl },
+      {
+        leyAjustada,
+        precioPuntoEscala,
+        precioTmEscala,
+        precioPorKilo,
+        pKl,
+        bsKgRam,
+      },
       { emitEvent: false },
     );
   }
 
+  /** RAM: Bs/Kg calculado de una fila = USD/TM ÷ 1000 × tipo de cambio
+   *  (4 decimales, como la hoja real: 0.126 / 4.774). */
+  private bsKgCalculadoRamDe(fila: AbstractControl): number {
+    const precioTm = Number(fila.get('precioTmEscala')?.value ?? 0);
+    const tipoCambio = Number(this.form.get('tipoCambio')?.value ?? 0);
+    return this.redondear((precioTm / 1000) * tipoCambio, 4);
+  }
+
+  /** RAM: Bs/Kg con el que se valoriza la fila (el tecleado o el calculado). */
+  private bsKgRamFila(fila: AbstractControl): number {
+    const manual = fila.get('pKlManual')?.value;
+    return manual != null ? Number(manual) : this.bsKgCalculadoRamDe(fila);
+  }
+
+  /** RAM: Bs/Kg calculado de la fila `i` (para el hint junto al tecleado). */
+  bsKgCalculadoRam(i: number): number {
+    const fila = this.detallesMineralesArray.at(i);
+    return fila ? this.bsKgCalculadoRamDe(fila) : 0;
+  }
+
+  /** RAM: true si el Bs/Kg de la fila fue tecleado a mano. */
+  bsKgRamEditadoAMano(i: number): boolean {
+    return (
+      this.esCodificacionRam() &&
+      this.detallesMineralesArray.at(i)?.get('pKlManual')?.value != null
+    );
+  }
+
+  /** RAM: el liquidador teclea el Bs/Kg y con ese valor sigue el cálculo
+   *  (líquido = peso neto seco × suma de Bs/Kg). Vacío = vuelve al
+   *  calculado al salir del campo (ver salirBsKgRam). Se guarda en
+   *  p_kl_manual, igual que el P/KL manual de AC. */
+  editarBsKgRam(i: number): void {
+    const fila = this.detallesMineralesArray.at(i);
+    if (!fila) return;
+    const valor = fila.get('bsKgRam')?.value;
+    fila
+      .get('pKlManual')
+      ?.setValue(valor == null ? null : Number(valor), { emitEvent: false });
+    this.recalcularTotales();
+  }
+
+  /** RAM: si el Bs/Kg quedó vacío, al salir se muestra el calculado. */
+  salirBsKgRam(i: number): void {
+    if (this.detallesMineralesArray.at(i)?.get('bsKgRam')?.value == null) {
+      this.recalcularFilaLey(i);
+    }
+  }
+
   /** Recorta `leyAjustada` al rango [ley mínima, ley máxima] de los tramos
-   *  vigentes del mineral, para no extrapolar el precio más allá de la
-   *  tabla (ej. tabla hasta ley 22 y el liquidador puso 50: se reconoce
-   *  como si fuera 22, la cotización más alta disponible). Si el mineral no
-   *  tiene tabla cargada, devuelve la ley tal cual. */
+   *  vigentes del mineral. Solo sirve para ELEGIR el tramo (y para la
+   *  interpolación del estaño en AC); en RAM el USD/TM se multiplica por la
+   *  ley real (ver recalcularFilaLeyRam). Si el mineral no tiene tabla
+   *  cargada, devuelve la ley tal cual. */
   private clamparLeyARangoDeTabla(
     idMineral: number | string | null | undefined,
     leyAjustada: number,
@@ -2048,8 +2166,16 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     this.totalUsdTmRam.set(this.redondear(sumaUsdTm, 4));
 
     // Sin redondeo: se muestra tal cual sale el cálculo (a diferencia del
-    // resto de totales, que sí se redondean).
-    const valorToneladaBs = (sumaUsdTm * tipoCambio) / 1000;
+    // resto de totales, que sí se redondean). En RAM es la suma de los Bs/Kg
+    // de cada mineral (hoja real: 0.126 + 4.774 = 4.9), que pueden haberse
+    // tecleado a mano (ver editarBsKgRam); sin edición es lo mismo que
+    // USD/TM total × tipo de cambio ÷ 1000.
+    const valorToneladaBs = this.esCodificacionRam()
+      ? this.detallesMineralesArray.controls.reduce(
+          (acc, c) => acc + this.bsKgRamFila(c),
+          0,
+        )
+      : (sumaUsdTm * tipoCambio) / 1000;
     this.valorToneladaBsRam.set(valorToneladaBs);
 
     let liquido: number;
@@ -2830,11 +2956,11 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       pesoBruto: this.pesoBrutoHumedo(),
       pesoNeto: Number(this.form.get('pesoNetoSecoKilogramos')?.value ?? 0),
       leyesYPrecios,
-      totalValorBrutoBolivianos: this.valorBrutoVenta(),
+      valorBrutoVentaBs: this.valorBrutoVenta(),
       anticipo: Number(v.anticipo ?? 0),
       otrosAnticipo: Number(this.form.get('otrosAnticipo')?.value ?? 0),
       transporte: Number(this.form.get('ajusteTransporte')?.value ?? 0),
-      totalValorLiquidoVentaBolivianos: this.valorLiquidoVentaBs(),
+      liquidoPagableBs: this.valorLiquidoVentaBs(),
       descuentos,
       descuentoTotal: this.totalImporteAportes(),
       telefonoCliente: v.recepcionMineral?.persona?.celular,
@@ -2879,7 +3005,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       this.agregarAporte({
         id: Number(a['idEntidadAporte']),
         tipoBaseAporte:
-          (a['tipoBaseAporte'] as TipoBaseAporteCatalogo) ?? 'VNV',
+          (a['tipoAlicuota'] as TipoBaseAporteCatalogo) ?? 'VNV',
         porcentajeGuardado:
           a['porcentajeAporte'] != null
             ? Number(a['porcentajeAporte'])
@@ -3054,6 +3180,71 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     this.recalcularAporte(i);
   }
 
+  // ---------- Buscador (autocompletado) de la entidad de cada aporte ----------
+
+  /** Texto del buscador de cada fila. Va FUERA del form (WeakMap por fila):
+   *  escribir en el buscador no dispara el autoguardado ni cambia nada
+   *  hasta que se elige una entidad (que sí va en idEntidadAporte). */
+  private readonly textosEntidad = new WeakMap<AbstractControl, FormControl<string>>();
+
+  textoEntidadDe(fila: AbstractControl): FormControl<string> {
+    let control = this.textosEntidad.get(fila);
+    if (!control) {
+      control = new FormControl(
+        this.nombreEntidadAporte(fila.get('idEntidadAporte')?.value),
+        { nonNullable: true },
+      );
+      this.textosEntidad.set(fila, control);
+    }
+    return control;
+  }
+
+  private nombreEntidadAporte(idEntidad: number | string | null | undefined): string {
+    return this.buscarEntidadAporte(idEntidad)?.descripcion ?? '';
+  }
+
+  /** Sin mayúsculas ni tildes, para buscar "fedecomin" o "regalia". */
+  private normalizarBusqueda(texto: string): string {
+    return (texto ?? '')
+      .normalize('NFD')
+      .replace(/[̀-ͯ]/g, '')
+      .toLowerCase()
+      .trim();
+  }
+
+  /** Opciones de la fila: entidades activas que contienen lo escrito. Si el
+   *  texto es justo el nombre de la entidad elegida, muestra todas (para
+   *  poder cambiarla abriendo la lista). */
+  entidadesAporteFiltradas(fila: AbstractControl): EntidadAporte[] {
+    const texto = this.textoEntidadDe(fila).value;
+    const elegida = this.nombreEntidadAporte(fila.get('idEntidadAporte')?.value);
+    const todas = this.entidadesAporteActivas();
+    if (!texto || texto === elegida) return todas;
+    const buscado = this.normalizarBusqueda(texto);
+    return todas.filter((e) =>
+      this.normalizarBusqueda(e.descripcion).includes(buscado),
+    );
+  }
+
+  /** Al elegir una opción: se fija la entidad y se recalcula su alícuota. */
+  seleccionarEntidadAporte(i: number, event: MatAutocompleteSelectedEvent): void {
+    const fila = this.aportesArray.at(i);
+    if (!fila) return;
+    const entidad = event.option.value as EntidadAporte;
+    fila.get('idEntidadAporte')?.setValue(Number(entidad.id));
+    this.textoEntidadDe(fila).setValue(entidad.descripcion, { emitEvent: false });
+    this.onEntidadAporteChange(i);
+  }
+
+  /** Al salir del buscador sin elegir, vuelve al nombre de la entidad que
+   *  tiene la fila (lo escrito a medias no cambia nada). */
+  restaurarTextoEntidad(fila: AbstractControl): void {
+    this.textoEntidadDe(fila).setValue(
+      this.nombreEntidadAporte(fila.get('idEntidadAporte')?.value),
+      { emitEvent: false },
+    );
+  }
+
   /** Los ids pueden llegar como number o string según el endpoint. */
   private buscarEntidadAporte(
     idEntidad: number | string | null | undefined,
@@ -3127,19 +3318,26 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       (acc, c) => acc + Number(c.get('porcentajeAporte')?.value ?? 0),
       0,
     );
-    const totalImporte = filasAplicadas.reduce(
-      (acc, c) => acc + Number(c.get('importeBolivianos')?.value ?? 0),
+    // Todas las codificaciones, como las hojas reales (ej. PUMA, RAM-2118):
+    // cada descuento se calcula sin redondear (VBV × alícuota) y se SUMA sin
+    // redondear (L19 = SUM(L12:L18) = 11,107.026); el redondeo es solo al
+    // mostrar. Este total exacto es el que se resta para el VNV y el Líquido
+    // Pagable, que se redondean a Bs enteros una sola vez al final.
+    const baseAportes = this.baseCalculoAportes();
+    this.totalAportesRaw = filasAplicadas.reduce(
+      (acc, c) =>
+        acc +
+        baseAportes * (Number(c.get('porcentajeAporte')?.value ?? 0) / 100),
       0,
     );
     this.totalAlicuotas.set(this.redondear(totalAlicuota, 2));
-    // RAM y BCL/BZL: 2 decimales — en BCL/BZL este total alimenta "Total
-    // Liquidación" (ver formatTotalLiquidacion), y redondear a 0 acá antes
-    // de esa resta perdía precisión, igual que el bug de valorNetoTmBcl
-    // (ver su comentario). Estándar/ICC sigue en 0 decimales, ya
-    // confirmado antes para esa codificación — sin cambios ahí.
+    // Total de descuentos que se muestra/guarda: RAM y BCL/BZL con 2
+    // decimales; estándar/ICC/AC en 0 decimales (confirmado antes para esa
+    // codificación). Solo es presentación: el VNV y el Líquido Pagable se
+    // calculan con totalAportesRaw.
     this.totalImporteAportes.set(
       this.redondear(
-        totalImporte,
+        this.totalAportesRaw,
         this.esCodificacionRam() || this.esCodificacionConcentrado() ? 2 : 0,
       ),
     );
@@ -3149,16 +3347,24 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     const ajusteTransporte = Number(
       this.form.get('ajusteTransporte')?.value ?? 0,
     );
-    // "ROLLBACK" (solo BCL/BZL) ya está restado dentro de valorBrutoVenta
-    // ("Líquido Pagable", ver recalcularTotales) — no se vuelve a restar acá.
+    // Líquido Pagable SIN decimales en todas las codificaciones, como las
+    // hojas reales (PUMA: G24 = G21 − L19 − G23 = 68,228.874 → se paga
+    // 68,229): se resta el total de descuentos exacto y se redondea una sola
+    // vez, al final, a Bs enteros.
+    // BCL/BZL: parte de AL − Rollback sin redondear (montoAlRawBcl −
+    // rollbackResultadoRawBcl, lo mismo que valorBrutoVenta() pero sin su
+    // redondeo a 2); el flete sigue sin restarse aquí, como hasta ahora.
+    const baseLiquido = this.esCodificacionConcentrado()
+      ? this.montoAlRawBcl - this.rollbackResultadoRawBcl
+      : this.valorBrutoVenta();
     this.valorLiquidoVentaBs.set(
       this.redondear(
-        this.valorBrutoVenta() -
+        baseLiquido -
           anticipo -
           otrosAnticipo -
-          this.totalImporteAportes() +
+          this.totalAportesRaw +
           ajusteTransporte,
-        2,
+        0,
       ),
     );
 
@@ -3215,6 +3421,14 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
             detalle.leyAjustada = d.leyAjustada;
             detalle.precioUsdTm = d.precioTmEscala;
           }
+          // Bs/Kg: el calculado va en precioKilo; el tecleado a mano, en
+          // pKlManual (null = se usa el calculado).
+          detalle.precioKilo = this.redondear(
+            (Number(d.precioTmEscala ?? 0) / 1000) *
+              Number(this.form.get('tipoCambio')?.value ?? 0),
+            4,
+          );
+          detalle.pKlManual = d.pKlManual != null ? Number(d.pKlManual) : null;
         } else if (esBcl) {
           detalle.ajustePuntosLey = Number(d.ajustePuntosLey ?? 0);
           detalle.factorPorsentaje = Number(d.factorPorsentaje ?? 100);
@@ -3246,8 +3460,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
             detalle.precioKilo = d.precioPorKilo;
           }
         }
-        // AC: P/KL tecleado a mano (null = se usa el calculado).
-        if (this.esCodificacionAc()) {
+        // Estándar/ICC y AC: P/KL tecleado a mano (null = se usa el calculado).
+        if (this.permitePKlManual()) {
           detalle.pKlManual =
             d.pKlManual != null ? Number(d.pKlManual) : null;
         }
@@ -3274,7 +3488,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       )
       .map((a) => ({
         idEntidadAporte: a.idEntidadAporte,
-        tipoBaseAporte: a.tipoBaseAporte,
+        tipoAlicuota: a.tipoBaseAporte,
         porcentajeAporte: a.porcentajeAporte,
         baseCalculo: a.baseCalculo,
         importeBolivianos: a.importeBolivianos,
@@ -3298,21 +3512,25 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       humedadPorcentaje: v.humedadPorcentaje ?? undefined,
       mermaPorcentaje: v.mermaPorcentaje ?? undefined,
       mermaKilogramos: v.mermaKilogramos ?? undefined,
-      cotizacionDolar: v.tipoCambio ?? undefined,
+      tipoCambio: v.tipoCambio ?? undefined,
       ajusteTransporte: v.ajusteTransporte ?? 0,
       otrosAnticipo: v.otrosAnticipo ?? 0,
-      totalValorLiquidoVentaBolivianos: this.valorLiquidoVentaBs(),
-      totalValorLiquidoVentaUsd: this.saldoAPagarUsd(),
+      liquidoPagableBs: this.valorLiquidoVentaBs(),
+      liquidoPagableUsd: this.saldoAPagarUsd(),
       // "Total Liquidación" (VBV − Total aportes): aplica a todas las
       // codificaciones, incluida la variante BCL/BZL (ver totalLiquidacion).
-      totalValorNetoVentaBolivianos: this.totalLiquidacion(),
+      valorNetoVentaBs: this.totalLiquidacion(),
     };
 
-    payload.totalValorBrutoBolivianos = this.valorBrutoVenta();
-    payload.totalAportesBolivianos = this.totalImporteAportes();
+    // Valor Bruto de Venta (VBV) = base de los descuentos de ley (ver
+    // baseCalculoAportes). En BCL/BZL es la Valoración del Lote; antes se
+    // guardaba aquí AL − Rollback, que no es el VBV (AL y Rollback ya quedan
+    // en `calculos`). Solo cambia lo que se guarda, no ningún cálculo.
+    payload.valorBrutoVentaBs = this.baseCalculoAportes();
+    payload.totalDescuentosLeyBs = this.totalImporteAportes();
     if (this.esCodificacionRam()) {
-      payload.totalValorToneladaUsd = this.totalUsdTmRam();
-      payload.totalValorToneladaBolivianos = this.valorToneladaBsRam();
+      payload.precioTmUsd = this.totalUsdTmRam();
+      payload.precioKiloBs = this.valorToneladaBsRam();
     }
 
     // Ver llegoAlStepGastosBcl y el comentario de ultimoCalculosEnviados:
@@ -3639,7 +3857,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     this.cancelarAutoguardadoPendiente();
 
     // El cambio de estado usa el endpoint dedicado (PATCH .../estado), que
-    // valida contra lo YA guardado en el back (totalValorLiquidoVentaBolivianos > 0,
+    // valida contra lo YA guardado en el back (liquidoPagableBs > 0,
     // detalle de mineral registrado). Por eso primero se persiste el estado
     // actual del form con el PATCH normal (sin idEstadoValorizacion, para no
     // pisar el endpoint de estado) y recién después se dispara el cambio de
@@ -3704,7 +3922,7 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       .open(ConfirmDialogComponent, {
         data: {
           title: 'Valorización finalizada',
-          message: `El líquido pagable es Bs ${formatNumeroConMiles(v.totalValorLiquidoVentaBolivianos)}, ¿registrar el pago ahora? No se emite recibo.`,
+          message: `El líquido pagable es Bs ${formatNumeroConMiles(v.liquidoPagableBs)}, ¿registrar el pago ahora? No se emite recibo.`,
           confirmLabel: 'Registrar pago',
           cancelLabel: 'Ahora no',
           icon: 'payments',
@@ -3801,6 +4019,14 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     return formatNumeroConMiles(valor);
   }
 
+  /** Valor Bruto de Venta (VBV) en pantalla: sin decimales, como la hoja
+   *  real (G21 = 79,335.9 se muestra 79,336). Solo presentación: los
+   *  descuentos se calculan con el VBV exacto. */
+  formatVbv(valor: number | string | null | undefined): string {
+    if (valor === null || valor === undefined || valor === '') return '';
+    return formatNumeroConMiles(Math.round(Number(valor)));
+  }
+
   /** Total aportes (descuentos de ley): en RAM y BCL/BZL se muestra siempre
    *  con 2 decimales (fórmula del Excel de referencia); en estándar/ICC se
    *  mantiene el formato sin ceros de relleno, ya confirmado antes para esa
@@ -3816,7 +4042,8 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
     return formatNumeroConMiles(valor);
   }
 
-  /** "Total Liquidación" (numérico, redondeado a 2): Valor Bruto de Venta −
+  /** "Total Liquidación" = Valor Neto de Venta (VNV), en Bs enteros
+   *  (redondeado una sola vez al final, 2026-11-05): Valor Bruto de Venta −
    *  Total aportes (descuentos de ley). NO resta anticipos ni transporte
    *  (eso es el Líquido Pagable / VLV).
    *  - BCL/BZL: AL − Rollback − Flete Transporte − Total deducciones de ley
@@ -3829,19 +4056,20 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
    *    problema que tenía valorNetoTmBcl. A diferencia de valorBrutoVenta()
    *    (que todavía NO resta Flete Transporte), acá sí se resta.
    *  - RAM/estándar/AC: Valorización Lote (VBV) − Total aportes.
-   *  Se envía al backend como `totalValorNetoVentaBolivianos` (ver
+   *  Se envía al backend como `valorNetoVentaBs` (ver
    *  construirPayloadActual). */
   totalLiquidacion(): number {
     const valor = this.esCodificacionConcentrado()
       ? this.montoAlRawBcl -
         this.rollbackResultadoRawBcl -
         this.fleteTransporteResultadoRawBcl -
-        this.totalImporteAportes()
-      : this.valorBrutoVenta() - this.totalImporteAportes();
-    // El cálculo usa los valores sin redondear (ver comentario de arriba);
-    // el redondeo a 2 decimales es una única vez sobre el resultado final —
-    // no sobre cada componente por separado.
-    return this.redondear(valor, 2);
+        this.totalAportesRaw
+      : this.valorBrutoVenta() - this.totalAportesRaw;
+    // Todo sin redondear (incluido el total de descuentos, ver
+    // totalAportesRaw); el redondeo es una única vez sobre el resultado
+    // final, a Bs enteros, igual que el Líquido Pagable — como las hojas
+    // reales, que solo redondean al mostrar.
+    return this.redondear(valor, 0);
   }
 
   formatTotalLiquidacion(): string {
@@ -3860,15 +4088,6 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
-  }
-
-  private formatFechaHoraLocal(fecha: Date): string {
-    const dia = String(fecha.getDate()).padStart(2, '0');
-    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
-    const anio = fecha.getFullYear();
-    const horas = String(fecha.getHours()).padStart(2, '0');
-    const minutos = String(fecha.getMinutes()).padStart(2, '0');
-    return `${horas}:${minutos} - ${dia}-${mes}-${anio}`;
   }
 
   /** Igual que en el listado: la fecha directo del ISO string, para no
@@ -3891,4 +4110,17 @@ export class ValorizacionFormComponent implements OnInit, OnDestroy {
   volver(): void {
     this.router.navigate(['/ui-components/valorizacion']);
   }
+}
+
+/** 'YYYY-MM-DD…' → Date local (sin corrimiento por huso horario). */
+function fechaLocalDeIso(valor: string | null | undefined): Date | null {
+  if (!valor) return null;
+  const [anio, mes, dia] = valor.slice(0, 10).split('-').map(Number);
+  return anio && mes && dia ? new Date(anio, mes - 1, dia) : null;
+}
+
+/** Igual que fechaLocalDeIso, por si el valor ya llega como Date. */
+function fechaLocalDeIsoODate(valor: string | Date | null | undefined): Date | null {
+  if (valor instanceof Date) return valor;
+  return fechaLocalDeIso(valor);
 }

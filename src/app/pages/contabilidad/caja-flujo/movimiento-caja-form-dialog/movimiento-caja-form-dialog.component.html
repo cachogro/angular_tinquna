@@ -48,7 +48,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ data.moneda }})</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -88,17 +88,15 @@
     <app-plan-cuentas-field class="mc-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlanFiltrados"
       [label]="f.tipo.value === 'INGRESO' ? 'Origen del ingreso (opcional)' : 'Plan de cuentas (opcional)'" />
 
-    <div class="mc-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>Factura y/o recibo (opcional)</mat-label>
-        <input matInput appMayusculas formControlName="facturaRecibo" maxlength="100" class="nro-cpte" placeholder="Ej: FACT:19877" />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>N° de comprobante (opcional)</mat-label>
-        <input matInput appMayusculas formControlName="nroComprobante" maxlength="100" class="nro-cpte" placeholder="Ej: DEP:81139920" />
-      </mat-form-field>
-    </div>
+    <!-- Un solo campo: comprobante, transacción, factura o recibo (ver unirComprobante). -->
+    <mat-form-field appearance="outline" class="mc-form__full">
+      <mat-label>N° de comprobante, transacción, factura o recibo (opcional)</mat-label>
+      <input matInput appMayusculas formControlName="nroComprobante" maxlength="100" class="nro-cpte"
+        placeholder="Ej: DEP:81139920, FACT:19877, R-0009" />
+      @if (f.facturaRecibo.value) {
+      <mat-hint>Además tiene factura/recibo: {{ f.facturaRecibo.value }} (se conserva)</mat-hint>
+      }
+    </mat-form-field>
 
     <div class="mc-form__row2">
       <mat-form-field appearance="outline">

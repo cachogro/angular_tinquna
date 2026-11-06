@@ -27,6 +27,7 @@
     <table class="vc-tabla">
       <thead>
         <tr>
+          <th class="col-id">ID</th>
           <th>Cliente</th>
           <th class="vc-num">Anticipos recibidos (Bs)</th>
           <th class="vc-num">Lotes liquidados (Bs)</th>
@@ -40,6 +41,7 @@
       <tbody>
         @for (c of g.filas; track c.idCliente) {
         <tr>
+          <td class="col-id">{{ c.idCliente }}</td>
           <td>
             <strong>{{ c.cliente.nombre }}</strong>
             @if (!c.kardexAbierto) {

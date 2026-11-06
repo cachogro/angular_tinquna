@@ -45,6 +45,7 @@
 
       <!-- Fila 2: teléfono y fecha de inicio de operaciones -->
       <div class="fila-tres">
+        @if (!ocultaTelefono) {
         <mat-form-field appearance="outline">
           <mat-label>Teléfono</mat-label>
           <input matInput formControlName="telefono" maxlength="10" placeholder="Ej: 72450000" />
@@ -55,6 +56,7 @@
             Solo números y "+"
           </mat-error>
         </mat-form-field>
+        }
 
         <mat-form-field appearance="outline">
           <mat-label>Fecha de inicio de operaciones</mat-label>

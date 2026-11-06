@@ -16,8 +16,8 @@
     @if (origen; as o) {
     <div class="mk-aviso">
       <mat-icon>info</mat-icon>
-      <span>Esta línea la generó: <strong>{{ o.etiqueta }}</strong>. Acá solo se puede cambiar el detalle, el lote, la
-        subcuenta, el plan de cuentas y el cobrador; los importes se corrigen desde ese documento.</span>
+      <span>Esta línea la generó: <strong>{{ o.etiqueta }}</strong>. Acá solo se puede cambiar el detalle, el lote, el
+        N° de comprobante, el plan de cuentas, quién autorizó y el cobrador; los importes se corrigen desde ese documento.</span>
     </div>
     } @else if (esEdicion) {
     <div class="mk-aviso">
@@ -30,10 +30,40 @@
     @if (generaRecibo) {
     <div class="mk-aviso">
       <mat-icon>receipt_long</mat-icon>
-      <span>Este pago genera un <strong>recibo de ingreso</strong> ya procesado: al registrar se abre para
-        imprimirlo. Para corregirlo después hay que anular el recibo.</span>
+      <span>{{ esAnticipoCliente ? 'Este anticipo' : 'Este pago' }} genera un <strong>recibo de ingreso</strong> ya
+        procesado y entra a la caja de flujo o a la libreta bancaria: al registrar se abre para imprimirlo. Para
+        corregirlo después hay que anular el recibo.</span>
     </div>
     }
+    @if (esLiquidacionCliente && !origen) {
+    <div class="mk-aviso">
+      <mat-icon>inventory</mat-icon>
+      <span>La liquidación de minerales <strong>amortiza lo que le debemos</strong> con el mineral vendido. No mueve
+        dinero: en la caja de flujo queda solo una constancia con ingreso y egreso en 0.</span>
+    </div>
+    }
+    @if (esReconocimiento) {
+    <div class="mk-aviso">
+      <mat-icon>redeem</mat-icon>
+      <span>El reconocimiento es un <strong>bono: no sube ni baja el saldo</strong>. En el kardex va el mismo monto en
+        DEBE y HABER, y sale como egreso de la caja de flujo o de la libreta bancaria.</span>
+    </div>
+    }
+    @if (pideNumeroRecibo) {
+    <!-- Migración: el N° del talonario físico manda -->
+    <div class="mk-form__row3">
+      <mat-form-field appearance="outline">
+        <mat-label>N° de recibo (talonario) — R</mat-label>
+        <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
+        @if (f.numeroRecibo.invalid) {
+        <mat-error>Número entero mayor a 0</mat-error>
+        } @else {
+        <mat-hint>Vacío = lo asigna el sistema</mat-hint>
+        }
+      </mat-form-field>
+    </div>
+    }
+
     <div class="mk-form__row3">
       <mat-form-field appearance="outline">
         <mat-label>Fecha</mat-label>
@@ -46,10 +76,24 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>Tipo</mat-label>
+        <mat-label>{{ esCliente ? 'Concepto' : 'Tipo' }}</mat-label>
         <mat-select formControlName="tipo">
+          @if (esCliente) {
+          <mat-option value="DEBE">DEBE — Liquidación de minerales (amortiza lo que le debemos)</mat-option>
+          <mat-option value="HABER">HABER — Anticipo recibido (sube lo que le debemos)</mat-option>
+          } @else if (data.tipoKardex === 'LABORATORIO') {
+          <mat-option value="DEBE">DEBE — Pago por servicios (egreso de caja)</mat-option>
+          <mat-option value="HABER">HABER — Devolución del laboratorio (ingreso a caja)</mat-option>
+          } @else if (data.tipoKardex === 'INVERSION') {
+          <mat-option value="DEBE">DEBE — Inversión o gasto en el bien (egreso de caja)</mat-option>
+          <mat-option value="HABER">HABER — Recupero o venta (ingreso a caja)</mat-option>
+          } @else {
           <mat-option value="DEBE">DEBE — Anticipo (sube deuda)</mat-option>
           <mat-option value="HABER">HABER — Pago / descuento (baja deuda)</mat-option>
+          }
+          @if (admiteReconocimiento) {
+          <mat-option value="RECONOCIMIENTO">Reconocimiento — Bono (no afecta el saldo)</mat-option>
+          }
         </mat-select>
         @if (f.tipo.hasError('required') && f.tipo.touched) {
         <mat-error>Obligatorio</mat-error>
@@ -58,7 +102,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ simbolo }})</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -110,46 +154,66 @@
       }
     </mat-form-field>
 
-    <div class="mk-form__row3">
+    <div class="mk-form__row2">
       <mat-form-field appearance="outline">
-        <mat-label>N° de comprobante{{ requiereCuentaBancaria ? '' : ' (opcional)' }}</mat-label>
-        <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte"
-          placeholder="N° transferencia / QR" />
-        @if (f.nroComprobante.hasError('required') && f.nroComprobante.touched) {
-        <mat-error>Obligatorio con forma de pago bancaria</mat-error>
+        <mat-label>Lote{{ esLiquidacionCliente ? '' : ' (opcional)' }}</mat-label>
+        <input matInput appMayusculas formControlName="lote" maxlength="100" placeholder="Ej: RV-5170" />
+        @if (f.lote.hasError('required') && f.lote.touched) {
+        <mat-error>Obligatorio en la liquidación de minerales</mat-error>
         }
       </mat-form-field>
 
+      @if (muestraAutorizo) {
       <mat-form-field appearance="outline">
-        <mat-label>Factura / recibo (opcional)</mat-label>
-        <input matInput appMayusculas formControlName="facturaRecibo" maxlength="50"
-          placeholder="Ej: REC:C-406, DET. ADJ." />
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Subcuenta (opcional)</mat-label>
-        <mat-select formControlName="idSubcuenta">
-          <mat-option [value]="null">— Sin subcuenta —</mat-option>
-          @for (s of subcuentas(); track s.id) {
-          <mat-option [value]="s.id">{{ s.nombre }}</mat-option>
+        <mat-label>Autorizó (aprobado por)</mat-label>
+        <mat-select formControlName="idPersonaAutorizo">
+          <mat-option [value]="null">— Sin especificar —</mat-option>
+          @for (p of personasAutorizadas(); track p.id) {
+          <mat-option [value]="'' + p.id">{{ nombreCompleto(p) }} — {{ p.numeroDocumento }}</mat-option>
+          } @empty {
+          <mat-option disabled>Sin personas autorizadas</mat-option>
           }
         </mat-select>
+        @if (f.idPersonaAutorizo.hasError('required') && f.idPersonaAutorizo.touched) {
+        <mat-error>Obligatorio</mat-error>
+        }
       </mat-form-field>
+      }
     </div>
 
+    <!-- Un solo campo: comprobante, transacción, factura o recibo (ver unirComprobante). -->
+    <mat-form-field appearance="outline" class="mk-form__full">
+      <mat-label>{{ chequeRecibido ? 'N° de cheque' : esLiquidacionCliente ? 'N° de liquidación o factura' : 'N° de comprobante, transacción, factura o recibo' }}{{ requiereComprobante ? '' : ' (opcional)' }}</mat-label>
+      <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte"
+        placeholder="Ej: N° transferencia / QR, FACT:19877, REC:C-406" />
+      @if (f.nroComprobante.hasError('required') && f.nroComprobante.touched) {
+      <mat-error>Obligatorio con forma de pago bancaria</mat-error>
+      }
+      @if (f.facturaRecibo.value) {
+      <mat-hint>Además tiene factura/recibo: {{ f.facturaRecibo.value }} (se conserva)</mat-hint>
+      }
+    </mat-form-field>
+
     <div class="mk-form__row2">
+      @if (!esLiquidacionCliente) {
       <mat-form-field appearance="outline">
-        <mat-label>Forma de pago (opcional)</mat-label>
+        <mat-label>Forma de pago{{ esAnticipoCliente || esReconocimiento ? '' : ' (opcional)' }}</mat-label>
         <mat-select formControlName="idFormaPago">
+          <!-- Siempre se puede volver a vacío (corregir una forma elegida por
+               error); si es obligatoria, el validador lo marca al guardar. -->
           <mat-option [value]="null">— Sin especificar —</mat-option>
-          @for (fp of formasPago(); track fp.id) {
+          @for (fp of formasPagoVisibles(); track fp.id) {
           <mat-option [value]="fp.id">{{ fp.nombre }}</mat-option>
           }
         </mat-select>
+        @if (f.idFormaPago.hasError('required') && f.idFormaPago.touched) {
+        <mat-error>{{ esReconocimiento ? 'Obligatorio en el reconocimiento' : 'Obligatorio en el anticipo' }}</mat-error>
+        }
       </mat-form-field>
+      }
 
       <mat-form-field appearance="outline">
-        <mat-label>Plan de cuentas (opcional)</mat-label>
+        <mat-label>Plan de cuentas{{ esReconocimiento ? '' : ' (opcional)' }}</mat-label>
         <input matInput formControlName="planCuentas" [matAutocomplete]="autoDg"
           #dgTrigger="matAutocompleteTrigger" (focus)="dgTrigger.openPanel()"
           placeholder="Código, nombre o grupo" />
@@ -163,8 +227,21 @@
         @if (!f.tipo.value) {
         <mat-hint>Elige primero DEBE o HABER</mat-hint>
         }
+        @if (f.planCuentas.hasError('required') && f.planCuentas.touched) {
+        <mat-error>Obligatorio en el reconocimiento</mat-error>
+        }
       </mat-form-field>
     </div>
+
+    @if (chequeRecibido && !origen) {
+    <div class="mk-form__full mk-cheque">
+      <span class="mk-cheque__label">El cheque se cobró en</span>
+      <mat-button-toggle-group formControlName="destinoCheque">
+        <mat-button-toggle value="CAJA">Caja (efectivo)</mat-button-toggle>
+        <mat-button-toggle value="CUENTA">Cuenta bancaria</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+    }
 
     @if (requiereCuentaBancaria) {
     <mat-form-field appearance="outline" class="mk-form__full">
@@ -200,16 +277,22 @@
         #cobradorTrigger="matAutocompleteTrigger" (focus)="cobradorTrigger.openPanel()"
         placeholder="Persona que cobró / entregó" />
       <mat-autocomplete #autoCobrador="matAutocomplete" [displayWith]="displayCobrador">
+        @if (titularComoTexto; as titular) {
+        <mat-option [value]="titular">
+          <span>{{ titular }}</span>
+          <small class="mk-doc"> · titular del kardex</small>
+        </mat-option>
+        }
         @for (p of (cobradoresFiltrados$ | async); track p.id) {
         <mat-option [value]="p">
           <span>{{ nombreCompleto(p) }}</span>
           <small class="mk-doc"> · {{ p.numeroDocumento }}</small>
         </mat-option>
         } @empty {
-        <mat-option disabled>Sin coincidencias — se guarda solo si es una persona registrada</mat-option>
+        <mat-option disabled>Sin coincidencias: se guarda lo que escribas</mat-option>
         }
       </mat-autocomplete>
-      <mat-hint>Por defecto, el propietario del kardex; puedes escribirlo o elegir a otra persona registrada</mat-hint>
+      <mat-hint>Por defecto, el titular del kardex; puedes elegir a otra persona registrada o escribir el nombre</mat-hint>
     </mat-form-field>
   </form>
   }

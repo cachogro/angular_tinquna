@@ -24,6 +24,9 @@ export interface CerrarKardexDialogData {
   kardex: Kardex;
   /** Saldo actual ya formateado (se arrastra al kardex siguiente). */
   saldoTexto: string;
+  /** Cierre definitivo: no abre el N° siguiente (inversiones: el saldo es
+   *  lo invertido y sigue sumando en el resumen). Se puede reabrir. */
+  definitivo?: boolean;
 }
 
 @Component({

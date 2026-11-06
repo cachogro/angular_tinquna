@@ -63,7 +63,10 @@ export class VentaLoteClientesComponent implements OnInit {
   readonly grupos = computed<GrupoClientes[]>(() => {
     const texto = this.busqueda().trim().toLowerCase();
     const filas = this.cuentas().filter(
-      (c) => !texto || c.cliente.nombre.toLowerCase().includes(texto),
+      (c) =>
+        !texto ||
+        c.cliente.nombre.toLowerCase().includes(texto) ||
+        String(c.idCliente) === texto,
     );
     const grupos: GrupoClientes[] = [
       {

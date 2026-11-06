@@ -15,7 +15,7 @@
 
     <mat-form-field appearance="outline" class="pm-fila__monto">
       <mat-label>Monto ({{ simbolo }})</mat-label>
-      <input matInput appMonto="2" formControlName="monto" />
+      <input matInput appMonto="2" formControlName="monto" [aDecimos]="enEfectivo(fila)" />
       @if (fila.controls.monto.hasError('required') && fila.controls.monto.touched) {
       <mat-error>Obligatorio</mat-error>
       } @else if (fila.controls.monto.hasError('pattern') && fila.controls.monto.touched) {
@@ -49,7 +49,7 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>N° de comprobante</mat-label>
+        <mat-label>N° de comprobante o transacción</mat-label>
         <input matInput appMayusculas class="nro-cpte" formControlName="nroComprobante" maxlength="30" />
         @if (fila.controls.nroComprobante.hasError('required') && fila.controls.nroComprobante.touched) {
         <mat-error>Obligatorio para pagos bancarios</mat-error>

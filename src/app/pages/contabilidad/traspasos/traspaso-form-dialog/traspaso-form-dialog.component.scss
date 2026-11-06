@@ -1,3 +1,17 @@
+/* Compra de dólares: con qué se pagó. */
+.tf-origen {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.tf-origen__label {
+  font-size: 0.875rem;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+}
+
 .tf-loading {
   display: flex;
   align-items: center;

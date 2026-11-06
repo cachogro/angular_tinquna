@@ -244,6 +244,8 @@
   .form-actions button {
     width: 100%;
     min-width: 0;
+    // En columna el botón se aplastaba en alto y se le cortaba el borde.
+    flex-shrink: 0;
   }
 }
 

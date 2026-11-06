@@ -227,7 +227,7 @@
   @if (calculo()) {
   <h3>Datos de pago</h3>
   <app-datos-pago-fields [form]="pago" [esEgreso]="true" [codigoDestinoPorDefecto]="codigoPlanCuentas"
-    [montoTotal]="resumen().neto" />
+    [montoTotal]="resumen().neto" [pedirNumeroRecibo]="true" />
   }
 </mat-dialog-content>
 

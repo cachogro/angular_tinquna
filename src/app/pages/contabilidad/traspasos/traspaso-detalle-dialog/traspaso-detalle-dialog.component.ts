@@ -62,6 +62,7 @@ export class TraspasoDetalleDialogComponent implements OnInit {
   }
 
   tipoLabel(t: Traspaso): string {
+    if (t.tipo === 'COMPRA_USD') return 'Compra de dólares · Bs → Caja $us';
     return t.tipo === 'DEPOSITO'
       ? 'Depósito · Caja → Banco'
       : 'Retiro · Banco → Caja';
@@ -69,10 +70,14 @@ export class TraspasoDetalleDialogComponent implements OnInit {
 
   /** Origen y destino de los fondos según el tipo. */
   origen(t: Traspaso): string {
+    if (t.tipo === 'COMPRA_USD') {
+      return t.cuentaBancaria ? `${this.cuentaLabel(t)} (Bs)` : `${this.cajaLabel(t)} (Bs)`;
+    }
     return t.tipo === 'DEPOSITO' ? this.cajaLabel(t) : this.cuentaLabel(t);
   }
 
   destino(t: Traspaso): string {
+    if (t.tipo === 'COMPRA_USD') return `${this.cajaLabel(t)} ($us)`;
     return t.tipo === 'DEPOSITO' ? this.cuentaLabel(t) : this.cajaLabel(t);
   }
 
@@ -126,6 +131,8 @@ export class TraspasoDetalleDialogComponent implements OnInit {
 
   /** Referencial: monto en USD × tipo de cambio. */
   equivalenteBs(t: Traspaso): number {
+    // Compra de dólares: lo que de verdad costó (desde la caja va en décimos).
+    if (t.tipo === 'COMPRA_USD' && t.montoBs != null) return this.num(t.montoBs);
     return Math.round(this.num(t.monto) * this.num(t.tipoCambio) * 100) / 100;
   }
 

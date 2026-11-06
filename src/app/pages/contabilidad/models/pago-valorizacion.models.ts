@@ -20,6 +20,8 @@ export interface KardexDestinoRequest {
   idPersona?: string;
   idActorProductivoMinero?: string;
   idCliente?: string;
+  /** Kardex elegido (principal o sub-kardex, ej. KA-005-2). */
+  idKardex?: string;
 }
 
 /** Parte del líquido pagable que se deja a un kardex (HABER). */
@@ -50,7 +52,12 @@ export interface KardexEnPago {
   idCliente: string | null;
 }
 
-export type ConceptoPagoValorizacion = 'ABONO' | 'ANTICIPO' | 'OTROS_ANTICIPOS';
+export type ConceptoPagoValorizacion =
+  | 'ABONO'
+  | 'ANTICIPO'
+  | 'OTROS_ANTICIPOS'
+  | 'VALORIZACION'
+  | 'CANCELADO';
 export type EstadoPagoValorizacion = 'REGISTRADO' | 'ANULADO';
 
 export interface PagoValorizacionDetalle {

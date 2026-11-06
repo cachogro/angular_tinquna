@@ -6,11 +6,13 @@ import { APP_CONFIG } from 'src/app/config';
 import { aHttpParams } from 'src/app/shared/utils/http-params.util';
 import {
   CodificacionCatalogo,
+  DatosRemuestreo,
   FiltrosRegistroMineral,
   GuardarRegistroMineralRequest,
   RegistroMineral,
   RegistrosMineralPaginados,
   ResumenReporteRecepcion,
+  ServiciosLaboratorio,
 } from '../models/registro-mineral.models';
 
 @Injectable({ providedIn: 'root' })
@@ -87,10 +89,31 @@ export class RegistroMineralService {
     );
   }
 
-  cambiarEstado(id: string, idEstado: number): Observable<RegistroMineral> {
+  /** `remuestreo` solo aplica al pasar a REMUESTREO (6): queda en el
+   *  historial de remuestreos. Sin `idLaboratorio`, el back usa el de la
+   *  valorización o, si no tiene, el de la recepción. */
+  cambiarEstado(
+    id: string,
+    idEstado: number,
+    remuestreo?: DatosRemuestreo,
+  ): Observable<RegistroMineral> {
     return this.http.patch<RegistroMineral>(
       `${this.baseUrl}/recepcion_mineral/cambiar_estado/${id}`,
-      { idEstado },
+      { idEstado, ...(remuestreo ?? {}) },
+    );
+  }
+
+  /** Cantidad de muestras y remuestreos por laboratorio (sin precio). */
+  serviciosLaboratorio(filtros: {
+    anio?: number;
+    mes?: number;
+    /** "YYYY-MM-DD"; no combinar con mes. */
+    fechaDesde?: string;
+    fechaHasta?: string;
+  } = {}): Observable<ServiciosLaboratorio> {
+    return this.http.get<ServiciosLaboratorio>(
+      `${this.baseUrl}/reportes/recepcion_mineral/servicios_laboratorio`,
+      { params: aHttpParams(filtros) },
     );
   }
 

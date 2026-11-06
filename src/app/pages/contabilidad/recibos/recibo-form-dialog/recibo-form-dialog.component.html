@@ -43,6 +43,23 @@
       </div>
     </div>
     } @else {
+    @if (pideNumeroRecibo) {
+    <!-- Migración: el N° del talonario físico manda -->
+    <div class="rf-form__row3">
+      <mat-form-field appearance="outline">
+        <mat-label>N° de recibo (talonario) — {{ esIngreso ? 'R' : 'C' }}</mat-label>
+        <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
+        @if (f.numeroRecibo.invalid) {
+        <mat-error>Número entero mayor a 0</mat-error>
+        } @else if (esCorregir) {
+        <mat-hint>Cambialo si no coincide con el físico</mat-hint>
+        } @else {
+        <mat-hint>Vacío = lo asigna el sistema</mat-hint>
+        }
+      </mat-form-field>
+    </div>
+    }
+
     <div class="rf-form__row3">
       <mat-form-field appearance="outline">
         <mat-label>Fecha</mat-label>
@@ -68,7 +85,7 @@
 
       <mat-form-field appearance="outline" class="rf-monto-total">
         <mat-label>Monto total ({{ simbolo }})</mat-label>
-        <input matInput appMonto="2" formControlName="montoTotal" />
+        <input matInput appMonto="2" formControlName="montoTotal" [aDecimos]="redondeaEfectivo" />
         @if (f.montoTotal.hasError('required') && f.montoTotal.touched) {
         <mat-error>Obligatorio</mat-error>
         } @else if (f.montoTotal.hasError('pattern') && f.montoTotal.touched) {
@@ -142,6 +159,8 @@
         <mat-button-toggle value="PERSONA">Persona CI</mat-button-toggle>
         <mat-button-toggle value="ACTOR">Actor productivo</mat-button-toggle>
         <mat-button-toggle value="CLIENTE">Cliente</mat-button-toggle>
+        <mat-button-toggle value="LABORATORIO">Laboratorio</mat-button-toggle>
+        <mat-button-toggle value="INVERSION">Inversión</mat-button-toggle>
         <mat-button-toggle value="TEXTO">Otro (Externo)</mat-button-toggle>
       </mat-button-toggle-group>
       @if (contrapartePendiente(); as nombre) {
@@ -173,6 +192,30 @@
         </mat-select>
       </mat-form-field>
       }
+      @case ('LABORATORIO') {
+      <mat-form-field appearance="outline" class="rf-form__full">
+        <mat-label>Laboratorio (con kardex)</mat-label>
+        <mat-select formControlName="idLaboratorioContraparte">
+          @for (l of laboratorios(); track l.id) {
+          <mat-option [value]="l.id">{{ l.nombre }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      }
+      @case ('INVERSION') {
+      <mat-form-field appearance="outline" class="rf-form__full">
+        <mat-label>Inversión (con kardex)</mat-label>
+        <mat-select formControlName="idInversionContraparte"
+          (selectionChange)="f.idKardexInversion.setValue(null)">
+          @for (inv of inversiones(); track inv.id) {
+          <mat-option [value]="inv.id">{{ inv.nombre }}</mat-option>
+          } @empty {
+          <mat-option disabled>Ninguna inversión tiene kardex abierto</mat-option>
+          }
+        </mat-select>
+        <mat-hint>El efectivo del recibo se registra como lo invertido en su kardex</mat-hint>
+      </mat-form-field>
+      }
       @case ('TEXTO') {
       <mat-form-field appearance="outline" class="rf-form__full">
         <mat-label>Nombre / referencia</mat-label>
@@ -199,6 +242,19 @@
       }
       }
     </div>
+    }
+
+    <!-- Inversión con sub-kardex: a cuál de sus kardex va lo invertido -->
+    @if (pideDetalles && kardexDeInversion().length > 1) {
+    <mat-form-field appearance="outline" class="rf-form__full">
+      <mat-label>Kardex de la inversión</mat-label>
+      <mat-select formControlName="idKardexInversion">
+        @for (k of kardexDeInversion(); track k.id) {
+        <mat-option [value]="k.id">{{ k.label }}</mat-option>
+        }
+      </mat-select>
+      <mat-hint>Principal o sub-kardex (instalación eléctrica, agua, bomba…): ahí se registra lo invertido</mat-hint>
+    </mat-form-field>
     }
 
     @if (esBorrador) {
@@ -274,7 +330,7 @@
       @for (fila of filas; track fila; let i = $index) {
       <div class="rf-fila" [formGroup]="fila">
         <mat-form-field appearance="outline" class="rf-fila__destinatario">
-          <mat-label>Persona / actor / cliente (con kardex)</mat-label>
+          <mat-label>Persona / actor / cliente / laboratorio / inversión (con kardex)</mat-label>
           <input matInput formControlName="destinatario" [matAutocomplete]="autoDest"
             #destTrigger="matAutocompleteTrigger" (focus)="destTrigger.openPanel()" placeholder="Escribe para buscar" />
           <mat-autocomplete #autoDest="matAutocomplete" [displayWith]="displayDestinatario">
@@ -302,7 +358,7 @@
 
         <mat-form-field appearance="outline" class="rf-fila__monto">
           <mat-label>Monto ({{ simbolo }})</mat-label>
-          <input matInput appMonto="2" formControlName="monto" />
+          <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo && esIngreso" />
           @if (fila.get('monto')?.hasError('pattern')) {
           <mat-error>Máx. 2 decimales</mat-error>
           }
@@ -369,7 +425,7 @@
         </mat-form-field>
 
         <mat-form-field appearance="outline">
-          <mat-label>N° de comprobante</mat-label>
+          <mat-label>N° de comprobante o transacción</mat-label>
           <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte"
             placeholder="Ej: 4613159797" />
           @if (f.nroComprobante.hasError('required') && f.nroComprobante.touched) {
@@ -397,7 +453,7 @@
     <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
     <span>Guardando...</span>
     } @else {
-    <span>{{ esGenerar ? 'Generar recibo' : 'Procesar recibo' }}</span>
+    <span>{{ esCorregir ? 'Guardar corrección' : esGenerar ? 'Generar recibo' : 'Procesar recibo' }}</span>
     }
   </button>
 </mat-dialog-actions>

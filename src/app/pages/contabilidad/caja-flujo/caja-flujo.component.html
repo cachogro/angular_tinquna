@@ -269,12 +269,27 @@
 
           <ng-container matColumnDef="concepto">
             <th mat-header-cell *matHeaderCellDef>Concepto</th>
-            <td mat-cell *matCellDef="let m">{{ m.concepto }}</td>
+            <td mat-cell *matCellDef="let m">
+              @if (m.reflejoBanco; as b) {
+              <span class="cf-banco-chip" matTooltip="Movimiento de la libreta bancaria: se refleja acá, pero no mueve el saldo de caja">
+                <mat-icon inline>account_balance</mat-icon>
+                {{ b.cuenta }} ·
+                {{ b.ingresoBanco > 0 ? 'Ingreso' : 'Egreso' }}
+                {{ (b.ingresoBanco > 0 ? b.ingresoBanco : b.egresoBanco) | number:'1.2-2' }}
+              </span>
+              }
+              {{ m.concepto }}
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="planCuentas">
             <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
-            <td mat-cell *matCellDef="let m">{{ planCuentasLabel(m) }}</td>
+            <td mat-cell *matCellDef="let m">
+              {{ planCuentasLabel(m) }}
+              @if (medioLabel(m)) {
+              <div class="cf-medio" matTooltip="Cuenta del medio (caja o banco)">{{ medioLabel(m) }}</div>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="ingreso">
@@ -306,7 +321,15 @@
           <ng-container matColumnDef="acciones">
             <th mat-header-cell *matHeaderCellDef>Acciones</th>
             <td mat-cell *matCellDef="let m">
-              @if (m.activo === false) {
+              @if (editarPlanCuentas && m.activo !== false) {
+              <!-- Migración: corregir cuenta del medio y contrapartida -->
+              <button mat-icon-button matTooltip="Cuentas contables (medio y contrapartida)" (click)="editarCuentasContables(m)">
+                <mat-icon>account_tree</mat-icon>
+              </button>
+              }
+              @if (m.reflejoBanco) {
+              <mat-icon class="cf-lock" matTooltip="Se gestiona desde la libreta bancaria">account_balance</mat-icon>
+              } @else if (m.activo === false) {
               <mat-icon class="cf-lock" matTooltip="Movimiento desactivado">block</mat-icon>
               } @else if (!movimientoEditable(m)) {
               <mat-icon class="cf-lock" matTooltip="Período cerrado">lock</mat-icon>
@@ -331,9 +354,18 @@
             </td>
           </ng-container>
 
+          <ng-container matColumnDef="idRegistro">
+            <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+            <td mat-cell *matCellDef="let m" class="col-id"
+              [matTooltip]="m.reflejoBanco ? 'Id del movimiento en la libreta bancaria' : ''">
+              {{ m.reflejoBanco ? 'B-' + m.id : m.id }}
+            </td>
+          </ng-container>
+
           <tr mat-header-row *matHeaderRowDef="columnas()"></tr>
           <tr mat-row *matRowDef="let m; columns: columnas()"
-            [class.cf-row-inactiva]="m.activo === false"></tr>
+            [class.cf-row-inactiva]="m.activo === false"
+            [class.cf-row-banco]="!!m.reflejoBanco"></tr>
         </table>
       </div>
       }

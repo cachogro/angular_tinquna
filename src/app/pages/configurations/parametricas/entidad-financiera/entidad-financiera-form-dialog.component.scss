@@ -257,3 +257,8 @@ RESPONSIVE
     min-width: 620px;
   }
 }
+
+/* Cuenta contable: ocupa toda la fila, debajo de los datos de la cuenta. */
+.cuenta-fila__plan {
+  grid-column: 1 / -1;
+}

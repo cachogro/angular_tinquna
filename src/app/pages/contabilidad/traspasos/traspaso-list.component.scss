@@ -157,6 +157,11 @@
   color: var(--tk-azul, #1565c0);
 }
 
+.tl-tipo--compra {
+  background: color-mix(in srgb, var(--tk-verde, #2e7d32) 15%, transparent);
+  color: var(--tk-verde, #2e7d32);
+}
+
 .tl-row-inactiva {
   opacity: 0.5;
   text-decoration: line-through;

@@ -1,4 +1,17 @@
 <div class="dp-grid" [formGroup]="form">
+  @if (pedirNumeroRecibo && numeroReciboManual) {
+  <!-- Migración: el N° del talonario físico manda -->
+  <mat-form-field appearance="outline">
+    <mat-label>N° de recibo (talonario)</mat-label>
+    <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
+    @if (form.controls.numeroRecibo.invalid) {
+    <mat-error>Número entero mayor a 0</mat-error>
+    } @else {
+    <mat-hint>Vacío = lo asigna el sistema</mat-hint>
+    }
+  </mat-form-field>
+  }
+
   <mat-form-field appearance="outline">
     <mat-label>Forma de pago</mat-label>
     <mat-select formControlName="idFormaPago">
@@ -41,7 +54,7 @@
   </mat-form-field>
 
   <mat-form-field appearance="outline">
-    <mat-label>N° de comprobante</mat-label>
+    <mat-label>N° de comprobante o transacción</mat-label>
     <input matInput appMayusculas class="nro-cpte" formControlName="nroComprobante" maxlength="30" />
     @if (form.controls.nroComprobante.hasError('required') && form.controls.nroComprobante.touched) {
     <mat-error>Obligatorio para pagos bancarios</mat-error>
@@ -58,7 +71,7 @@
   }
 
   <mat-form-field appearance="outline" class="dp-full">
-    <mat-label>Plan de cuentas (opcional)</mat-label>
+    <mat-label>Plan de cuentas — contrapartida / kardex (opcional)</mat-label>
     <input matInput formControlName="planCuentas" [matAutocomplete]="autoDg"
       #dgTrigger="matAutocompleteTrigger" (focus)="dgTrigger.openPanel()"
       placeholder="Código, nombre o grupo" />
@@ -75,3 +88,8 @@
     <mat-hint>{{ form.controls.pagosAdicionales.length ? 'Pago mixto: cada medio sale/entra por la caja de flujo o por la libreta de su cuenta' : form.controls.usaBanco.value ? 'Sale/entra por la libreta de la cuenta elegida' : 'Sale/entra en efectivo por la caja de flujo' }}</mat-hint>
   </mat-form-field>
 </div>
+
+@if (cuentaMedioTexto) {
+<!-- Cuenta del medio preseleccionada (se corrige después desde caja o libreta). -->
+<p class="dp-medio">Cuenta del medio: <strong>{{ cuentaMedioTexto }}</strong></p>
+}

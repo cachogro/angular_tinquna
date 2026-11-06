@@ -87,7 +87,7 @@ export interface IngresoMensual {
   series: { codigo: string; kg: number[] }[];
 }
 
-export type TipoKardexDashboard = 'ACTOR' | 'ASOCIADO' | 'PERSONAL' | 'CLIENTE';
+export type TipoKardexDashboard = 'ACTOR' | 'ASOCIADO' | 'PERSONAL' | 'CLIENTE' | 'LABORATORIO';
 
 export interface Deudor {
   idKardex: string;
@@ -98,6 +98,7 @@ export interface Deudor {
   idPersona: string | null;
   idActorProductivoMinero: string | null;
   idCliente: string | null;
+  idLaboratorio?: string | null;
   saldoBs: number;
   ultimaActividad: string | null;
   diasSinActividad: number | null;

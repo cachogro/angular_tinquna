@@ -319,6 +319,16 @@ export class PlanCuentasComponent implements OnInit {
     }
     this.modo.set('ver');
     this.seleccionadaId.set(cuenta.id);
+    this.mostrarPanelEnCelular();
+  }
+
+  /** En pantallas chicas el panel queda arriba del árbol: se lleva la vista
+   *  hasta él para que se vea el detalle de la cuenta tocada. */
+  private mostrarPanelEnCelular(): void {
+    if (typeof window === 'undefined' || window.innerWidth > 1100) return;
+    setTimeout(() =>
+      document.querySelector('.pc-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    );
   }
 
   /** Alta de una subcuenta de `padre` (o con el padre vacío para elegirlo). */
@@ -341,6 +351,7 @@ export class PlanCuentasComponent implements OnInit {
     });
 
     if (padre) this.expandirHasta(padre);
+    this.mostrarPanelEnCelular();
   }
 
   editar(cuenta: PlanCuentas): void {

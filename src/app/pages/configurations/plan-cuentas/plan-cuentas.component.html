@@ -64,6 +64,7 @@
           <table class="tabla-arbol">
             <thead>
               <tr>
+                <th class="col-id">ID</th>
                 <th class="col-codigo">Código</th>
                 <th>Descripción de la cuenta</th>
                 <th class="col-corta">Tipo</th>
@@ -77,6 +78,7 @@
                 [class.fila-seleccionada]="seleccionadaId() === row.id"
                 [class.fila-padre]="modo() === 'nuevo' && padreId() === row.id"
                 (click)="seleccionar(row)">
+                <td class="col-id">{{ row.id }}</td>
                 <td class="col-codigo">
                   <span class="sangria" [style.padding-left.px]="(row.nivel - 1) * 16">
                     @if (cantidadHijos(row)) {

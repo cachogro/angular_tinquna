@@ -82,9 +82,9 @@ export interface ValorizacionMineral {
   humedadPorcentaje: string | null;
   mermaPorcentaje: string | null;
   mermaKilogramos: string | null;
-  totalValorBrutoBolivianos: string | null;
-  totalAportesBolivianos: string | null;
-  cotizacionDolar: string | null;
+  valorBrutoVentaBs: string | null;
+  totalDescuentosLeyBs: string | null;
+  tipoCambio: string | null;
   anticipo: string;
   /** Ajuste manual de transporte que teclea el operador: positivo suma al
    *  saldo a pagar, negativo resta. 0 si no se ingresó nada. */
@@ -92,8 +92,8 @@ export interface ValorizacionMineral {
   /** Otro anticipo aparte del de la recepción: siempre resta al saldo a
    *  pagar. 0 si no se ingresó nada. */
   otrosAnticipo?: string | null;
-  totalValorLiquidoVentaBolivianos: string;
-  totalValorLiquidoVentaUsd: string | null;
+  liquidoPagableBs: string;
+  liquidoPagableUsd: string | null;
   observaciones?: string | null;
   fechaValorizacion: string | null;
   detalles: DetalleValorizacion[];
@@ -178,7 +178,7 @@ export interface DetalleValorizacionRequest {
    *  Plomo/Zinc topea el máximo pagable (MIN(ley−ajuste, ley×factor)).
    *  Se guarda como porcentaje (ej. 83), no como fracción. */
   factorPorsentaje?: number;
-  /** Solo AC: P/KL tecleado a mano (etapa de migración). null = se usa el
+  /** Estándar/ICC y AC: P/KL tecleado a mano (etapa de migración). null = se usa el
    *  calculado (precio por kilo truncado). */
   pKlManual?: number | null;
 }
@@ -191,7 +191,8 @@ export type TipoBaseAporte = TipoBaseAporteCatalogo;
 
 export interface AporteValorizacionRequest {
   idEntidadAporte: number;
-  tipoBaseAporte: TipoBaseAporte;
+  /** Alícuota del catálogo que se aplicó (VBV/VNV); el importe siempre es sobre el VBV. */
+  tipoAlicuota: TipoBaseAporte;
   porcentajeAporte: number;
   baseCalculo: number;
   importeBolivianos: number;
@@ -252,28 +253,28 @@ export interface ActualizarValorizacionRequest {
   humedadPorcentaje?: number;
   mermaPorcentaje?: number;
   mermaKilogramos?: number;
-  /** No aplica en RAM (ver totalValorToneladaBolivianos/totalValorToneladaUsd). */
-  totalValorBrutoBolivianos?: number;
+  /** No aplica en RAM (ver precioKiloBs/precioTmUsd). */
+  valorBrutoVentaBs?: number;
   /** No aplica en RAM. */
-  totalAportesBolivianos?: number;
+  totalDescuentosLeyBs?: number;
   /** Solo RAM: USD/TM Total × tipo de cambio ÷ 1000 (ver
    *  ValorizacionFormComponent.valorToneladaBsRam). */
-  totalValorToneladaBolivianos?: number;
+  precioKiloBs?: number;
   /** Solo RAM: suma de USD/TM (tabla) de todas las filas de ley (ver
    *  ValorizacionFormComponent.totalUsdTmRam). */
-  totalValorToneladaUsd?: number;
-  cotizacionDolar?: number;
+  precioTmUsd?: number;
+  tipoCambio?: number;
   /** Positivo suma al saldo a pagar, negativo resta; 0 si no se ingresó nada. */
   ajusteTransporte?: number;
   /** 0 o mayor; siempre resta al saldo a pagar. */
   otrosAnticipo?: number;
-  totalValorLiquidoVentaBolivianos?: number;
-  totalValorLiquidoVentaUsd?: number;
+  liquidoPagableBs?: number;
+  liquidoPagableUsd?: number;
   /** "Total Liquidación": Valor Bruto de Venta − Total aportes (descuentos de
    *  ley), sin restar anticipos/transporte. En BCL/BZL: monto AL − rollback −
    *  flete transporte − aportes. Aplica a todas las codificaciones (ver
    *  ValorizacionFormComponent.totalLiquidacion). */
-  totalValorNetoVentaBolivianos?: number;
+  valorNetoVentaBs?: number;
   observaciones?: string;
   detalles?: DetalleValorizacionRequest[];
   aportes?: AporteValorizacionRequest[];
@@ -292,12 +293,24 @@ export interface ActualizarValorizacionRequest {
 /**
  * Body del PATCH dedicado a cambiar de estado (.../valorizacion_mineral/:id/estado).
  * Solo acepta 2 (PRE-VALORIZADO) o 3 (VALORIZADO); ambos exigen que la
- * valorización esté activa, tenga totalValorLiquidoVentaBolivianos > 0 y al menos un
+ * valorización esté activa, tenga liquidoPagableBs > 0 y al menos un
  * detalle de mineral registrado. Pasar a VALORIZADO además marca la
  * recepción de mineral asociada como TRANZADO.
  */
 export interface CambiarEstadoValorizacionRequest {
   idEstadoValorizacion: number;
+}
+
+/**
+ * Body del PATCH .../valorizacion_mineral/:id/datos: corrige solo datos de
+ * fondo (no tocan el cálculo). Sirve también con la valorización ya
+ * VALORIZADA mientras el back tenga VALORIZACION_PERMITIR_EDITAR_DATOS=true
+ * (etapa de migración); si no, responde 400. Solo se toca lo que se manda.
+ */
+export interface ActualizarDatosValorizacionRequest {
+  fechaValorizacion?: string; // 'YYYY-MM-DD'
+  /** Cadena vacía = sin observaciones. */
+  observaciones?: string;
 }
 
 // ==========================================================

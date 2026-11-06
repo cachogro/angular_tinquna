@@ -25,6 +25,8 @@ import {
   TipoRecibo,
 } from '../models/recibo.models';
 import { ReciboService } from '../services/recibo.service';
+import { APP_CONFIG } from 'src/app/config';
+import { CambiarNumeroReciboDialogComponent } from './cambiar-numero-recibo-dialog/cambiar-numero-recibo-dialog.component';
 import {
   ReciboDetalleDialogComponent,
   ReciboDetalleDialogData,
@@ -42,6 +44,7 @@ import {
   mensajeErrorBlob,
 } from '../../../shared/utils/descarga-archivo.util';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
+import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
 @Component({
@@ -76,11 +79,13 @@ export class ReciboListComponent implements OnInit {
   );
 
   private readonly reciboService = inject(ReciboService);
+  /** Corregir recibos (etapa de migración): solo ADMINISTRADOR (el back también lo valida). */
+  readonly esAdmin = inject(AuthService).isAdmin;
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
-    'numero',
+    'idRegistro', 'numero',
     'estado',
     'fecha',
     'persona',
@@ -253,6 +258,38 @@ export class ReciboListComponent implements OnInit {
   procesarBorrador(r: Recibo): void {
     this.reciboService.obtener(r.id).subscribe({
       next: (completo) => this.abrirFormulario(r.tipo, 'PROCESAR', completo),
+      error: (err) => {
+        this.snackBar.open(
+          err?.error?.message ?? 'No se pudo cargar el recibo',
+          'Cerrar',
+          { duration: 4000 },
+        );
+      },
+    });
+  }
+
+  /** Migración: muestra "Cambiar N°" (back: RECIBO_NUMERO_MANUAL=true). */
+  readonly numeroReciboManual = APP_CONFIG.migracion.reciboNumeroManual;
+
+  /** Acción de fila (etapa de migración): poner el N° del talonario físico. */
+  cambiarNumero(r: Recibo): void {
+    this.dialog
+      .open(CambiarNumeroReciboDialogComponent, {
+        data: { recibo: r },
+        width: '440px',
+        maxWidth: '95vw',
+      })
+      .afterClosed()
+      .subscribe((actualizado?: Recibo) => {
+        if (actualizado) this.cargar();
+      });
+  }
+
+  /** Acción de fila (etapa de migración): corregir todo el recibo. Igual que
+   *  al procesar, pide el detalle completo (detalles, pagos, contraparte). */
+  corregir(r: Recibo): void {
+    this.reciboService.obtener(r.id).subscribe({
+      next: (completo) => this.abrirFormulario(r.tipo, 'CORREGIR', completo),
       error: (err) => {
         this.snackBar.open(
           err?.error?.message ?? 'No se pudo cargar el recibo',

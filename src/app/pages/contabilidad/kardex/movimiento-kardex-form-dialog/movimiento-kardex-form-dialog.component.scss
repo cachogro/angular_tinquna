@@ -52,6 +52,19 @@
   gap: 14px;
 }
 
+.mk-cheque {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.mk-cheque__label {
+  font-size: 0.875rem;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+}
+
 .mk-form__full {
   width: 100%;
 }

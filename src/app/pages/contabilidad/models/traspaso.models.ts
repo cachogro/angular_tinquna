@@ -10,8 +10,18 @@ import {
 import { MovimientoCaja } from './movimiento-caja.models';
 import { MovimientoBanco } from './libreta-banco.models';
 
-/** DEPOSITO = sale de caja y entra al banco. RETIRO = sale del banco y entra a caja. */
-export type TipoTraspaso = 'DEPOSITO' | 'RETIRO';
+/** DEPOSITO = sale de caja y entra al banco. RETIRO = sale del banco y entra a caja.
+ *  COMPRA_USD = con Bs de la caja o de una cuenta en Bs se compran dólares
+ *  que entran a la caja en $us. */
+export type TipoTraspaso = 'DEPOSITO' | 'RETIRO' | 'COMPRA_USD';
+
+/** Lo que costó en Bs una compra de dólares: desde la caja es efectivo y va
+ *  en décimos; desde una cuenta, al centavo (el 5 sube). Mismo cálculo que el back. */
+export function costoCompraUsd(montoUsd: number, tipoCambio: number, desdeCaja: boolean): number {
+  const bs = montoUsd * tipoCambio;
+  if (!Number.isFinite(bs) || bs <= 0) return 0;
+  return desdeCaja ? Math.round(bs * 10 + 1e-9) / 10 : Math.round(bs * 100 + 1e-6) / 100;
+}
 
 export interface CajaEnTraspaso {
   id: number;
@@ -51,8 +61,11 @@ export interface Traspaso {
   /** Bs por 1 USD; null en BS y en los traspasos en USD anteriores a la 084.
    *  Solo referencial: caja y banco se mueven en la moneda de la cuenta. */
   tipoCambio?: string | number | null;
-  idCuentaBancaria: number;
+  /** Null solo en una compra de dólares pagada con la caja. */
+  idCuentaBancaria: number | null;
   cuentaBancaria?: CuentaBancariaEnTraspaso | null;
+  /** Compra de dólares: lo que costó en Bs (los $us van en `monto`). */
+  montoBs?: string | number | null;
   nroComprobante?: string | null;
   /** Cuenta imputable del plan (tipo D), p. ej. la del banco o la de caja.
    *  Se refleja en el movimiento de caja generado (la libreta bancaria no
@@ -77,7 +90,9 @@ export interface GuardarTraspasoRequest {
   id?: string | number;
   /** "YYYY-MM-DD" */
   fecha: string;
-  idCuentaBancaria: number;
+  /** Obligatoria en depósito y retiro; en una compra de dólares, la cuenta
+   *  en Bs con que se pagó (sin ella, se pagó con la caja). */
+  idCuentaBancaria?: number;
   tipo: TipoTraspaso;
   nroComprobante?: string;
   /** Opcional. En edición, si se omite se limpia el que tenía antes —

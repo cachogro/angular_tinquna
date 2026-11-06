@@ -68,13 +68,6 @@
         </div>
         } @else {
         <table mat-table [dataSource]="registros()" class="recepcion-table">
-          <ng-container matColumnDef="id">
-            <th mat-header-cell *matHeaderCellDef>N°</th>
-            <td mat-cell *matCellDef="let v; let i = index">
-              <div class="operacion-cell__id">{{ numeroFila(i) }}</div>
-            </td>
-          </ng-container>
-
           <ng-container matColumnDef="operacion">
             <th mat-header-cell *matHeaderCellDef>Operación</th>
             <td mat-cell *matCellDef="let v">
@@ -153,6 +146,12 @@
                 <mat-icon>{{ v.entregado ? 'local_shipping' : 'outbox' }}</mat-icon>
               </button>
               }
+              @if (!puedeEditar(v)) {
+              <!-- Migración: corregir fecha/observaciones de una ya VALORIZADA (no toca el cálculo) -->
+              <button mat-icon-button (click)="corregirDatos(v)" matTooltip="Corregir fecha de transacción u observaciones">
+                <mat-icon>edit_calendar</mat-icon>
+              </button>
+              }
               <a mat-icon-button [routerLink]="puedeEditar(v) ? ['editar', v.id] : null"
                 [disabled]="!puedeEditar(v)"
                 [matTooltip]="puedeEditar(v) ? 'Editar' : 'No se puede editar: la valorización ya fue finalizada'">
@@ -160,6 +159,11 @@
               </a>
               }
             </td>
+          </ng-container>
+
+          <ng-container matColumnDef="idRegistro">
+            <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+            <td mat-cell *matCellDef="let v" class="col-id">{{ v.id }}</td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>

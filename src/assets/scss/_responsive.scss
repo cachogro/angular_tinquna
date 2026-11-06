@@ -6,6 +6,13 @@
   flex-shrink: 0;
 }
 
+// Icono metido dentro de un @if / ng-container: Material ya no lo proyecta
+// en su lugar de icono y quedaba pegado al texto del botón.
+.mdc-button__label > .mat-icon {
+  margin-right: 8px;
+  vertical-align: middle;
+}
+
 @media (max-width: 767px) {
   // En escritorio hay 45px de margen por lado más 30px de la tarjeta: en un
   // teléfono eso deja poco más de la mitad del ancho para el contenido.
@@ -74,6 +81,67 @@
 }
 
 @media (max-width: 767px) {
+  // Todas las bandejas se deslizan a lo ancho dentro de su contenedor: en vez
+  // de apretar las columnas (y partir "C-1020" o una fecha en dos líneas), cada
+  // celda conserva su texto en una sola línea.
+  html .mat-mdc-table {
+    .mat-mdc-header-cell,
+    .mat-mdc-cell,
+    .mat-mdc-footer-cell {
+      white-space: nowrap;
+      padding-left: 10px;
+      padding-right: 10px;
+    }
+
+    // Columnas de texto largo (nombres, conceptos, detalle): bajan de línea,
+    // pero con un ancho mínimo cómodo para leer.
+    @each $col in descripcion, concepto, persona, nombre, proveedor, detalle,
+      direccion, destino, destinatario, planCuentas, observaciones, motivo,
+      cliente, titular, contraparte, entregaFondosA, nombresApellidos,
+      userAgent, actor, laboratorio, inversion, entregadoPor, personaAutorizo,
+      tipos, cargos, cuentas, leyes
+    {
+      .mat-column-#{$col} {
+        white-space: normal;
+        min-width: 190px;
+      }
+    }
+  }
+
+  // En una sola columna los campos quedan muy juntos: la ayuda o el error de
+  // un campo chocaba con la etiqueta flotante del de abajo.
+  // Además, una ayuda larga que baja a dos líneas ocupa su alto real (como
+  // subscriptSizing="dynamic") en vez de montarse sobre lo que sigue.
+  .mat-mdc-form-field:has(.mat-mdc-form-field-hint, .mat-mdc-form-field-error) {
+    margin-bottom: 10px;
+
+    .mat-mdc-form-field-hint-wrapper,
+    .mat-mdc-form-field-error-wrapper {
+      position: static;
+    }
+  }
+
+  // En las filas de botones que pasan a columna, el botón se aplastaba en alto
+  // (borde cortado). Con texto, un botón nunca se encoge.
+  .mat-mdc-button-base.mdc-button {
+    flex-shrink: 0;
+  }
+
+  // Botones de acción con texto ("Descargar Excel", "Nuevo movimiento"...):
+  // se reparten el ancho en filas parejas en vez de apilarse a un costado.
+  [class$='acciones'],
+  [class*='acciones '],
+  [class*='__acciones'],
+  .acciones-form {
+    flex-wrap: wrap;
+
+    // Crecen para llenar la fila, pero nunca se encogen por debajo de su
+    // texto: si no entran, bajan a la fila siguiente.
+    > .mat-mdc-button-base.mdc-button {
+      flex: 1 0 auto;
+    }
+  }
+
   // Grupos de opciones (Persona / Actor / Otro, Mensual / Anual...): si no
   // entran en una fila, bajan de línea en vez de salirse de la pantalla.
   .mat-button-toggle-group {

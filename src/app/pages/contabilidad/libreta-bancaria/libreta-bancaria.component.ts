@@ -22,6 +22,12 @@ import {
   etiquetaMonedaCuenta,
 } from '../../configurations/parametricas/models/parametricas.models';
 import { ParametricasService } from '../../configurations/services/parametricas.service';
+import { textoPlanCuentas } from '../../configurations/parametricas/models/parametricas.models';
+import { APP_CONFIG } from 'src/app/config';
+import {
+  EditarPlanCuentasDialogComponent,
+  EditarPlanCuentasDialogData,
+} from '../components/editar-plan-cuentas-dialog/editar-plan-cuentas-dialog.component';
 import {
   LibretaBancoResponse,
   MovimientoBanco,
@@ -110,12 +116,13 @@ export class LibretaBancariaComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
-    'folio',
+    'idRegistro',
     'fecha',
     'tipoTransaccion',
     'nroTransaccion',
     'nombresApellidos',
     'concepto',
+    'planCuentas',
     'debe',
     'haber',
     'saldo',
@@ -329,6 +336,29 @@ export class LibretaBancariaComponent implements OnInit {
             { duration: 4000 },
           );
         },
+      });
+  }
+
+  /** Migración: botón para corregir cuenta del medio y contrapartida. */
+  readonly editarPlanCuentas = APP_CONFIG.migracion.editarPlanCuentasMovimiento;
+
+  cuentaTexto(c: { codigo: string; nombre: string } | null | undefined): string {
+    return c ? textoPlanCuentas(c) : '';
+  }
+
+  editarCuentasContables(m: MovimientoBanco): void {
+    const data: EditarPlanCuentasDialogData = {
+      origen: 'BANCO',
+      id: String(m.id),
+      descripcion: 'Folio ' + m.folio + ' — ' + m.concepto,
+      idPlanCuentas: m.idPlanCuentas ?? m.planCuentas?.id ?? null,
+      idPlanCuentasMedio: m.idPlanCuentasMedio ?? m.planCuentasMedio?.id ?? null,
+    };
+    this.dialog
+      .open(EditarPlanCuentasDialogComponent, { data, autoFocus: false, maxWidth: '95vw' })
+      .afterClosed()
+      .subscribe((ok) => {
+        if (ok) this.recargar();
       });
   }
 

@@ -86,8 +86,7 @@ export class PersonalInternoComponent implements OnInit {
   readonly sinConfigurarSueldo = signal<Set<string>>(new Set());
 
   readonly displayedColumns = [
-    'id',
-    'persona',
+    'idRegistro', 'persona',
     'documento',
     'tipos',
     'estado',
@@ -249,15 +248,6 @@ export class PersonalInternoComponent implements OnInit {
     this.pageIndex.set(0);
   }
 
-  /** Numeración correlativa por antigüedad (no el id real): el primer
-   *  registrado es el 1 y el último alta lleva el número más alto, aunque la
-   *  lista se muestre del más nuevo al más antiguo. Se calcula sobre todo el
-   *  personal (no sobre lo filtrado) para que cada persona conserve su número
-   *  al buscar o filtrar. */
-  readonly numeroPorId = computed(() => {
-    const personas = this.personasEmpresa(); // viene id DESC
-    return new Map(personas.map((p, i) => [p.id, personas.length - i]));
-  });
 
   nombreCompleto(persona: PersonaCI): string {
     // El apellido materno es opcional: sin él no debe aparecer "null".

@@ -96,6 +96,14 @@
         </table>
         }
 
+        <!-- Ingresos poco frecuentes: se despliegan solo si se marcan -->
+        <div class="bf-extras">
+          <mat-checkbox formControlName="conHorasExtra">Horas extra</mat-checkbox>
+          <mat-checkbox formControlName="conDominicales">Domingos trabajados</mat-checkbox>
+          <mat-checkbox formControlName="conOtrosIngresos" matTooltip="Bonos, comisiones">Otros ingresos</mat-checkbox>
+        </div>
+
+        @if (f.conHorasExtra.value) {
         <div class="bf-par">
           <mat-form-field appearance="outline">
             <mat-label>Horas extra</mat-label>
@@ -114,7 +122,9 @@
             }
           </mat-form-field>
         </div>
+        }
 
+        @if (f.conDominicales.value) {
         <div class="bf-par">
           <mat-form-field appearance="outline">
             <mat-label>Domingos trabajados</mat-label>
@@ -133,12 +143,15 @@
             }
           </mat-form-field>
         </div>
+        }
         @for (p of pendientes(); track p) { <p class="bf-nota bf-pendiente">{{ p }}</p> }
 
+        @if (f.conOtrosIngresos.value) {
         <mat-form-field appearance="outline" class="bf-full">
           <mat-label>Otros ingresos: bonos, comisiones (Bs)</mat-label>
           <input matInput appMonto="2" formControlName="otrosIngresos" />
         </mat-form-field>
+        }
 
         @if (beneficios().lineas.length || beneficios().omitidos.length) {
         <div class="bf-beneficios" [class.bf-beneficios--off]="!f.incluirBeneficios.value">
@@ -197,8 +210,10 @@
         </table>
         }
         } @else {
-        <h3>Descuentos de ley</h3>
-        <p class="bf-nota">No tiene descuentos de ley configurados. Se habilitan en su configuración de sueldo (Personal interno).</p>
+        <p class="bf-nota bf-sin-ley"
+          matTooltip="Se habilitan en su configuración de sueldo (Personal interno)">
+          <mat-icon inline>info</mat-icon> Sin descuentos de ley configurados
+        </p>
         }
       </div>
     </div>
@@ -248,10 +263,9 @@
     </div>
     }
 
+    <!-- Solo si tiene préstamos vigentes -->
+    @if (pr.prestamos.length > 0) {
     <h3>Descuento de préstamos</h3>
-    @if (pr.prestamos.length === 0) {
-    <p class="bf-nota">No tiene préstamos vigentes.</p>
-    } @else {
     <table class="bf-prestamos">
       <thead>
         <tr>
@@ -284,19 +298,46 @@
     <p class="bf-nota">Puede ser mayor, menor o 0 respecto a la cuota (máximo el saldo de cada préstamo).</p>
     }
 
+    <!-- Anticipo de su kardex PERSONAL descontado del sueldo -->
+    @if (pr.kardex && num(pr.kardex.saldoActual) > 0) {
+    <h3>Descuento de anticipo (kardex {{ pr.kardex.codigo }})</h3>
+    <div class="bf-anticipo">
+      <mat-form-field appearance="outline">
+        <mat-label>Descontar del sueldo (Bs)</mat-label>
+        <input matInput appMonto="2" formControlName="descuentoAnticipo" />
+        <mat-hint>Debe Bs {{ num(pr.kardex.saldoActual) | number: '1.2-2' }} en su kardex</mat-hint>
+      </mat-form-field>
+      <button type="button" mat-button class="bf-link" (click)="f.descuentoAnticipo.setValue(num(pr.kardex.saldoActual))">
+        Descontar todo
+      </button>
+    </div>
+    <p class="bf-nota">Baja su kardex sin mover la caja. El recibo sale por lo pagado + el anticipo (como el recibo físico).</p>
+    }
+
     <div class="bf-resumen" [class.bf-resumen--cargando]="calculando()">
       <div><small>Total ganado</small><strong>{{ resumen().totalGanado | number: '1.2-2' }}</strong></div>
       <div><small>Desc. de ley</small><strong>− {{ resumen().totalDescuentosLey | number: '1.2-2' }}</strong></div>
       <div><small>Líquido pagable</small><strong>{{ resumen().liquidoPagable | number: '1.2-2' }}</strong></div>
+      @if (pr.prestamos.length > 0) {
       <div><small>Desc. préstamos</small><strong>− {{ resumen().totalDescuentoPrestamos | number: '1.2-2' }}</strong></div>
-      <div class="bf-resumen__neto"><small>Neto a pagar (recibo)</small><strong>Bs {{ resumen().montoPagado | number: '1.2-2' }}</strong></div>
+      }
+      @if (resumen().descuentoAnticipo > 0) {
+      <div><small>Desc. anticipo</small><strong>− {{ resumen().descuentoAnticipo | number: '1.2-2' }}</strong></div>
+      }
+      <div class="bf-resumen__neto">
+        <small>{{ resumen().descuentoAnticipo > 0 ? 'Neto a pagar en efectivo/banco' : 'Neto a pagar (recibo)' }}</small>
+        <strong>Bs {{ resumen().montoPagado | number: '1.2-2' }}</strong>
+        @if (resumen().descuentoAnticipo > 0) {
+        <small>Recibo por Bs {{ resumen().montoRecibo | number: '1.2-2' }}</small>
+        }
+      </div>
     </div>
     @if (resumen().totalAportePatronal > 0) {
     <p class="bf-nota">Aportes de la empresa: Bs {{ resumen().totalAportePatronal | number: '1.2-2' }} (se pagan aparte a la Gestora y la CNS; ver Planilla mensual).</p>
     }
     @if (errorResumen(); as err) {
     <p class="bf-error"><mat-icon>error_outline</mat-icon> {{ err }}</p>
-    } @else if (calculo() && resumen().montoPagado <= 0) {
+    } @else if (calculo() && resumen().montoPagado <= 0 && resumen().descuentoAnticipo <= 0) {
     <p class="bf-nota">Todo el sueldo va a la deuda: no se generará recibo.</p>
     }
 
@@ -319,7 +360,7 @@
   <h3>Datos de pago del neto</h3>
   <!-- 45 = "SUELDOS Y SALARIOS PERSONAL" (parametrica.plan_cuentas). -->
   <app-datos-pago-fields [form]="pago" [esEgreso]="true" codigoDestinoPorDefecto="610101001"
-    [montoTotal]="resumen().montoPagado" />
+    [montoTotal]="resumen().montoPagado" [pedirNumeroRecibo]="true" />
   }
 </mat-dialog-content>
 

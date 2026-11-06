@@ -1,3 +1,4 @@
+import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
 // src/app/pages/contabilidad/caja-flujo/movimiento-caja-form-dialog/movimiento-caja-form-dialog.component.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -47,6 +48,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
+import { unirComprobante } from 'src/app/shared/utils/comprobante.util';
 
 export interface MovimientoCajaFormDialogData {
   idCaja: number;
@@ -105,6 +107,13 @@ export class MovimientoCajaFormDialogComponent implements OnInit {
   /** Documento que generó el movimiento: solo deja reclasificarlo. */
   get origen(): OrigenMovimiento | null {
     return this.data.movimiento?.origen ?? null;
+  }
+
+/** Efectivo o depósito en Bs: el monto se redondea a décimos (no hay
+   *  monedas de menos de 10 centavos). */
+  get redondeaEfectivo(): boolean {
+    return !this.esUsd && (this.form.controls.idFormaPago.value == null ||
+      esFormaEnEfectivo(this.formasPago().find((fp) => fp.id === this.form.controls.idFormaPago.value)));
   }
 
   get esUsd(): boolean {
@@ -230,8 +239,9 @@ export class MovimientoCajaFormDialogComponent implements OnInit {
           (m.planCuentas && typeof m.planCuentas === 'object'
             ? m.planCuentas.id
             : null),
-        nroComprobante: m.nroComprobante ?? '',
-        facturaRecibo: m.facturaRecibo ?? '',
+        // Campo único: comprobante o factura; si tenía los dos, la factura se conserva.
+        nroComprobante: unirComprobante(m.nroComprobante, m.facturaRecibo).comprobante,
+        facturaRecibo: unirComprobante(m.nroComprobante, m.facturaRecibo).facturaConservada,
         idFormaPago: m.idFormaPago ?? null,
         beneficiario: m.persona ?? m.entregaFondosA ?? '',
       });

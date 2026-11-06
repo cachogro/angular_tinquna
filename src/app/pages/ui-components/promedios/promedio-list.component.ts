@@ -47,7 +47,7 @@ export class PromedioListComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
-    'codigo',
+    'idRegistro', 'codigo',
     'lote',
     'fecha',
     'descripcion',

@@ -18,6 +18,7 @@
           </mat-error>
         </mat-form-field>
 
+        @if (!ocultaTelefono) {
         <mat-form-field appearance="outline">
           <mat-label>Teléfono</mat-label>
           <input matInput formControlName="telefono" maxlength="15" placeholder="Ej: 72460000" />
@@ -26,6 +27,7 @@
           </mat-error>
           <mat-hint>Opcional</mat-hint>
         </mat-form-field>
+        }
       </div>
 
       <!-- Fila 2: dirección, NIT -->

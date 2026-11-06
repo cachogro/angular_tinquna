@@ -8,7 +8,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 
 .clientes-toolbar__search {
@@ -34,6 +34,12 @@
 .clientes-toolbar__orden {
   flex: 0 1 120px;
   min-width: 100px;
+}
+
+.clientes-toolbar__nuevo {
+  margin-left: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .clientes-toolbar__clear {

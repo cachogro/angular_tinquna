@@ -50,6 +50,7 @@ import {
   nombreProveedorRecepcion,
 } from '../models/registro-mineral.models';
 import { ValorizacionMineralService } from '../services/valorizacion-mineral.service';
+import { CorregirDatosValorizacionDialogComponent } from './corregir-datos-valorizacion-dialog/corregir-datos-valorizacion-dialog.component';
 import { ReciboService } from '../../contabilidad/services/recibo.service';
 import { formatFechaIso } from '../../contabilidad/components/personal-interno.util';
 import {
@@ -106,8 +107,7 @@ export class ValorizacionComponent implements OnInit {
   readonly hoy = ahoraServidor();
 
   readonly displayedColumns = [
-    'id',
-    'operacion',
+    'idRegistro', 'operacion',
     'proveedor',
     'detalle',
     'estado',
@@ -131,7 +131,7 @@ export class ValorizacionComponent implements OnInit {
   readonly fechaHastaControl = new FormControl<Date | null>(null);
 
   readonly opcionesOrden: OpcionOrden[] = [
-    // { value: 'id', label: 'ID' }, // se deja de exponer el id: se muestra numeración correlativa
+    { value: 'id', label: 'ID' },
     { value: 'codigoOperacion', label: 'Código de operación' },
     { value: 'fechaValorizacion', label: 'Fecha de valorización' },
     { value: 'numeroDocumento', label: 'N° de documento' },
@@ -243,17 +243,6 @@ export class ValorizacionComponent implements OnInit {
     this.reiniciarYcargar();
   }
 
-  /** Numeración correlativa (no el id real, que queda con huecos por bajas):
-   *  el más antiguo es 1 y el más nuevo es `total()`, sin importar en qué
-   *  posición de la página caiga. Se invierte según el sentido del orden
-   *  actual para que ese número no cambie con la fila, sino que se mantenga
-   *  ligado al mismo registro al togglear ascendente/descendente. */
-  numeroFila(i: number): number {
-    const offset = this.pageIndex * this.pageSize + i;
-    return this.orderDirectionControl.value === 'ASC'
-      ? offset + 1
-      : this.total() - offset;
-  }
 
   nombreProveedor(v: ValorizacionMineral): string {
     return nombreProveedorRecepcion(v.recepcionMineral);
@@ -397,13 +386,13 @@ export class ValorizacionComponent implements OnInit {
       pesoBruto: Number(v.pesoBrutoHumedoKilogramos ?? 0),
       pesoNeto: Number(v.pesoNetoSecoKilogramos ?? 0),
       leyesYPrecios,
-      totalValorBrutoBolivianos: Number(v.totalValorBrutoBolivianos ?? 0),
+      valorBrutoVentaBs: Number(v.valorBrutoVentaBs ?? 0),
       anticipo: Number(v.anticipo ?? 0),
       otrosAnticipo: Number(v.otrosAnticipo ?? 0),
       transporte: Number(v.ajusteTransporte ?? 0),
-      totalValorLiquidoVentaBolivianos: Number(v.totalValorLiquidoVentaBolivianos ?? 0),
+      liquidoPagableBs: Number(v.liquidoPagableBs ?? 0),
       descuentos,
-      descuentoTotal: Number(v.totalAportesBolivianos ?? 0),
+      descuentoTotal: Number(v.totalDescuentosLeyBs ?? 0),
       telefonoCliente: recepcion?.persona?.celular,
     };
 
@@ -425,6 +414,21 @@ export class ValorizacionComponent implements OnInit {
     abrirPagoValorizacion(this.dialog, v).subscribe((cambio) => {
       if (cambio) this.cargarRegistros();
     });
+  }
+
+  /** Migración: corrige la fecha de transacción u observaciones de una
+   *  valorización ya VALORIZADA, sin tocar el cálculo. */
+  corregirDatos(v: ValorizacionMineral): void {
+    this.dialog
+      .open(CorregirDatosValorizacionDialogComponent, {
+        width: '460px',
+        maxWidth: '95vw',
+        data: { valorizacion: v },
+      })
+      .afterClosed()
+      .subscribe((actualizada?: ValorizacionMineral) => {
+        if (actualizada) this.cargarRegistros();
+      });
   }
 
   verPdfRecibo(v: ValorizacionMineral): void {

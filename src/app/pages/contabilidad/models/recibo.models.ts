@@ -20,7 +20,13 @@ import { MovimientoCaja } from './movimiento-caja.models';
 
 export type TipoRecibo = 'INGRESO' | 'EGRESO';
 export type SerieRecibo = 'R' | 'C';
-export type DestinoDetalleRecibo = 'PERSONAL' | 'ACTOR' | 'CLIENTE' | 'EFECTIVO';
+export type DestinoDetalleRecibo =
+  | 'PERSONAL'
+  | 'ACTOR'
+  | 'CLIENTE'
+  | 'LABORATORIO'
+  | 'INVERSION'
+  | 'EFECTIVO';
 
 /** Ciclo de vida del recibo:
  *  - BORRADOR: solo cabecera (POST sin `detalles`). No toca kardex ni caja.
@@ -50,6 +56,18 @@ export interface ClienteEnRecibo {
   nombre: string;
 }
 
+/** Laboratorio tal como viene anidado en el recibo (subset). */
+export interface LaboratorioEnRecibo {
+  id: string;
+  nombre: string;
+}
+
+/** Inversión tal como viene anidada en el recibo (subset). */
+export interface InversionEnRecibo {
+  id: string;
+  nombre: string;
+}
+
 /** Persona autorizante tal como viene anidada en el recibo (subset). */
 export interface PersonaAutorizoEnRecibo {
   id: string;
@@ -74,11 +92,15 @@ export interface DetalleReciboRequest {
   idPersona?: string;
   idActorProductivoMinero?: string;
   idCliente?: string;
+  idLaboratorio?: string;
+  idInversion?: string;
   monto: number;
   /** Categoría contable de ESTA porción (catálogo plan-cuentas). */
   idPlanCuentas?: number;
   /** Código de lote que queda en la línea del kardex (ej. cobro de venta de lote). */
   lote?: string;
+  /** Kardex elegido (ej. el sub-kardex KA-005-2 del camión); sin él, el principal. */
+  idKardex?: string;
 }
 
 export interface DetalleRecibo {
@@ -90,11 +112,16 @@ export interface DetalleRecibo {
   actorProductivoMinero?: ActorEnRecibo | null;
   idCliente?: string | null;
   cliente?: ClienteEnRecibo | null;
+  idLaboratorio?: string | null;
+  laboratorio?: LaboratorioEnRecibo | null;
+  idInversion?: string | null;
+  inversion?: InversionEnRecibo | null;
   monto: string;
   idPlanCuentas?: number | null;
   planCuentas?: PlanCuentas | null;
   /** Línea de kardex generada por esta porción; null si destino=EFECTIVO. */
   idMovimientoKardex?: string | null;
+  activo?: boolean;
 }
 
 export interface Recibo {
@@ -142,8 +169,17 @@ export interface Recibo {
   actorProductivoMinero?: ActorEnRecibo | null;
   idCliente?: string | null;
   cliente?: ClienteEnRecibo | null;
+  idLaboratorio?: string | null;
+  laboratorio?: LaboratorioEnRecibo | null;
+  idInversion?: string | null;
+  inversion?: InversionEnRecibo | null;
   /** Texto libre de la contraparte (dos personas, o alguien no registrado). */
   nombresApellidos?: string | null;
+  /** Operación que respalda el recibo (anticipo de recepción, pago de
+   *  valorización o cobro de venta de lote); se conserva al corregir. */
+  idRecepcionMineral?: string | null;
+  idValorizacionMineral?: string | null;
+  idVentaLote?: string | null;
   detalles: DetalleRecibo[];
   /** Movimientos generados en la caja de flujo (0 a 2: INGRESO por lo aplicado a kardex, EGRESO por la porción en efectivo). */
   movimientosCaja: MovimientoCaja[];
@@ -152,13 +188,15 @@ export interface Recibo {
   fechaRegistro?: string | null;
 }
 
-/** Contraparte del recibo: exactamente UNA de las cuatro. `idPersona`,
- *  `idActorProductivoMinero` e `idCliente` son mutuamente excluyentes; al
- *  menos una de las cuatro es obligatoria. */
+/** Contraparte del recibo: exactamente UNA de las cinco. `idPersona`,
+ *  `idActorProductivoMinero`, `idCliente` e `idLaboratorio` son mutuamente
+ *  excluyentes; al menos una de las cinco es obligatoria. */
 export interface ContraparteReciboRequest {
   idPersona?: string;
   idActorProductivoMinero?: string;
   idCliente?: string;
+  idLaboratorio?: string;
+  idInversion?: string;
   nombresApellidos?: string;
 }
 
@@ -168,6 +206,9 @@ export interface ContraparteReciboRequest {
  *    (kardex + caja de flujo), queda PROCESADO directamente. */
 export interface GenerarReciboRequest extends ContraparteReciboRequest {
   tipo: TipoRecibo;
+  /** Migración (RECIBO_NUMERO_MANUAL): N° del talonario físico. Sin él lo
+   *  asigna el sistema. Al corregir, si cambia, el back cambia el número. */
+  numeroRecibo?: number;
   fecha: string;
   /** Monto total del recibo (lo que se imprime). Con `detalles`, debe ser
    *  igual a `sum(detalles[].monto)`. */
@@ -187,7 +228,7 @@ export interface GenerarReciboRequest extends ContraparteReciboRequest {
    *  tipo EGRESO, monto == anticipo y que no haya otro recibo vigente (409). */
   idRecepcionMineral?: string;
   /** Vincula el recibo con el pago del saldo de una valorización VALORIZADA.
-   *  El back exige EGRESO en Bs., monto == totalValorLiquidoVentaBolivianos
+   *  El back exige EGRESO en Bs., monto == liquidoPagableBs
    *  y que no haya otro recibo vigente (409). */
   idValorizacionMineral?: string;
   /** Cobro de una venta de lote: INGRESO a nombre del cliente comprador;

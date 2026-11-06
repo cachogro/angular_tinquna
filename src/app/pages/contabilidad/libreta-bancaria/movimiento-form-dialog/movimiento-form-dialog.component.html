@@ -29,7 +29,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ simbolo }})</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
+        <input matInput appMonto="2" formControlName="monto" [aDecimos]="!esUsd && (f.tipoTransaccion.value ?? '').toUpperCase() === 'DEPOSITO'" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -99,19 +99,15 @@
       </mat-form-field>
 
       <mat-form-field appearance="outline">
-        <mat-label>N° de transacción (opcional)</mat-label>
+        <mat-label>N° de comprobante, transacción, factura o recibo (opcional)</mat-label>
         <input matInput appMayusculas formControlName="nroTransaccion" maxlength="30" class="nro-cpte" />
+        @if (f.facturaRecibo.value) {
+        <mat-hint>Además tiene factura/recibo: {{ f.facturaRecibo.value }} (se conserva)</mat-hint>
+        }
       </mat-form-field>
     </div>
     <app-cheque-hint [idCuentaBancaria]="data.idCuentaBancaria" [activo]="pagoConCheque"
       [control]="f.nroTransaccion" />
-
-    <mat-form-field appearance="outline" class="mov-form__full">
-      <mat-label>Factura y/o recibo (opcional)</mat-label>
-      <input matInput appMayusculas formControlName="facturaRecibo" maxlength="30"
-        placeholder="Ej: FACT-001234 o R-0009" />
-      <mat-hint align="end">{{ f.facturaRecibo.value?.length ?? 0 }}/30</mat-hint>
-    </mat-form-field>
 
     <div class="mov-contraparte">
       <span class="mov-contraparte__label">Nombres y apellidos (opcional)</span>

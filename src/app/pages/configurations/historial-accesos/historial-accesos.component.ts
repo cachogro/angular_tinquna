@@ -57,7 +57,7 @@ export class HistorialAccesosComponent implements OnInit {
   private readonly snackBar = inject(MatSnackBar);
 
   readonly displayedColumns = [
-    'fecha',
+    'idRegistro', 'fecha',
     'usuario',
     'tipoEvento',
     'exitoso',

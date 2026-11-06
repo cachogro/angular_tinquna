@@ -208,11 +208,6 @@
       <div class="lb-tabla-scroll">
         <table mat-table [dataSource]="movimientos()" class="lb-tabla mat-elevation-z1">
 
-          <ng-container matColumnDef="folio">
-            <th mat-header-cell *matHeaderCellDef>Folio</th>
-            <td mat-cell *matCellDef="let m">{{ m.folio }}</td>
-          </ng-container>
-
           <ng-container matColumnDef="fecha">
             <th mat-header-cell *matHeaderCellDef class="col-fecha">Fecha</th>
             <td mat-cell *matCellDef="let m" class="col-fecha">{{ fechaFmt(m.fecha) }}</td>
@@ -224,7 +219,7 @@
           </ng-container>
 
           <ng-container matColumnDef="nroTransaccion">
-            <th mat-header-cell *matHeaderCellDef class="nro-cpte">N° transacción</th>
+            <th mat-header-cell *matHeaderCellDef class="nro-cpte">N° comprobante / transacción</th>
             <td mat-cell *matCellDef="let m" class="nro-cpte">{{ m.nroTransaccion || '—' }}</td>
           </ng-container>
 
@@ -244,6 +239,16 @@
           <ng-container matColumnDef="concepto">
             <th mat-header-cell *matHeaderCellDef>Concepto</th>
             <td mat-cell *matCellDef="let m">{{ m.concepto }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="planCuentas">
+            <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
+            <td mat-cell *matCellDef="let m">
+              {{ cuentaTexto(m.planCuentas) || '—' }}
+              @if (m.planCuentasMedio) {
+              <div class="lb-medio" matTooltip="Cuenta del medio (la cuenta bancaria)">{{ cuentaTexto(m.planCuentasMedio) }}</div>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="debe">
@@ -276,6 +281,12 @@
               <button mat-icon-button matTooltip="Ver detalle" (click)="verDetalle(m)">
                 <mat-icon>visibility</mat-icon>
               </button>
+              @if (editarPlanCuentas && m.activo !== false) {
+              <!-- Migración: corregir cuenta del medio y contrapartida -->
+              <button mat-icon-button matTooltip="Cuentas contables (medio y contrapartida)" (click)="editarCuentasContables(m)">
+                <mat-icon>account_tree</mat-icon>
+              </button>
+              }
               @if (m.activo === false) {
               <mat-icon class="lb-lock" matTooltip="Movimiento desactivado">block</mat-icon>
               } @else if (!movimientoEditable(m)) {
@@ -293,6 +304,11 @@
               </button>
               }
             </td>
+          </ng-container>
+
+          <ng-container matColumnDef="idRegistro">
+            <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+            <td mat-cell *matCellDef="let m" class="col-id">{{ m.id }}</td>
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="columnas"></tr>

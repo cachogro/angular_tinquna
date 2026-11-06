@@ -1,0 +1,81 @@
+<div class="tema-configuracion">
+  <app-parametrica-dialog-shell [titulo]="modoEdicion ? 'Modificar inversión' : 'Nueva inversión'">
+
+    <form [formGroup]="form" (ngSubmit)="guardar()" class="inv-form">
+      <mat-form-field appearance="outline" class="inv-form__full">
+        <mat-label>Nombre</mat-label>
+        <input matInput appMayusculas formControlName="nombre" maxlength="150"
+          placeholder="Ej: CONSTRUCCIÓN DE OFICINAS, CAMIÓN VOLVO FH" />
+        @if (f.nombre.hasError('required') && f.nombre.touched) {
+        <mat-error>El nombre es obligatorio</mat-error>
+        } @else if (f.nombre.hasError('minlength') && f.nombre.touched) {
+        <mat-error>Al menos 3 caracteres</mat-error>
+        }
+      </mat-form-field>
+
+      <div class="inv-form__fila">
+        <mat-form-field appearance="outline">
+          <mat-label>Tipo</mat-label>
+          <mat-select formControlName="tipo">
+            @for (t of tipos; track t.valor) {
+            <mat-option [value]="t.valor">{{ t.nombre }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Situación</mat-label>
+          <mat-select formControlName="estado">
+            @for (e of estados; track e.valor) {
+            <mat-option [value]="e.valor">{{ e.nombre }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="inv-form__fila">
+        @if (llevaPlaca) {
+        <mat-form-field appearance="outline">
+          <mat-label>Placa, chasis o N° de serie</mat-label>
+          <input matInput appMayusculas formControlName="placaSerie" maxlength="60" placeholder="Ej: 4567-ABC" />
+          <mat-hint>Opcional</mat-hint>
+        </mat-form-field>
+        }
+
+        <mat-form-field appearance="outline">
+          <mat-label>Fecha de inicio o compra</mat-label>
+          <input matInput class="input-fecha" [matDatepicker]="pickerInicio" [max]="hoy" formControlName="fechaInicio" />
+          <mat-datepicker-toggle matSuffix [for]="pickerInicio"></mat-datepicker-toggle>
+          <mat-datepicker #pickerInicio></mat-datepicker>
+          <mat-hint>Opcional</mat-hint>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline">
+          <mat-label>Presupuesto (Bs)</mat-label>
+          <input matInput appMonto="2" class="input-monto" formControlName="presupuesto" />
+          @if (f.presupuesto.hasError('pattern') && f.presupuesto.touched) {
+          <mat-error>Máximo 2 decimales</mat-error>
+          } @else if (f.presupuesto.hasError('min') && f.presupuesto.touched) {
+          <mat-error>No puede ser negativo</mat-error>
+          } @else {
+          <mat-hint>Opcional</mat-hint>
+          }
+        </mat-form-field>
+      </div>
+
+      <mat-form-field appearance="outline" class="inv-form__full">
+        <mat-label>Descripción</mat-label>
+        <input matInput appMayusculas formControlName="descripcion" maxlength="255"
+          placeholder="Ej: BLOQUE ADMINISTRATIVO DE DOS PLANTAS" />
+        <mat-hint>Opcional</mat-hint>
+      </mat-form-field>
+    </form>
+
+    <div class="inv-acciones">
+      <button mat-stroked-button type="button" (click)="cancelar()" [disabled]="guardando">Cancelar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando">
+        {{ guardando ? 'Guardando...' : modoEdicion ? 'Actualizar' : 'Guardar' }}
+      </button>
+    </div>
+  </app-parametrica-dialog-shell>
+</div>

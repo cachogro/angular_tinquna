@@ -9,27 +9,40 @@
   <mat-card-content class="b-t-1">
     <mat-tab-group animationDuration="200ms" mat-stretch-tabs="false">
 
-      <mat-tab label="Personal interno">
-        <div class="tab-body">
-          <app-personal-interno></app-personal-interno>
-        </div>
-      </mat-tab>
-
-      <mat-tab label="Compras (Actores productivos)">
+      <!-- Mismo orden y nombres que la bandeja de Kardex (kardex-tipos.ts). -->
+      <mat-tab [label]="pestana('ACTOR')">
         <div class="tab-body">
           <app-actores-productivos></app-actores-productivos>
         </div>
       </mat-tab>
 
-      <mat-tab label="Compras (Asociados)">
+      <mat-tab [label]="pestana('ASOCIADO')">
         <div class="tab-body">
           <app-gestion-clientes></app-gestion-clientes>
         </div>
       </mat-tab>
 
-      <mat-tab label="Ventas (Clientes)">
+      <mat-tab [label]="pestana('CLIENTE')">
         <div class="tab-body">
           <app-clientes-compradores></app-clientes-compradores>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="pestana('LABORATORIO')">
+        <div class="tab-body">
+          <app-laboratorios-kardex></app-laboratorios-kardex>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="pestana('INVERSION')">
+        <div class="tab-body">
+          <app-inversiones-kardex></app-inversiones-kardex>
+        </div>
+      </mat-tab>
+
+      <mat-tab [label]="pestana('PERSONAL')">
+        <div class="tab-body">
+          <app-personal-interno></app-personal-interno>
         </div>
       </mat-tab>
 

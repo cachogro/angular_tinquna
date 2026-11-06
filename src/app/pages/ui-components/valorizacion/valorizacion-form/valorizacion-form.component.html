@@ -175,10 +175,16 @@
                 Fecha de recepción:
                 <span class="text-primary">{{ formatFechaSolo(v.recepcionMineral?.fechaRecepcion) }}</span>
               </p>
-              <p class="small mb-1">
-                Fecha de transacción:
-                <span class="text-primary">{{ fechaTransaccionTexto }}</span>
-              </p>
+              <div class="small mb-1 valorizacion-form__fecha-transaccion" [formGroup]="form">
+                <span>Fecha de transacción:</span>
+                <mat-form-field appearance="outline" subscriptSizing="dynamic">
+                  <input matInput [matDatepicker]="pickerFechaTransaccion" formControlName="fechaValorizacion"
+                    [min]="fechaMinimaTransaccion()" [max]="hoy"
+                    matTooltip="La del talonario. No puede ser anterior a la fecha de recepción ni posterior a hoy." />
+                  <mat-datepicker-toggle matSuffix [for]="pickerFechaTransaccion"></mat-datepicker-toggle>
+                  <mat-datepicker #pickerFechaTransaccion></mat-datepicker>
+                </mat-form-field>
+              </div>
               <p class="small mb-0">
                 Tipo APM:
                 <span class="text-primary">{{ actorProveedorTexto(v) }}</span>
@@ -409,6 +415,24 @@
                   <input matInput appMonto formControlName="precioTmEscala" />
                 </mat-form-field>
 
+                <mat-form-field appearance="outline"
+                  class="valorizacion-form__ley-campo valorizacion-form__ley-campo--bs-kg-ram">
+                  <mat-label>Bs/Kg</mat-label>
+                  <input matInput appMonto="4" formControlName="bsKgRam" (input)="editarBsKgRam(i)"
+                    (blur)="salirBsKgRam(i)" />
+                  @if (bsKgRamEditadoAMano(i) && esEditable) {
+                  <button mat-icon-button matSuffix type="button" (click)="restaurarPKlCalculado(i)"
+                    matTooltip="Volver al Bs/Kg calculado">
+                    <mat-icon>restart_alt</mat-icon>
+                  </button>
+                  }
+                  @if (bsKgRamEditadoAMano(i)) {
+                  <mat-hint>Editado a mano · calculado: {{ bsKgCalculadoRam(i) }}</mat-hint>
+                  } @else {
+                  <mat-hint>USD/TM ÷ 1000 × T.C.</mat-hint>
+                  }
+                </mat-form-field>
+
                 <button mat-icon-button color="warn" type="button" (click)="quitarMineralLey(i)"
                   class="valorizacion-form__ley-eliminar" matTooltip="Quitar mineral">
                   <mat-icon>delete</mat-icon>
@@ -610,15 +634,15 @@
                   <mat-label>P/KL</mat-label>
                   <input matInput appMonto="2" formControlName="pKl" (input)="editarPKl(i)"
                     (blur)="salirPKl(i)" />
-                  @if (pKlEditadoAMano(i)) {
-                  @if (esEditable) {
+                  @if (pKlEditadoAMano(i) && esEditable) {
                   <button mat-icon-button matSuffix type="button" (click)="restaurarPKlCalculado(i)"
                     matTooltip="Volver al P/KL calculado">
                     <mat-icon>restart_alt</mat-icon>
                   </button>
                   }
+                  @if (pKlEditadoAMano(i)) {
                   <mat-hint>Editado a mano · calculado: {{ pKlCalculado(i) }}</mat-hint>
-                  } @else if (esCodificacionAc() && esEditable) {
+                  } @else if (esEditable) {
                   <mat-hint>Calculado; se puede teclear</mat-hint>
                   }
                 </mat-form-field>
@@ -640,17 +664,17 @@
               @if (esCodificacionRam()) {
               <div class="valorizacion-form__ley-totales">
                 <div class="valorizacion-form__ley-totales-item">
-                  <span class="valorizacion-form__ley-totales-label">Valor Tonelada (USD)</span>
+                  <span class="valorizacion-form__ley-totales-label">Precio por Tonelada (USD/TM)</span>
                   <span class="valorizacion-form__ley-totales-valor">{{ formatTotal(totalUsdTmRam()) }}</span>
                 </div>
                 <div class="valorizacion-form__ley-totales-item">
-                  <span class="valorizacion-form__ley-totales-label">Valor Tonelada (Bs)</span>
+                  <span class="valorizacion-form__ley-totales-label">Precio por Kilo (Bs/Kg)</span>
                   <span class="valorizacion-form__ley-totales-valor">{{
                     formatTotal(truncarDecimales(valorToneladaBsRam())) }}</span>
                 </div>
                 <div class="valorizacion-form__ley-totales-item">
-                  <span class="valorizacion-form__ley-totales-label">Valor Bruto de Venta (Bs)</span>
-                  <span class="valorizacion-form__ley-totales-valor">{{ formatTotal(valorBrutoVenta()) }}</span>
+                  <span class="valorizacion-form__ley-totales-label">Valor Bruto de Venta (VBV) Bs</span>
+                  <span class="valorizacion-form__ley-totales-valor">{{ formatVbv(valorBrutoVenta()) }}</span>
                 </div>
               </div>
               } @else if (esCodificacionConcentrado()) {
@@ -667,8 +691,8 @@
               } @else {
               <div class="valorizacion-form__ley-totales">
                 <div class="valorizacion-form__ley-totales-item">
-                  <span class="valorizacion-form__ley-totales-label">Valor Bruto de Venta (Bs)</span>
-                  <span class="valorizacion-form__ley-totales-valor">{{ formatTotal(valorBrutoVenta()) }}</span>
+                  <span class="valorizacion-form__ley-totales-label">Valor Bruto de Venta (VBV) Bs</span>
+                  <span class="valorizacion-form__ley-totales-valor">{{ formatVbv(valorBrutoVenta()) }}</span>
                 </div>
               </div>
               }
@@ -828,8 +852,8 @@
 
 
               <div class="valorizacion-form__ley-totales-item">
-                <span class="valorizacion-form__ley-totales-label">Valorización Lote (VBV)</span>
-                <span class="valorizacion-form__ley-totales-valor">{{ formatTotal(valoracionLoteBcl()) }}</span>
+                <span class="valorizacion-form__ley-totales-label">Valoración del Lote = Valor Bruto de Venta (VBV)</span>
+                <span class="valorizacion-form__ley-totales-valor">{{ formatVbv(valoracionLoteBcl()) }}</span>
               </div>
             </div>
 
@@ -918,7 +942,7 @@
                     </th>
                     <th>Entidad</th>
                     <th>% Alíc.</th>
-                    <th>Base cálculo VBV.</th>
+                    <th>Base de cálculo (VBV)</th>
                     <th>Importe (Bs)</th>
                     <th class="col-acciones">Acc.</th>
                   </tr>
@@ -934,11 +958,19 @@
                     <td>
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo">
-                        <mat-select formControlName="idEntidadAporte" (selectionChange)="onEntidadAporteChange(i)">
-                          @for (entidad of entidadesAporteActivas(); track entidad.id) {
-                          <mat-option [value]="entidad.id">{{ entidad.descripcion }}</mat-option>
+                        <input matInput type="text" placeholder="Buscar entidad..."
+                          [formControl]="textoEntidadDe(fila)" [matAutocomplete]="autoEntidad"
+                          [matTooltip]="textoEntidadDe(fila).value" matTooltipShowDelay="600" />
+                        <mat-icon matSuffix class="valorizacion-form__aportes-buscar">search</mat-icon>
+                        <mat-autocomplete #autoEntidad="matAutocomplete" panelWidth="auto"
+                          (optionSelected)="seleccionarEntidadAporte(i, $event)"
+                          (closed)="restaurarTextoEntidad(fila)">
+                          @for (entidad of entidadesAporteFiltradas(fila); track entidad.id) {
+                          <mat-option [value]="entidad">{{ entidad.descripcion }}</mat-option>
+                          } @empty {
+                          <mat-option disabled>Sin coincidencias</mat-option>
                           }
-                        </mat-select>
+                        </mat-autocomplete>
                       </mat-form-field>
                     </td>
 
@@ -1001,24 +1033,28 @@
             <div class="valorizacion-form__totales">
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
-                <mat-label>Valorización Lote (VBV) (Bs)</mat-label>
+                <mat-label>Valor Bruto de Venta (VBV) Bs</mat-label>
                 <input matInput type="text"
-                  [value]="formatTotal(esCodificacionConcentrado() ? valoracionLoteBcl() : valorBrutoVenta())"
+                  [value]="formatVbv(esCodificacionConcentrado() ? valoracionLoteBcl() : valorBrutoVenta())"
                   disabled />
                 <!-- <mat-hint>Peso neto seco × suma de P/KL</mat-hint> -->
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
-                <mat-label>Total aportes (descuentos de ley)</mat-label>
+                <mat-label>Total Descuentos de Ley Bs</mat-label>
                 <input matInput type="text" [value]="formatTotalAportes()" disabled />
                 <!-- <mat-hint>Suma de los aportes aplicados</mat-hint> -->
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo valorizacion-form__saldo-pagar"
                 subscriptSizing="dynamic">
-                <mat-label>Total Liquidación </mat-label>
+                <mat-label>Valor Neto de Venta (VNV) Bs</mat-label>
                 <input matInput type="text" [value]="formatTotalLiquidacion()" disabled />
-                <!-- <mat-hint>VBV − Total aportes; se guarda como totalValorNetoVentaBolivianos</mat-hint> -->
+                @if (esCodificacionConcentrado()) {
+                <mat-hint>Total Liquidación = AL − Rollback − Flete − Descuentos de Ley</mat-hint>
+                } @else {
+                <mat-hint>Total Liquidación = VBV − Descuentos de Ley</mat-hint>
+                }
               </mat-form-field>
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
@@ -1036,13 +1072,13 @@
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                 <mat-label>Transporte</mat-label>
-                <input matInput appMonto="2" permiteNegativo formControlName="ajusteTransporte" matTooltip="Positivo suma, negativo resta al VLV" />
+                <input matInput appMonto="2" permiteNegativo formControlName="ajusteTransporte" matTooltip="Positivo suma, negativo resta al Líquido Pagable (LP)" />
               </mat-form-field>
 
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo valorizacion-form__saldo-pagar"
                 subscriptSizing="dynamic">
-                <mat-label>Líquido Pagable (VLV)</mat-label>
+                <mat-label>Líquido Pagable (LP) Bs</mat-label>
                 <input matInput type="text" [value]="formatTotal(valorLiquidoVentaBs())" disabled />
                 <!-- <mat-hint>
                   Líquido pagable − anticipo − otros anticipos − total aportes ± transporte

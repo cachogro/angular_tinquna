@@ -1,0 +1,137 @@
+<div class="clientes-comp-page">
+
+  <div class="clientes-comp-toolbar">
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput placeholder="Buscar por nombre o placa" [formControl]="searchControl" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__estado" subscriptSizing="dynamic">
+      <mat-select [formControl]="tipoControl" placeholder="Tipo">
+        <mat-option [value]="null">Todos</mat-option>
+        @for (t of tipos; track t.valor) {
+        <mat-option [value]="t.valor">{{ t.nombre }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="clientes-comp-toolbar__estado" subscriptSizing="dynamic">
+      <mat-select [formControl]="estadoControl" placeholder="Estado">
+        <mat-option [value]="null">Todos</mat-option>
+        <mat-option value="true">Activas</mat-option>
+        <mat-option value="false">Inactivas</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <button mat-button (click)="limpiarFiltros()" class="clientes-comp-toolbar__clear">
+      <mat-icon>filter_alt_off</mat-icon>
+      Limpiar
+    </button>
+
+    <button mat-flat-button color="primary" class="clientes-comp-toolbar__nuevo" (click)="abrirFormulario()">
+      <mat-icon>add</mat-icon>
+      Nueva inversión
+    </button>
+  </div>
+
+  <div class="clientes-comp-table-wrapper">
+    @if (cargando() && todas().length === 0) {
+    <div class="clientes-comp-loading">
+      <mat-spinner diameter="36"></mat-spinner>
+      <span>Cargando inversiones...</span>
+    </div>
+    } @else if (inversiones().length === 0) {
+    <div class="clientes-comp-empty">
+      <mat-icon>construction</mat-icon>
+      <p>{{ todas().length ? 'No se encontraron inversiones con estos filtros' : 'Todavía no hay inversiones registradas' }}</p>
+    </div>
+    } @else {
+    <table mat-table [dataSource]="inversiones()" class="clientes-comp-table">
+
+      <ng-container matColumnDef="inversion">
+        <th mat-header-cell *matHeaderCellDef>Inversión</th>
+        <td mat-cell *matCellDef="let row">
+          <div class="cliente-cell__nombre">{{ row.nombre }}</div>
+          @if (row.placaSerie || row.descripcion) {
+          <div class="cliente-cell__telefono">
+            {{ row.placaSerie ? row.placaSerie : '' }}{{ row.placaSerie && row.descripcion ? ' · ' : '' }}{{ row.descripcion ?? '' }}
+          </div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="tipo">
+        <th mat-header-cell *matHeaderCellDef>Tipo</th>
+        <td mat-cell *matCellDef="let row">{{ nombreTipo(row) }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="situacion">
+        <th mat-header-cell *matHeaderCellDef>Situación</th>
+        <td mat-cell *matCellDef="let row">{{ nombreSituacion(row) }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="presupuesto">
+        <th mat-header-cell *matHeaderCellDef class="inv-num">Presupuesto Bs</th>
+        <td mat-cell *matCellDef="let row" class="inv-num">
+          {{ row.presupuesto != null ? (num(row.presupuesto) | number:'1.2-2') : '—' }}
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="invertido">
+        <th mat-header-cell *matHeaderCellDef class="inv-num">Total invertido Bs</th>
+        <td mat-cell *matCellDef="let row" class="inv-num">
+          @if (invertido(row) !== null) {
+          <strong>{{ invertido(row) | number:'1.2-2' }}</strong>
+          @if (avance(row) !== null) {
+          <div class="cliente-cell__telefono" [class.inv-excedido]="avance(row)! > 100">
+            {{ avance(row) }} % del presupuesto
+          </div>
+          }
+          } @else {
+          <span class="cliente-cell__telefono">Sin kardex</span>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="estado">
+        <th mat-header-cell *matHeaderCellDef>Estado</th>
+        <td mat-cell *matCellDef="let row">
+          <span class="estado-badge" [class.estado-badge--inactivo]="!row.activo">
+            <span class="estado-badge__dot"></span>
+            {{ row.activo ? 'Activa' : 'Inactiva' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef class="acciones-header">Acciones</th>
+        <td mat-cell *matCellDef="let row" class="acciones-cell">
+          <button mat-icon-button (click)="abrirKardex(row)"
+            [matTooltip]="codigoKardex(row) ? 'Kardex ' + codigoKardex(row) : 'Abrir su kardex'">
+            <mat-icon>menu_book</mat-icon>
+          </button>
+          <button mat-icon-button (click)="abrirFormulario(row)" matTooltip="Editar">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button [color]="row.activo ? 'warn' : 'primary'" (click)="cambiarEstado(row)"
+            [matTooltip]="row.activo ? 'Dar de baja' : 'Activar'">
+            <mat-icon>{{ row.activo ? 'block' : 'check_circle_outline' }}</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="idRegistro">
+        <th mat-header-cell *matHeaderCellDef class="col-id">ID</th>
+        <td mat-cell *matCellDef="let row" class="col-id">{{ row.id }}</td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns" [class.row-inactivo]="!row.activo"></tr>
+    </table>
+
+    <p class="cliente-cell__telefono">
+      Total invertido de la lista: <strong>Bs {{ totalInvertido() | number:'1.2-2' }}</strong>
+    </p>
+    }
+  </div>
+</div>
