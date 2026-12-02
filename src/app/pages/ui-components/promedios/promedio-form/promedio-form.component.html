@@ -6,10 +6,10 @@
       </button>
       <div>
         <mat-card-title class="m-b-0">
-          {{ editando ? 'Editar promedio ' + (promedio()?.codigo ?? '') : 'Nuevo promedio' }}
+          {{ editando ? 'Editar promedio ' + (promedio()?.codigo ?? '') : 'Nuevo promedio' + (codigoPreview() ? ' ' + codigoPreview() : '') }}
         </mat-card-title>
         <mat-card-subtitle class="m-b-0">
-          Comercio interno · ley y humedad promedio ponderadas por peso de valorizaciones
+          Junta lotes de una misma codificación (ej. todo AC estaño) · ley y humedad ponderadas por peso
         </mat-card-subtitle>
       </div>
     </div>
@@ -21,24 +21,25 @@
   <div class="pf-msg"><mat-spinner diameter="28"></mat-spinner><span>Cargando promedio...</span></div>
   } @else {
   <div class="pf-cabecera">
-    <mat-form-field appearance="outline" class="pf-sel" subscriptSizing="dynamic">
-      <mat-label>Codificación del lote</mat-label>
-      <mat-select [formControl]="codificacionLoteControl" required>
-        @for (c of codificacionesLote(); track c.id) {
-        <mat-option [value]="c.id">{{ c.codigo }} · {{ c.nombre }}</mat-option>
+    <mat-form-field appearance="outline" class="pf-cod" subscriptSizing="dynamic">
+      <mat-label>1. Codificación del promedio</mat-label>
+      <mat-select [formControl]="codificacionControl">
+        @for (c of codificaciones(); track c.id) {
+        <mat-option [value]="c.id"><strong>{{ c.codigo }}</strong> · {{ c.nombre }}</mat-option>
         }
       </mat-select>
-      @if (editando && promedio()?.codigoLote) {
-      <mat-hint>Lote actual: {{ promedio()!.codigoLote }}. Al cambiarla toma el siguiente correlativo.</mat-hint>
-      }
-      @if (codificacionLoteControl.hasError('required')) {
-      <mat-error>Elige la codificación del lote</mat-error>
+      @if (esAntiguoMezclado()) {
+      <mat-hint>Promedio antiguo con varias codificaciones: conserva su código.</mat-hint>
+      } @else if (codigoPreview()) {
+      <mat-hint>Se guardará como <strong>{{ codigoPreview() }}</strong></mat-hint>
+      } @else if (editando) {
+      <mat-hint>La codificación de un promedio no cambia.</mat-hint>
       }
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="pf-desc" subscriptSizing="dynamic">
       <mat-label>Descripción</mat-label>
-      <input matInput maxlength="150" placeholder="Ej. JULIO BAJAS 461" [formControl]="descripcionControl" />
+      <input appMayusculas matInput maxlength="150" placeholder="Ej. JULIO BAJAS 461" [formControl]="descripcionControl" />
     </mat-form-field>
 
     <mat-form-field appearance="outline" class="pf-fecha" subscriptSizing="dynamic">
@@ -47,23 +48,21 @@
       <mat-datepicker-toggle matSuffix [for]="pickerFecha"></mat-datepicker-toggle>
       <mat-datepicker #pickerFecha></mat-datepicker>
     </mat-form-field>
-
-    <mat-form-field appearance="outline" class="pf-obs" subscriptSizing="dynamic">
-      <mat-label>Observaciones</mat-label>
-      <input matInput maxlength="255" [formControl]="observacionesControl" />
-    </mat-form-field>
   </div>
 
-  <h3>Valorizaciones disponibles</h3>
+  @if (!puedeElegir()) {
+  <div class="pf-guia">
+    <mat-icon>looks_one</mat-icon>
+    <div>
+      <strong>Empieza eligiendo la codificación.</strong>
+      <p>Un promedio junta solo lotes de una misma codificación (ej. todo <strong>AC</strong> estaño) y se
+        identifica con ella: <strong>AC-P-01</strong>, <strong>AC-P-02</strong>, <strong>ICC-P-01</strong>…
+        Después lo juntas (solo o con otros promedios) en un lote para venderlo.</p>
+    </div>
+  </div>
+  } @else {
+  <h3>2. Valorizaciones {{ codificacionElegida()?.codigo ?? '' }} disponibles</h3>
   <div class="pf-toolbar">
-    <mat-form-field appearance="outline" class="pf-sel" subscriptSizing="dynamic">
-      <mat-label>Filtrar por codificación</mat-label>
-      <mat-select [formControl]="codificacionControl">
-        @for (c of codificaciones(); track c.id) {
-        <mat-option [value]="c.codigo">{{ c.codigo }} · {{ c.nombre }}</mat-option>
-        }
-      </mat-select>
-    </mat-form-field>
 
     <mat-form-field appearance="outline" class="pf-sel" subscriptSizing="dynamic">
       <mat-label>Estado</mat-label>
@@ -76,7 +75,7 @@
 
     <mat-form-field appearance="outline" class="pf-search" subscriptSizing="dynamic">
       <mat-icon matPrefix>search</mat-icon>
-      <input matInput placeholder="Proveedor o código" [formControl]="searchControl" />
+      <input matInput placeholder="N° de lote o proveedor" [formControl]="searchControl" />
     </mat-form-field>
   </div>
 
@@ -86,7 +85,7 @@
     } @else if (disponibles().length === 0) {
     <div class="pf-msg">
       <mat-icon>inbox</mat-icon>
-      <span>{{ codificacionControl.value ? 'No hay valorizaciones disponibles con estos filtros' : 'Elige una codificación' }}</span>
+      <span>No hay valorizaciones disponibles con estos filtros</span>
     </div>
     } @else {
     <div class="pf-scroll">
@@ -156,9 +155,17 @@
     }
   </div>
 
-  <h3>Seleccionadas ({{ seleccionadas().length }})</h3>
+  }
+
+  <div class="pf-sel-head">
+    <h3>Seleccionadas ({{ seleccionadas().length }})</h3>
+    <button mat-stroked-button type="button" (click)="abrirSinRegistro()" [disabled]="!puedeElegir()"
+      matTooltip="Valorización más antigua que el sistema o anterior ya registrada: solo código, nombre y monto pagado (leyes opcionales). No toca ningún kardex.">
+      <mat-icon>playlist_add</mat-icon> Agregar sin registro
+    </button>
+  </div>
   @if (seleccionadas().length === 0) {
-  <p class="pf-hint">Marca al menos una valorización para armar el promedio.</p>
+  <p class="pf-hint">Marca al menos una valorización o agrega una sin registro para armar el promedio.</p>
   } @else {
   <div class="pf-scroll pf-scroll--sel">
     <table mat-table [dataSource]="seleccionadas()" class="pf-tabla">
@@ -213,7 +220,9 @@
       <ng-container matColumnDef="estado">
         <th mat-header-cell *matHeaderCellDef>Estado</th>
         <td mat-cell *matCellDef="let f">
-          @if (f.estadoValorizacion) {
+          @if (f.manualIdx !== undefined) {
+          <span class="pf-estado pf-estado--sr">{{ f.estadoValorizacion }}</span>
+          } @else if (f.estadoValorizacion) {
           <span class="pf-estado" [class.pf-estado--val]="f.idEstadoValorizacion === 3">
             {{ f.estadoValorizacion }}
           </span>
@@ -223,7 +232,12 @@
       </ng-container>
       <ng-container matColumnDef="quitar">
         <th mat-header-cell *matHeaderCellDef></th>
-        <td mat-cell *matCellDef="let f">
+        <td mat-cell *matCellDef="let f" class="pf-acciones">
+          @if (f.manualIdx !== undefined) {
+          <button mat-icon-button (click)="abrirSinRegistro(f)" matTooltip="Editar" aria-label="Editar">
+            <mat-icon>edit</mat-icon>
+          </button>
+          }
           <button mat-icon-button color="warn" (click)="quitar(f)" aria-label="Quitar">
             <mat-icon>close</mat-icon>
           </button>
@@ -245,7 +259,7 @@
   <div class="pf-actions">
     <button mat-button (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
     <button mat-flat-button color="primary" (click)="guardar()"
-      [disabled]="seleccionadas().length === 0 || codificacionLoteControl.invalid || guardando()">
+      [disabled]="seleccionadas().length === 0 || guardando()">
       <mat-icon>save</mat-icon>
       {{ guardando() ? 'Guardando...' : editando ? 'Guardar cambios' : 'Crear promedio' }}
     </button>

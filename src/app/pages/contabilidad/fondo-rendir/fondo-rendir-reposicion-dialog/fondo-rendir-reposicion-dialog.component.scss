@@ -19,6 +19,14 @@
   width: 100%;
 }
 
+.frr-recibo {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 36px 0 8px;
+}
+
 .frr-sub {
   font-size: 13px;
   font-weight: 600;

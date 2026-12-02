@@ -283,3 +283,28 @@
   font-size: 11px;
   opacity: 0.7;
 }
+
+/* Kardex al que fue dirigido el movimiento ("- KA-005 TOQA KASA"). */
+.lb-kardex-destino {
+  font-weight: 600;
+  color: var(--mat-sys-primary, #1e88e5);
+}
+
+/* ===== Buscador universal sobre la libreta ===== */
+.lb-buscador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+
+.lb-buscador__campo {
+  flex: 1 1 auto;
+  max-width: 640px;
+}
+
+.lb-buscador__conteo {
+  font-size: 13px;
+  opacity: 0.75;
+  white-space: nowrap;
+}

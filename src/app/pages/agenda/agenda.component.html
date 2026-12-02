@@ -1,0 +1,172 @@
+<div class="ag">
+
+  <!-- Encabezado -->
+  <mat-card class="cardWithShadow ag-cabecera">
+    <mat-card-content>
+      <div class="ag-cabecera__fila">
+        <div>
+          <h1 class="ag-titulo">Mi agenda</h1>
+          <p class="ag-subtitulo">
+            {{ puedeProgramarEquipo()
+              ? 'Tus actividades, reuniones y recordatorios, y lo que programes para el equipo.'
+              : 'Tus actividades, reuniones y recordatorios, y lo que te programen.' }}
+          </p>
+        </div>
+        <div class="ag-nuevo">
+          <button mat-flat-button color="primary" (click)="nueva()">
+            <mat-icon>add</mat-icon> Nueva
+          </button>
+          <button mat-stroked-button [matMenuTriggerFor]="menuTipo" aria-label="Elegir tipo">
+            <mat-icon>expand_more</mat-icon>
+          </button>
+          <mat-menu #menuTipo="matMenu" xPosition="before">
+            @for (t of tipos; track t.valor) {
+            <button mat-menu-item (click)="nueva(t.valor)">
+              <mat-icon>{{ t.icono }}</mat-icon> {{ t.etiqueta }}
+            </button>
+            }
+          </mat-menu>
+        </div>
+      </div>
+
+      <!-- Barra: mes, vista y filtros -->
+      <div class="ag-barra">
+        <div class="ag-mes">
+          <button mat-icon-button (click)="moverMes(-1)" aria-label="Mes anterior"><mat-icon>chevron_left</mat-icon></button>
+          <h2 class="ag-mes__titulo">{{ tituloMes() }}</h2>
+          <button mat-icon-button (click)="moverMes(1)" aria-label="Mes siguiente"><mat-icon>chevron_right</mat-icon></button>
+          <button mat-stroked-button class="ag-hoy" (click)="irAHoy()">Hoy</button>
+        </div>
+
+        <div class="ag-controles">
+          <mat-button-toggle-group [value]="filtro()" (change)="cambiarFiltro($event.value)" aria-label="Qué mostrar"
+            hideSingleSelectionIndicator>
+            <mat-button-toggle value="TODOS">Todas</mat-button-toggle>
+            <mat-button-toggle value="PERSONALES">Mías</mat-button-toggle>
+            <mat-button-toggle value="EQUIPO">Del equipo</mat-button-toggle>
+          </mat-button-toggle-group>
+
+          <mat-button-toggle-group [value]="vista()" (change)="cambiarVista($event.value)" aria-label="Vista"
+            hideSingleSelectionIndicator>
+            <mat-button-toggle value="mes" matTooltip="Calendario del mes"><mat-icon>calendar_view_month</mat-icon></mat-button-toggle>
+            <mat-button-toggle value="lista" matTooltip="Lista por día"><mat-icon>view_agenda</mat-icon></mat-button-toggle>
+          </mat-button-toggle-group>
+
+          <mat-slide-toggle [checked]="ocultarHechas()" (change)="ocultarHechas.set($event.checked)">
+            Ocultar hechas
+          </mat-slide-toggle>
+        </div>
+      </div>
+
+      <div class="ag-resumen">
+        <span><b>{{ resumenMes().total }}</b> en el mes</span>
+        <span><b>{{ resumenMes().pendientes }}</b> {{ resumenMes().pendientes === 1 ? 'pendiente' : 'pendientes' }}</span>
+        @if (resumenMes().equipo) { <span><b>{{ resumenMes().equipo }}</b> del equipo</span> }
+        <span class="ag-leyenda">
+          <i class="ag-punto ag-punto--actividad"></i>Actividad
+          <i class="ag-punto ag-punto--reunion"></i>Reunión
+          <i class="ag-punto ag-punto--recordatorio"></i>Recordatorio
+        </span>
+      </div>
+    </mat-card-content>
+    @if (cargando()) { <mat-progress-bar mode="indeterminate" class="ag-progreso"></mat-progress-bar> }
+  </mat-card>
+
+  @if (error()) {
+  <div class="ag-error">
+    <mat-icon>cloud_off</mat-icon>
+    <span>{{ error() }}</span>
+    <button mat-button (click)="cargar()">Reintentar</button>
+  </div>
+  }
+
+  @if (vista() === 'mes') {
+  <div class="ag-cuerpo">
+    <!-- Calendario -->
+    <mat-card class="cardWithShadow ag-calendario">
+      <div class="ag-grilla" role="grid" [attr.aria-label]="tituloMes()">
+        @for (d of diasSemana; track d) {
+        <div class="ag-grilla__cabecera" role="columnheader">{{ d }}</div>
+        }
+        @for (semana of semanas(); track semana[0].dia) {
+        @for (c of semana; track c.dia) {
+        <button type="button" class="ag-celda" role="gridcell" [class.ag-celda--fuera]="!c.delMes"
+          [class.ag-celda--hoy]="c.esHoy" [class.ag-celda--pasado]="c.pasado"
+          [class.ag-celda--elegida]="c.dia === diaSeleccionado()" (click)="elegirDia(c)"
+          (dblclick)="nueva(undefined, c.dia)" [attr.aria-label]="etiquetaCelda(c)">
+          <span class="ag-celda__numero">{{ c.numero }}</span>
+          <!-- Escritorio: títulos. Celular: puntos. -->
+          <span class="ag-celda__eventos">
+            @for (e of c.eventos.slice(0, 3); track e.id) {
+            <span class="ag-pastilla" [attr.data-color]="colorTipo(e)" [class.ag-pastilla--hecha]="e.completado">
+              <span class="ag-pastilla__texto">{{ e.titulo }}</span>
+            </span>
+            }
+            @if (c.eventos.length > 3) { <span class="ag-mas">+{{ c.eventos.length - 3 }} más</span> }
+          </span>
+          @if (c.eventos.length) {
+          <span class="ag-celda__puntos" aria-hidden="true">
+            @for (e of c.eventos.slice(0, 4); track e.id) {
+            <i [class]="'ag-punto ag-punto--' + colorTipo(e)"></i>
+            }
+          </span>
+          }
+        </button>
+        }
+        }
+      </div>
+      <p class="ag-ayuda"><mat-icon>touch_app</mat-icon> Toca un día para ver sus actividades; doble clic para agregar una.</p>
+    </mat-card>
+
+    <!-- Día elegido -->
+    <mat-card class="cardWithShadow ag-dia">
+      <div class="ag-dia__cabecera">
+        <h3>{{ tituloDia() }}</h3>
+        <button mat-stroked-button (click)="nueva(undefined, diaSeleccionado())">
+          <mat-icon>add</mat-icon> Agregar
+        </button>
+      </div>
+      @if (eventosDelDia().length) {
+      <div class="ag-lista">
+        @for (e of eventosDelDia(); track e.id) {
+        <app-agenda-evento-item [evento]="e" [marcarAtrasado]="true" [ocupado]="marcando() === e.id"
+          (abrir)="abrir($event)" (alternarHecho)="alternarHecho($event)" />
+        }
+      </div>
+      } @else {
+      <div class="ag-vacio">
+        <mat-icon>event_available</mat-icon>
+        <p>Nada programado para este día.</p>
+        <button mat-button color="primary" (click)="nueva(undefined, diaSeleccionado())">Agregar una actividad</button>
+      </div>
+      }
+    </mat-card>
+  </div>
+  } @else {
+  <!-- Lista por día -->
+  <mat-card class="cardWithShadow ag-listado">
+    @for (g of grupos(); track g.dia) {
+    <section class="ag-grupo" [class.ag-grupo--pasado]="g.pasado">
+      <h3 class="ag-grupo__titulo" [class.ag-grupo__titulo--hoy]="g.esHoy">
+        {{ g.titulo }}
+        <small>{{ g.eventos.length }} {{ g.eventos.length === 1 ? 'actividad' : 'actividades' }}</small>
+      </h3>
+      <div class="ag-lista">
+        @for (e of g.eventos; track e.id) {
+        <app-agenda-evento-item [evento]="e" [marcarAtrasado]="true" [ocupado]="marcando() === e.id"
+          (abrir)="abrir($event)" (alternarHecho)="alternarHecho($event)" />
+        }
+      </div>
+    </section>
+    } @empty {
+    @if (!cargando()) {
+    <div class="ag-vacio">
+      <mat-icon>event_note</mat-icon>
+      <p>No hay actividades en {{ tituloMes() }}.</p>
+      <button mat-flat-button color="primary" (click)="nueva()"><mat-icon>add</mat-icon> Agregar la primera</button>
+    </div>
+    }
+    }
+  </mat-card>
+  }
+</div>

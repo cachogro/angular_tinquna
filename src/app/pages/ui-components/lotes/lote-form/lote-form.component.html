@@ -1,0 +1,201 @@
+<mat-card class="cardWithShadow theme-card">
+  <mat-card-header class="lf-header">
+    <button mat-icon-button (click)="volver()" matTooltip="Volver">
+      <mat-icon>arrow_back</mat-icon>
+    </button>
+    <div>
+      <mat-card-title class="m-b-0">
+        {{ editando ? 'Editar lote ' + (lote()?.codigo ?? '') : 'Nuevo lote' + (codigoPreview() ? ' ' + codigoPreview() : '') }}
+      </mat-card-title>
+      <mat-card-subtitle class="m-b-0">
+        Junta uno o varios promedios de un mismo mineral · se suman sacos, peso, humedad, ley e invertido
+      </mat-card-subtitle>
+    </div>
+  </mat-card-header>
+
+  <mat-card-content class="b-t-1">
+    @if (cargando()) {
+    <div class="lf-msg"><mat-spinner diameter="28"></mat-spinner><span>Cargando...</span></div>
+    } @else {
+
+    @if (lote()?.estado === 'RESERVADO') {
+    <div class="lf-aviso">
+      <mat-icon>bookmark</mat-icon>
+      <span>Reservado para <strong>{{ lote()?.venta?.cliente }}</strong>. Se puede modificar mientras no tenga precio ni
+        pagos; la reserva se actualiza sola.</span>
+    </div>
+    }
+
+    <div class="lf-cabecera">
+      <mat-form-field appearance="outline" class="lf-cod" subscriptSizing="dynamic">
+        <mat-label>1. Codificación del lote</mat-label>
+        <mat-select [formControl]="codificacionLoteControl">
+          @for (c of codificacionesLote(); track c.id) {
+          <mat-option [value]="c.id"><strong>{{ c.codigo }}</strong> · {{ c.nombre }}</mat-option>
+          }
+        </mat-select>
+        @if (codigoPreview()) {
+        <mat-hint>Se guardará como <strong>{{ codigoPreview() }}</strong></mat-hint>
+        } @else if (editando) {
+        <mat-hint>La codificación de un lote no cambia.</mat-hint>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="lf-fecha" subscriptSizing="dynamic">
+        <mat-label>Fecha</mat-label>
+        <input matInput [matDatepicker]="picker" [formControl]="fechaControl" />
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="lf-desc" subscriptSizing="dynamic">
+        <mat-label>Descripción</mat-label>
+        <input appMayusculas matInput maxlength="150" placeholder="Ej. ESTAÑO NOVIEMBRE" [formControl]="descripcionControl" />
+      </mat-form-field>
+    </div>
+
+    <h3>2. Mineral de los promedios</h3>
+    <mat-button-toggle-group [formControl]="mineralControl" hideSingleSelectionIndicator class="lf-minerales"
+      aria-label="Codificación de los promedios">
+      @for (c of codificaciones(); track c.id) {
+      <mat-button-toggle [value]="c.id" [matTooltip]="c.nombre">{{ c.codigo }}</mat-button-toggle>
+      }
+    </mat-button-toggle-group>
+
+    @if (!mineral()) {
+    <div class="lf-guia">
+      <mat-icon>looks_two</mat-icon>
+      <div>
+        <strong>Elige el mineral de los promedios.</strong>
+        <p>Un lote junta promedios de una sola codificación (ej. todos <strong>AC</strong> estaño: AC-P-01, AC-P-02…).
+          Al marcarlos se van sumando sus sacos, peso, humedad, ley e invertido.</p>
+      </div>
+    </div>
+    } @else {
+    <div class="lf-toolbar">
+      <h3>3. Promedios {{ codificacionMineral()?.codigo }} disponibles</h3>
+      <mat-form-field appearance="outline" class="lf-buscar" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Código o descripción" [formControl]="searchControl" />
+      </mat-form-field>
+    </div>
+
+    @if (disponibles().length === 0) {
+    <p class="lf-hint">No hay promedios {{ codificacionMineral()?.codigo }} libres. Arma primero un promedio en
+      Promedios › Promedios.</p>
+    } @else {
+    <div class="lf-scroll">
+      <table class="lf-tabla">
+        <thead>
+          <tr>
+            <th class="lf-check">
+              <mat-checkbox [checked]="todosMarcados()" [indeterminate]="algunoMarcado()" (change)="toggleTodos()"
+                aria-label="Marcar todos"></mat-checkbox>
+            </th>
+            <th>Promedio</th>
+            <th>Descripción</th>
+            <th>Fecha</th>
+            <th class="lf-num">Valoriz.</th>
+            <th class="lf-num">Sacos</th>
+            <th class="lf-num">Peso (kg)</th>
+            <th class="lf-num">Humedad (%)</th>
+            <th>Ley</th>
+            <th class="lf-num">Invertido (Bs)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of disponibles(); track p.id) {
+          <tr (click)="toggle(p)" class="lf-fila" [class.lf-fila--sel]="estaSeleccionado(p)">
+            <td class="lf-check" (click)="$event.stopPropagation()">
+              <mat-checkbox [checked]="estaSeleccionado(p)" (change)="toggle(p)"></mat-checkbox>
+            </td>
+            <td class="lf-nowrap"><strong>{{ p.codigo }}</strong></td>
+            <td>{{ p.descripcion || '—' }}</td>
+            <td class="lf-nowrap">{{ fechaFmt(p.fecha) }}</td>
+            <td class="lf-num">{{ p.cantidadValorizaciones }}</td>
+            <td class="lf-num">{{ p.numeroSacosTotal ?? 0 }}</td>
+            <td class="lf-num">{{ p.pesoTotalKilogramos | number:'1.0-2' }}</td>
+            <td class="lf-num">{{ p.humedadPromedioPorcentaje != null ? (p.humedadPromedioPorcentaje | number:'1.0-2') : '—' }}</td>
+            <td class="lf-nowrap">
+              @for (l of p.leyes; track l.idMineral) {
+              <span class="lf-ley">{{ l.mineral }} {{ l.leyPromedio | number:'1.0-4' }} {{ l.leyUnidad }}</span>
+              } @empty { — }
+            </td>
+            <td class="lf-num">{{ p.totalEfectivoInvertido | number:'1.2-2' }}</td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    }
+    }
+
+    <h3 class="lf-sel-titulo">Promedios del lote ({{ seleccionados().length }})</h3>
+    @if (seleccionados().length === 0) {
+    <p class="lf-hint">Marca al menos un promedio para armar el lote.</p>
+    } @else {
+    <div class="lf-scroll">
+      <table class="lf-tabla lf-tabla--sel">
+        <thead>
+          <tr>
+            <th>Promedio</th>
+            <th>Descripción</th>
+            <th class="lf-num">Sacos</th>
+            <th class="lf-num">Peso (kg)</th>
+            <th class="lf-num">Humedad (%)</th>
+            <th>Ley</th>
+            <th class="lf-num">Invertido (Bs)</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of seleccionados(); track p.id) {
+          <tr>
+            <td class="lf-nowrap"><strong>{{ p.codigo }}</strong></td>
+            <td>{{ p.descripcion || '—' }}</td>
+            <td class="lf-num">{{ p.numeroSacosTotal ?? 0 }}</td>
+            <td class="lf-num">{{ p.pesoTotalKilogramos | number:'1.0-2' }}</td>
+            <td class="lf-num">{{ p.humedadPromedioPorcentaje != null ? (p.humedadPromedioPorcentaje | number:'1.0-2') : '—' }}</td>
+            <td class="lf-nowrap">
+              @for (l of p.leyes; track l.idMineral) {
+              <span class="lf-ley">{{ l.mineral }} {{ l.leyPromedio | number:'1.0-4' }} {{ l.leyUnidad }}</span>
+              } @empty { — }
+            </td>
+            <td class="lf-num">{{ p.totalEfectivoInvertido | number:'1.2-2' }}</td>
+            <td class="lf-check">
+              <button mat-icon-button color="warn" (click)="quitar(p)" aria-label="Quitar del lote" matTooltip="Quitar del lote">
+                <mat-icon>close</mat-icon>
+              </button>
+            </td>
+          </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="2">Total del lote</td>
+            <td class="lf-num">{{ totalSacos() }}</td>
+            <td class="lf-num">{{ totalPeso() | number:'1.0-2' }}</td>
+            <td class="lf-num">{{ humedad() != null ? (humedad() | number:'1.0-2') : '—' }}</td>
+            <td class="lf-nowrap">
+              @for (l of leyes(); track l.idMineral) {
+              <span class="lf-ley">{{ l.mineral }} {{ l.leyPromedio | number:'1.0-4' }} {{ l.leyUnidad }}</span>
+              } @empty { — }
+            </td>
+            <td class="lf-num">{{ totalInvertido() | number:'1.2-2' }}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    }
+
+    <div class="lf-acciones">
+      <button mat-button (click)="volver()" [disabled]="guardando()">Cancelar</button>
+      <button mat-flat-button color="primary" (click)="guardar()" [disabled]="seleccionados().length === 0 || guardando()">
+        <mat-icon>save</mat-icon>
+        {{ guardando() ? 'Guardando...' : editando ? 'Guardar cambios' : 'Crear lote' }}
+      </button>
+    </div>
+    }
+  </mat-card-content>
+</mat-card>

@@ -8,6 +8,16 @@ export const ContabilidadRoutes: Routes = [
     path: '',
     children: [
       {
+        // Lo que registran otros roles, para que el contador revise o corrija su plan de cuentas.
+        path: 'revision-contable',
+        canActivate: [permisoGuard],
+        data: { permisos: [PERMISO.REVISION_CONTABLE] },
+        loadComponent: () =>
+          import('./revision-contable/revision-contable.component').then(
+            (m) => m.RevisionContableComponent,
+          ),
+      },
+      {
         path: 'libreta-bancaria',
         canActivate: [permisoGuard],
         data: { permisos: [PERMISO.LIBRETA_BANCARIA] },

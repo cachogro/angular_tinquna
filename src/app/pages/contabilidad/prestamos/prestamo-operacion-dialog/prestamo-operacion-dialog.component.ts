@@ -3,6 +3,7 @@
 //  - ABONO: el empleado paga con dinero propio → recibo de INGRESO, HABER en
 //    el kardex y línea ABONO del sub-libro (con saldo 0 pasa a CANCELADO).
 //  - CUOTA: renegociar la cuota mensual que se descuenta del sueldo.
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import {
@@ -36,7 +37,7 @@ import {
 } from '../../components/datos-pago-fields/datos-pago-fields.component';
 import { formatFechaIso, nombrePersona, num } from '../../components/personal-interno.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 export interface PrestamoOperacionDialogData {
   modo: 'ABONO' | 'CUOTA';
   prestamo: PrestamoPersonal;
@@ -74,7 +75,7 @@ export class PrestamoOperacionDialogComponent {
   readonly hoy = ahoraServidor();
 
   readonly formAbono = new FormGroup({
-    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fecha: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     monto: new FormControl<string | null>(null, [
       Validators.required,
       montoDosDecimales,
@@ -106,6 +107,7 @@ export class PrestamoOperacionDialogComponent {
       if (this.formAbono.invalid || this.pago.invalid) {
         this.formAbono.markAllAsTouched();
         this.pago.markAllAsTouched();
+        avisarCamposPendientes(this.snackBar);
         return;
       }
       const v = this.formAbono.getRawValue();
@@ -117,6 +119,7 @@ export class PrestamoOperacionDialogComponent {
     } else {
       if (this.formCuota.invalid) {
         this.formCuota.markAllAsTouched();
+        avisarCamposPendientes(this.snackBar);
         return;
       }
       const v = this.formCuota.getRawValue();

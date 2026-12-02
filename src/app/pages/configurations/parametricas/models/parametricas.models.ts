@@ -407,13 +407,14 @@ export interface GuardarLaboratorioRequest {
 // INVERSIÓN (construcción, vehículo, maquinaria) con kardex propio
 // ==========================================================
 
-export type TipoInversion = 'CONSTRUCCION' | 'VEHICULO' | 'MAQUINARIA' | 'OTRO';
+export type TipoInversion = 'CONSTRUCCION' | 'VEHICULO' | 'MAQUINARIA' | 'OTRO' | 'ALMACEN';
 export type EstadoInversion = 'EN_CURSO' | 'CONCLUIDA' | 'VENDIDA';
 
 export const TIPOS_INVERSION: { valor: TipoInversion; nombre: string }[] = [
   { valor: 'CONSTRUCCION', nombre: 'Construcción' },
   { valor: 'VEHICULO', nombre: 'Vehículo' },
   { valor: 'MAQUINARIA', nombre: 'Maquinaria' },
+  { valor: 'ALMACEN', nombre: 'Almacén (materiales guardados)' },
   { valor: 'OTRO', nombre: 'Otro' },
 ];
 
@@ -866,4 +867,40 @@ export interface GuardarCajaRequest {
   fechaSaldoInicialBs?: string;
   saldoInicialUsd?: number;
   fechaSaldoInicialUsd?: string;
+}
+// ==========================================================
+// TIPO DE CAMBIO OFICIAL (TCO) DEL BCB — parametrica.tipo_cambio_oficial
+// ==========================================================
+
+/** Bs por USD con su vigencia "del ... al ..." (fechas 'YYYY-MM-DD'). */
+export interface TipoCambioOficial {
+  id: number;
+  valorBolivianos: number;
+  fechaVigenciaInicial: string;
+  fechaVigenciaFinal: string;
+  fechaCorte: string | null;
+  usuarioUltimaModificacion?: string | null;
+}
+
+/** El que rige una fecha; alDia=false: falta registrar ese día y es el último anterior. */
+export interface TipoCambioOficialVigente extends TipoCambioOficial {
+  alDia: boolean;
+  dias: number;
+}
+
+/** Lo leído de la página del BCB (no se guarda solo). */
+export interface TipoCambioBcb {
+  valorBolivianos: number;
+  fechaVigenciaInicial: string;
+  fechaVigenciaFinal: string;
+  fechaCorte: string | null;
+  fuente: string;
+  registrado: boolean;
+}
+
+export interface GuardarTipoCambioOficialRequest {
+  valorBolivianos: number;
+  fechaVigenciaInicial: string;
+  fechaVigenciaFinal: string;
+  fechaCorte?: string | null;
 }

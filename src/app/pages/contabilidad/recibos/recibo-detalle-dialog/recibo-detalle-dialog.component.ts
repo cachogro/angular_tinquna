@@ -1,4 +1,5 @@
 // src/app/pages/contabilidad/recibos/recibo-detalle-dialog/recibo-detalle-dialog.component.ts
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -30,6 +31,7 @@ export interface ReciboDetalleDialogData {
   selector: 'app-recibo-detalle-dialog',
   standalone: true,
   imports: [
+    AnulacionPipe,
     PlanCuentaPipe,
     CommonModule,
     MatDialogModule,

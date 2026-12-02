@@ -1,0 +1,153 @@
+<h2 mat-dialog-title>{{ editando ? 'Editar' : 'Nueva' }} {{ tipo() === 'REUNION' ? 'reunión' : tipo() === 'RECORDATORIO' ? 'recordatorio' : 'actividad' }}</h2>
+
+<mat-dialog-content>
+  <form [formGroup]="form" class="af" (ngSubmit)="guardar()">
+
+    <!-- Tipo -->
+    <div class="af-opciones af-opciones--3" role="radiogroup" aria-label="Tipo">
+      @for (t of tipos; track t.valor) {
+      <button type="button" class="af-opcion" role="radio" [attr.data-tipo]="t.valor"
+        [class.af-opcion--activa]="tipo() === t.valor" [attr.aria-checked]="tipo() === t.valor"
+        (click)="elegirTipo(t.valor)">
+        <mat-icon>{{ t.icono }}</mat-icon>
+        <span class="af-opcion__titulo">{{ t.etiqueta }}</span>
+        <span class="af-opcion__ayuda">{{ t.ayuda }}</span>
+      </button>
+      }
+    </div>
+
+    <mat-form-field appearance="outline" class="af-full">
+      <mat-label>¿Qué hay que hacer?</mat-label>
+      <input matInput formControlName="titulo" maxlength="150" [placeholder]="placeholderTitulo()" cdkFocusInitial />
+      @if (form.controls.titulo.hasError('required') && form.controls.titulo.touched) {
+      <mat-error>Escribe un título</mat-error>
+      }
+    </mat-form-field>
+
+    <!-- Cuándo -->
+    <div class="af-fila">
+      <mat-form-field appearance="outline" class="af-fecha">
+        <mat-label>Fecha</mat-label>
+        <input matInput [matDatepicker]="dp" formControlName="fecha" />
+        <mat-datepicker-toggle matIconSuffix [for]="dp"></mat-datepicker-toggle>
+        <mat-datepicker #dp></mat-datepicker>
+        @if (form.controls.fecha.hasError('required') && form.controls.fecha.touched) {
+        <mat-error>Elige la fecha</mat-error>
+        }
+      </mat-form-field>
+
+      @if (!todoElDia()) {
+      <mat-form-field appearance="outline" class="af-hora">
+        <mat-label>Desde</mat-label>
+        <input matInput type="time" formControlName="horaInicio" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="af-hora">
+        <mat-label>Hasta (opcional)</mat-label>
+        <input matInput type="time" formControlName="horaFin" />
+      </mat-form-field>
+      }
+    </div>
+
+    <div class="af-fila af-fila--centro">
+      <mat-slide-toggle formControlName="todoElDia" (change)="alternarTodoElDia($event.checked)">
+        Todo el día
+      </mat-slide-toggle>
+      <mat-slide-toggle formControlName="importante" class="af-importante">
+        Marcar como importante
+      </mat-slide-toggle>
+    </div>
+
+    <div class="af-fila">
+      <mat-form-field appearance="outline" class="af-crece">
+        <mat-label>Avisarme</mat-label>
+        <mat-icon matPrefix>alarm</mat-icon>
+        <mat-select formControlName="avisoMinutos">
+          @for (o of opcionesAviso(); track o.valor) {
+          <mat-option [value]="o.valor">{{ o.etiqueta }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Sale en la campana y en tu inicio</mat-hint>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline" class="af-crece">
+        <mat-label>Lugar (opcional)</mat-label>
+        <mat-icon matPrefix>place</mat-icon>
+        <input matInput formControlName="lugar" maxlength="150" placeholder="Ej.: Oficina central" />
+      </mat-form-field>
+    </div>
+
+    <mat-form-field appearance="outline" class="af-full">
+      <mat-label>Detalle (opcional)</mat-label>
+      <textarea matInput formControlName="descripcion" rows="3" maxlength="1000"
+        placeholder="Lo que conviene saber o llevar"></textarea>
+      <mat-hint align="end">{{ form.controls.descripcion.value.length }}/1000</mat-hint>
+    </mat-form-field>
+
+    <!-- Para quién -->
+    @if (data.puedeProgramarEquipo) {
+    <section class="af-destino">
+      <h3 class="af-sub">¿Para quién es?</h3>
+      <div class="af-opciones af-opciones--4" role="radiogroup" aria-label="Para quién">
+        @for (a of alcances; track a.valor) {
+        <button type="button" class="af-opcion af-opcion--chica" role="radio"
+          [class.af-opcion--activa]="alcance() === a.valor" [attr.aria-checked]="alcance() === a.valor"
+          [disabled]="a.valor === 'PERSONAL' && bloquearPersonal" (click)="elegirAlcance(a.valor)">
+          <mat-icon>{{ a.icono }}</mat-icon>
+          <span class="af-opcion__titulo">{{ a.etiqueta }}</span>
+        </button>
+        }
+      </div>
+
+      @if (alcance() !== 'PERSONAL' && cargandoDestinatarios()) {
+      <div class="af-cargando"><mat-spinner diameter="18"></mat-spinner> Cargando roles y personas…</div>
+      }
+
+      @if (alcance() === 'ROLES' && destinatarios(); as d) {
+      <div class="af-roles">
+        @for (r of d.roles; track r.id) {
+        <button type="button" class="af-rol" [class.af-rol--activo]="form.controls.idsRoles.value.includes(r.id)"
+          (click)="alternarRol(r.id)">
+          <mat-icon>{{ form.controls.idsRoles.value.includes(r.id) ? 'check_circle' : 'radio_button_unchecked' }}</mat-icon>
+          {{ nombreRol(r.nombre) }} <small>({{ r.usuarios }})</small>
+        </button>
+        }
+      </div>
+      @if (rolesSinUsuarios().length) {
+      <p class="af-aviso">
+        <mat-icon>info</mat-icon>
+        {{ textoRolesSinUsuarios() }}
+      </p>
+      }
+      }
+
+      @if (alcance() === 'USUARIOS' && destinatarios(); as d) {
+      <mat-form-field appearance="outline" class="af-full">
+        <mat-label>Personas</mat-label>
+        <mat-select formControlName="idsUsuarios" multiple>
+          @for (u of d.usuarios; track u.id) {
+          <mat-option [value]="u.id">
+            {{ u.nombre || u.usuario }} @if (u.roles) { <small class="af-rol-usuario">· {{ u.roles }}</small> }
+          </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      }
+
+      <p class="af-resumen" [class.af-resumen--equipo]="alcance() !== 'PERSONAL'">
+        <mat-icon>{{ alcance() === 'PERSONAL' ? 'lock' : 'campaign' }}</mat-icon>
+        <span>{{ resumenDestino() }}
+          @if (alcance() !== 'PERSONAL') { Verán un aviso en la campana y en su panel principal. }
+        </span>
+      </p>
+    </section>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button type="button" (click)="cerrar()" [disabled]="guardando()">Cancelar</button>
+  <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando()">
+    @if (guardando()) { <mat-spinner diameter="18" class="af-spinner"></mat-spinner> }
+    {{ editando ? 'Guardar cambios' : 'Guardar' }}
+  </button>
+</mat-dialog-actions>

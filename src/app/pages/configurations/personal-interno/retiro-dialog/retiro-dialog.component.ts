@@ -20,6 +20,7 @@ import { PlanillaService } from '../../../contabilidad/services/planilla.service
 import { fechaFmt, formatFechaIso } from '../../../contabilidad/components/personal-interno.util';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
 export interface RetiroDialogData {
   idPersona: string;
   nombre: string;
@@ -45,6 +46,7 @@ const MOTIVOS = [
   selector: 'app-retiro-dialog',
   standalone: true,
   imports: [
+    MayusculasDirective,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,

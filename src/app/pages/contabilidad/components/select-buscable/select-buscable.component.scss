@@ -1,0 +1,21 @@
+:host {
+  display: block;
+}
+
+.sb-campo {
+  width: 100%;
+}
+
+.sb-flecha {
+  opacity: 0.6;
+}
+
+.sb-cod {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+}

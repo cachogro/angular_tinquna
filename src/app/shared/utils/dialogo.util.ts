@@ -15,3 +15,10 @@ export function cerrarDevolviendo<R>(
     if (evento.key === 'Escape') dialogRef.close(resultado());
   });
 }
+
+/**
+ * Ancho único de todas las ventanas de pago y cobro (recibos, pago de
+ * valorización, préstamos, boletas, fondos, caja, libreta, kardex, traspasos,
+ * dación): así todas se ven del mismo tamaño.
+ */
+export const ANCHO_DIALOGO_PAGO = '820px';

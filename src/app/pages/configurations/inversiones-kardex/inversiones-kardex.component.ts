@@ -25,6 +25,8 @@ import {
 } from '../parametricas/models/parametricas.models';
 import { ParametricasService } from '../services/parametricas.service';
 import { InversionFormDialogComponent } from './inversion-form-dialog/inversion-form-dialog.component';
+import { KardexCodigosComponent } from '../../contabilidad/components/kardex-codigos/kardex-codigos.component';
+import { kardexAbiertosPorTitular } from '../../contabilidad/components/kardex-codigos/kardex-por-titular.util';
 
 /**
  * Bandeja de inversiones de la empresa (construcciones, vehículos,
@@ -37,6 +39,7 @@ import { InversionFormDialogComponent } from './inversion-form-dialog/inversion-
   selector: 'app-inversiones-kardex',
   standalone: true,
   imports: [
+    KardexCodigosComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -62,6 +65,7 @@ export class InversionesKardexComponent implements OnInit {
   readonly displayedColumns = [
     'idRegistro',
     'inversion',
+    'kardex',
     'tipo',
     'situacion',
     'presupuesto',
@@ -108,7 +112,21 @@ export class InversionesKardexComponent implements OnInit {
     this.inversiones().reduce((s, i) => s + (this.invertido(i) ?? 0), 0),
   );
 
+  /** Kardex abiertos de cada titular: principal y sub-kardex (columna Kardex). */
+  readonly kardexPorTitular = signal(new Map<string, Kardex[]>());
+
+  kardexDe(fila: { id: string | number }): Kardex[] {
+    return this.kardexPorTitular().get(String(fila.id)) ?? [];
+  }
+
+  private cargarKardexTitulares(): void {
+    kardexAbiertosPorTitular(this.kardexService, 'INVERSION', 'idInversion').subscribe((mapa) =>
+      this.kardexPorTitular.set(mapa),
+    );
+  }
+
   ngOnInit(): void {
+    this.cargarKardexTitulares();
     this.cargar();
   }
 
@@ -175,11 +193,12 @@ export class InversionesKardexComponent implements OnInit {
     this.estadoControl.setValue(null);
   }
 
-  abrirKardex(i: Inversion): void {
+  abrirKardex(i: Inversion, kardex?: Kardex): void {
     irAGestionKardex(this.router, {
       tipo: 'INVERSION',
       idInversion: i.id,
       nombreDestinatario: i.nombre,
+      subKardex: kardex?.subKardex ?? undefined,
     });
   }
 

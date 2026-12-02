@@ -1,6 +1,7 @@
 // src/app/pages/contabilidad/boletas-pago/boleta-detalle-dialog/boleta-detalle-dialog.component.ts
 // Visor de la boleta (GET /:id): ingresos, descuentos de ley, descuentos de
 // préstamos (líneas DESCUENTO_SUELDO de cada sub-libro) y el recibo del neto.
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -31,7 +32,8 @@ export interface BoletaDetalleDialogData {
 @Component({
   selector: 'app-boleta-detalle-dialog',
   standalone: true,
-  imports: [CommonModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule],
+  imports: [
+    AnulacionPipe,CommonModule, MatDialogModule, MatButtonModule, MatIconModule, MatMenuModule, MatProgressSpinnerModule],
   templateUrl: './boleta-detalle-dialog.component.html',
   styleUrl: './boleta-detalle-dialog.component.scss',
 })

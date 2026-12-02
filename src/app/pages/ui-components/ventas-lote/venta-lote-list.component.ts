@@ -65,12 +65,10 @@ export class VentaLoteListComponent implements OnInit {
     'idRegistro', 'lote',
     'cliente',
     'fecha',
-    'moneda',
     'invertido',
-    'cobrado',
     'venta',
-    'porCobrar',
     'utilidad',
+    'porCobrar',
     'estado',
     'acciones',
   ];
@@ -132,7 +130,8 @@ export class VentaLoteListComponent implements OnInit {
   }
 
   /** Tras una acción sobre un lote cambia también la cuenta del cliente. */
-  private recargarTodo(): void {
+  /** Ventas, cuentas de clientes y lotes (el estado del lote depende de la venta). */
+  recargarTodo(): void {
     this.cargar();
     this.bandejaClientes()?.cargar();
   }

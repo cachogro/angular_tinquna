@@ -15,7 +15,7 @@
 
     <mat-form-field appearance="outline" class="pm-fila__monto">
       <mat-label>Monto ({{ simbolo }})</mat-label>
-      <input matInput appMonto="2" formControlName="monto" [aDecimos]="enEfectivo(fila)" />
+      <input matInput appMonto="2" formControlName="monto" />
       @if (fila.controls.monto.hasError('required') && fila.controls.monto.touched) {
       <mat-error>Obligatorio</mat-error>
       } @else if (fila.controls.monto.hasError('pattern') && fila.controls.monto.touched) {

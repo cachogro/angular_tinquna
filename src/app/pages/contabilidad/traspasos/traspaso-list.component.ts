@@ -1,4 +1,6 @@
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 // src/app/pages/contabilidad/traspasos/traspaso-list.component.ts
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -43,6 +45,7 @@ import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 import { PlanCuentaPipe } from '../../../shared/pipes/plan-cuenta.pipe';
+import { ActivatedRoute, Router } from '@angular/router';
 
 interface CuentaOpcion {
   idCuenta: number;
@@ -56,6 +59,7 @@ interface CuentaOpcion {
   selector: 'app-traspaso-list',
   standalone: true,
   imports: [
+    AnulacionPipe,
     PlanCuentaPipe,
     EnteroInputDirective,
     CommonModule,
@@ -86,6 +90,8 @@ export class TraspasoListComponent implements OnInit {
   private readonly parametricasService = inject(ParametricasService);
   private readonly traspasoService = inject(TraspasoService);
   private readonly dialog = inject(MatDialog);
+  private readonly rutaActual = inject(ActivatedRoute);
+  private readonly enrutador = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
@@ -138,6 +144,12 @@ export class TraspasoListComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    // Enlace directo (revisión contable, avisos): ?ver=<id> abre el detalle.
+    const ver = this.rutaActual.snapshot.queryParamMap.get('ver');
+    if (ver) {
+      this.verDetalle({ id: ver } as unknown as Traspaso);
+      this.enrutador.navigate([], { queryParams: { ver: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     this.busqueda$
       .pipe(debounceTime(400), distinctUntilChanged())
       .subscribe(() => this.reiniciarYcargar());
@@ -315,7 +327,7 @@ export class TraspasoListComponent implements OnInit {
     this.dialog
       .open(TraspasoFormDialogComponent, {
         data,
-        width: '640px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -341,7 +353,7 @@ export class TraspasoListComponent implements OnInit {
     this.dialog
       .open(TraspasoFormDialogComponent, {
         data,
-        width: '640px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -392,6 +404,7 @@ export class TraspasoListComponent implements OnInit {
 
   tipoLabel(tipo: TipoTraspaso): string {
     if (tipo === 'COMPRA_USD') return 'Compra de dólares · Bs → Caja $us';
+    if (tipo === 'ENTRE_BANCOS') return 'Entre bancos · Banco → Banco';
     return tipo === 'DEPOSITO'
       ? 'Depósito · Caja → Banco'
       : 'Retiro · Banco → Caja';
@@ -402,10 +415,16 @@ export class TraspasoListComponent implements OnInit {
     const c = t.cuentaBancaria;
     // Compra de dólares pagada con la caja: no hay cuenta.
     if (!c) return t.tipo === 'COMPRA_USD' ? 'Caja (Bs)' : '—';
-    const banco =
-      c.entidadFinanciera?.sigla || c.entidadFinanciera?.nombre || '';
-    const alias = c.alias ? ` "${c.alias}"` : '';
-    return `${banco}${alias} · ${c.numeroCuenta}`.trim();
+    const texto = (x: NonNullable<Traspaso['cuentaBancaria']>) => {
+      const banco =
+        x.entidadFinanciera?.sigla || x.entidadFinanciera?.nombre || '';
+      const alias = x.alias ? ` "${x.alias}"` : '';
+      return `${banco}${alias} · ${x.numeroCuenta}`.trim();
+    };
+    // Entre bancos: "BU · 1000… → BG · 0975…".
+    return t.cuentaBancariaDestino
+      ? `${texto(c)} → ${texto(t.cuentaBancariaDestino)}`
+      : texto(c);
   }
 
   etiquetaCuenta(c: CuentaOpcion): string {

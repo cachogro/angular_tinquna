@@ -40,7 +40,7 @@ import {
 } from '../../models/kardex-interes.models';
 import { KardexInteresService } from '../../services/kardex-interes.service';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 export interface KardexInteresDialogData {
   idKardex: string;
   codigoKardex: string;
@@ -120,7 +120,7 @@ export class KardexInteresDialogComponent implements OnInit {
   readonly form = new FormGroup({
     tasaMensual: new FormControl<number | string | null>(null),
     /** APLICAR: desde cuándo corre. CARGAR: fecha de la línea del kardex. */
-    fecha: new FormControl<Date | null>(ahoraServidor()),
+    fecha: new FormControl<Date | null>(fechaPropuesta()),
     observacion: new FormControl('', [Validators.maxLength(500)]),
     finalizar: new FormControl(false, { nonNullable: true }),
   });
@@ -193,7 +193,7 @@ export class KardexInteresDialogComponent implements OnInit {
     this.planEnEdicion.set(plan);
     this.form.reset({
       tasaMensual: null,
-      fecha: ahoraServidor(),
+      fecha: fechaPropuesta(),
       observacion: '',
       // Condonar normalmente cierra el tema; cargar deja el plan corriendo.
       finalizar: modo === 'CONDONAR',

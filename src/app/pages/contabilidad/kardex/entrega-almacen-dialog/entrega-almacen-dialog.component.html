@@ -1,0 +1,97 @@
+<h2 mat-dialog-title>
+  <mat-icon>inventory_2</mat-icon>
+  Entrega de almacén — {{ data.kardex.codigo }}
+</h2>
+<mat-dialog-content class="ea-content">
+  <p class="ea-ayuda">
+    Algo del almacén que se le entrega a cuenta de lo que nos debe. Se registra
+    en su kardex (DEBE, lo cobrado) y en el almacén (HABER, con lo que costó),
+    sin mover la caja.
+  </p>
+
+  @if (cargando()) {
+  <div class="ea-cargando"><mat-spinner diameter="28"></mat-spinner></div>
+  } @else if (almacenes().length === 0) {
+  <p class="ea-aviso">
+    No hay un kardex de almacén abierto. Creá la inversión de tipo "Almacén" y abrí su kardex.
+  </p>
+  } @else {
+  <form [formGroup]="form" class="ea-form">
+    @if (almacenes().length > 1) {
+    <mat-form-field appearance="outline" class="ea-full">
+      <mat-label>Almacén</mat-label>
+      <mat-select formControlName="idKardexAlmacen">
+        @for (a of almacenes(); track a.id) {
+        <mat-option [value]="a.id">{{ a.codigo }} · {{ a.nombre }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    } @else {
+    <p class="ea-almacen">
+      <mat-icon inline>warehouse</mat-icon> {{ almacenes()[0].codigo }} · {{ almacenes()[0].nombre }}
+    </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Fecha</mat-label>
+      <input matInput [matDatepicker]="picker" [max]="hoy" formControlName="fecha" />
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+      @if (f.fecha.invalid && f.fecha.touched) {
+      <mat-error>Fecha obligatoria y no futura</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>N° de nota o vale (opcional)</mat-label>
+      <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="ea-full">
+      <mat-label>¿Qué se entregó?</mat-label>
+      <input matInput appMayusculas formControlName="detalle" maxlength="200"
+        placeholder="MATERIAL EXPLOSIVO A CTA CARGAS" />
+      @if (f.detalle.invalid && f.detalle.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Se le cobra (Bs)</mat-label>
+      <input matInput appMonto="2" formControlName="monto" />
+      <mat-hint>DEBE en su kardex</mat-hint>
+      @if (f.monto.invalid && f.monto.touched) {
+      <mat-error>Mayor a 0</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Lo que costó (Bs)</mat-label>
+      <input matInput appMonto="2" formControlName="costo" />
+      <mat-hint>Costo de compra de lo entregado</mat-hint>
+      @if (f.costo.invalid && f.costo.touched) {
+      <mat-error>Obligatorio (0 o más)</mat-error>
+      }
+    </mat-form-field>
+
+    @if (ganancia() !== null) {
+    <div class="ea-ganancia" [class.ea-ganancia--negativa]="ganancia()! < 0">
+      <small>Ganancia de la entrega</small>
+      <strong>Bs {{ ganancia() | number: '1.2-2' }}</strong>
+    </div>
+    }
+  </form>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-stroked-button mat-dialog-close [disabled]="guardando()">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="guardar()"
+    [disabled]="guardando() || cargando() || almacenes().length === 0">
+    @if (guardando()) {
+    <mat-spinner diameter="18"></mat-spinner>
+    } @else {
+    <mat-icon>check</mat-icon>
+    }
+    Registrar entrega
+  </button>
+</mat-dialog-actions>

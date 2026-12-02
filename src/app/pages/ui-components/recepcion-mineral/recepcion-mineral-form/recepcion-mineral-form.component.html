@@ -8,6 +8,9 @@
       <div>
         <mat-card-title class="m-b-0">
           {{ esEdicion ? 'Editar recepción' : 'Nueva recepción de mineral' }}
+          @if (esEdicion && codigoOperacion()) {
+          <span class="codigo-operacion" matTooltip="Código asignado a esta recepción">{{ codigoOperacion() }}</span>
+          }
         </mat-card-title>
         <mat-card-subtitle class="m-b-0">
           {{ esEdicion ? 'Actualiza los datos de la operación' : 'Registra el ingreso de mineral de un proveedor' }}
@@ -66,27 +69,37 @@
             }
           </mat-form-field>
 
-          <mat-form-field appearance="outline" class="fecha-hora-field">
-            <mat-label>Fecha y hora de Recepción</mat-label>
-            <input matInput type="datetime-local" [max]="maxFechaHoraLocal()" formControlName="fechaHoraRecepcion" />
-            @if (f.fechaHoraRecepcion.hasError('required') && f.fechaHoraRecepcion.touched) {
-            <mat-error>Obligatorio</mat-error>
-            }
-            @if (f.fechaHoraRecepcion.hasError('fechaFutura') && f.fechaHoraRecepcion.touched) {
-            <mat-error>No puede ser una fecha/hora futura</mat-error>
-            }
-            @if (!esEdicion) {
-            <mat-hint>
-              @if (horaAutomatica()) {
-              <!-- Avanza en vivo hasta registrar la recepción -->
-              } @else {
-              Hora fija —
-              <button type="button" class="fecha-hora-field__reanudar"
-                (click)="reanudarHoraAutomatica()">reanudar hora actual</button>
+          <!-- Fecha (calendario del sistema) + hora; el control guarda "YYYY-MM-DDTHH:mm". -->
+          <div class="fecha-hora-grupo">
+            <mat-form-field appearance="outline" class="fecha-hora-field">
+              <mat-label>Fecha de recepción</mat-label>
+              <input matInput [matDatepicker]="dpRecepcion" [value]="diaRecepcion" [max]="hoyRecepcion"
+                (dateChange)="cambiarDiaRecepcion($event.value)" />
+              <mat-datepicker-toggle matSuffix [for]="dpRecepcion"></mat-datepicker-toggle>
+              <mat-datepicker #dpRecepcion></mat-datepicker>
+              @if (!esEdicion) {
+              <mat-hint>
+                @if (horaAutomatica()) {
+                <!-- Avanza en vivo hasta registrar la recepción -->
+                } @else {
+                Hora fija —
+                <button type="button" class="fecha-hora-field__reanudar"
+                  (click)="reanudarHoraAutomatica()">reanudar hora actual</button>
+                }
+              </mat-hint>
               }
-            </mat-hint>
+            </mat-form-field>
+            <mat-form-field appearance="outline" class="fecha-hora-field__hora">
+              <mat-label>Hora</mat-label>
+              <input matInput type="time" class="input-fecha" [value]="horaRecepcion"
+                (change)="cambiarHoraRecepcion($any($event.target).value)" />
+            </mat-form-field>
+            @if (f.fechaHoraRecepcion.touched && f.fechaHoraRecepcion.hasError('required')) {
+            <span class="fecha-hora-grupo__error">Obligatorio</span>
+            } @else if (f.fechaHoraRecepcion.touched && f.fechaHoraRecepcion.hasError('fechaFutura')) {
+            <span class="fecha-hora-grupo__error">No puede ser una fecha/hora futura</span>
             }
-          </mat-form-field>
+          </div>
 
         </div>
 
@@ -202,6 +215,22 @@
             }
             <mat-hint>Sin registro: solo queda el nombre. El kardex se elige al procesar el recibo.</mat-hint>
           </mat-form-field>
+          @if (parecidosExterno().personas.length || parecidosExterno().actores.length) {
+          <div class="form-grid__full rm-parecidos">
+            <mat-icon>person_search</mat-icon>
+            <span>Ya hay alguien registrado con un nombre parecido. Si es la misma persona, elegilo para que la valorización vaya a su kardex:</span>
+            @for (p of parecidosExterno().personas; track p.id) {
+            <button mat-stroked-button type="button" (click)="usarPersonaParecida(p)">
+              {{ nombreProveedor(p) }}@if (p.numeroDocumento) { · CI {{ p.numeroDocumento }} }
+            </button>
+            }
+            @for (a of parecidosExterno().actores; track a.id) {
+            <button mat-stroked-button type="button" (click)="usarActorParecido(a)">
+              {{ a.nombre }} · actor
+            </button>
+            }
+          </div>
+          }
           }
           @default {
           <mat-form-field appearance="outline" class="form-grid__full">
@@ -251,6 +280,14 @@
             }
           </mat-form-field>
 
+          @if (permiteCorrelativoManual && !esEdicion) {
+          <mat-form-field appearance="outline">
+            <mat-label>Correlativo del papel (migración)</mat-label>
+            <input matInput appEntero formControlName="correlativoManual" placeholder="Vacío = el siguiente" />
+            <mat-hint>N° del papel físico, ej. 2201 → ICC-2201. Vacío = el siguiente</mat-hint>
+          </mat-form-field>
+          }
+
           <mat-form-field appearance="outline">
             <mat-label>Lugar de acopio</mat-label>
             <mat-select formControlName="lugarAcopio">
@@ -285,7 +322,7 @@
 
           <mat-form-field appearance="outline" class="form-grid__full">
             <mat-label>Observaciones</mat-label>
-            <textarea matInput rows="2" formControlName="observaciones"></textarea>
+            <textarea appMayusculas matInput rows="2" formControlName="observaciones"></textarea>
           </mat-form-field>
 
         </div>

@@ -1,0 +1,241 @@
+.todos-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.todos-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.todos-toolbar__search {
+  flex: 1 1 280px;
+  min-width: 180px;
+}
+
+.todos-toolbar__tipo {
+  flex: 0 1 200px;
+  min-width: 150px;
+}
+
+.todos-toolbar__estado {
+  flex: 0 1 110px;
+  min-width: 90px;
+}
+
+.todos-toolbar__clear {
+  color: rgb(var(--tk-ink, 0 0 0) / 0.5);
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.todos-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--mat-sys-primary) 12%, transparent);
+  color: var(--mat-sys-primary);
+
+  strong {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.todos-chip--fijo {
+  cursor: default;
+  padding: 1px 7px;
+  font-size: 10.5px;
+}
+
+.todos-chip--activo {
+  border-color: currentColor;
+}
+
+/* Mismos colores que los tipos en la bandeja de Kardex */
+.todos-chip--asociado {
+  background: color-mix(in srgb, #f9a825 18%, transparent);
+  color: var(--tk-ambar, #8a6d00);
+}
+
+.todos-chip--cliente {
+  background: color-mix(in srgb, var(--tk-teal, #00879c) 18%, transparent);
+  color: var(--tk-teal, #00879c);
+}
+
+.todos-chip--laboratorio {
+  background: color-mix(in srgb, #7b1fa2 16%, transparent);
+  color: #7b1fa2;
+}
+
+.todos-chip--inversion {
+  background: color-mix(in srgb, #00838f 16%, transparent);
+  color: #00838f;
+}
+
+.todos-chip--personal {
+  background: color-mix(in srgb, #8d6e63 18%, transparent);
+  color: #8d6e63;
+}
+
+.todos-table-wrapper {
+  min-height: 200px;
+  overflow-x: auto;
+}
+
+.todos-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 56px 24px;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.45);
+}
+
+.todos-table {
+  width: 100%;
+}
+
+/* ===== Tabla compacta (mismo criterio que recepción y contabilidad) ===== */
+.todos-table .mat-mdc-header-row {
+  background: var(--mat-sys-primary) !important;
+  height: 28px;
+}
+
+.todos-table th.mat-mdc-header-cell {
+  background: var(--mat-sys-primary) !important;
+  color: var(--mat-sys-on-primary) !important;
+  font-weight: 600 !important;
+  font-size: 10.5px;
+  letter-spacing: 0.2px;
+  padding: 2px 8px !important;
+}
+
+/* Nombre + detalle en dos renglones: 38px por fila. */
+.todos-table .mat-mdc-row {
+  height: 38px;
+}
+
+.todos-table .mat-mdc-cell {
+  padding: 2px 8px !important;
+  font-size: 11.5px;
+}
+
+.todos-accion {
+  --mdc-icon-button-state-layer-size: 28px;
+  width: 28px !important;
+  height: 28px !important;
+  padding: 2px !important;
+
+  .mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+}
+
+.todos-nombre {
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.todos-detalle {
+  font-size: 10.5px;
+  line-height: 1.2;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.55);
+}
+
+.todos-documento {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.kardex-link {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 0;
+  border: 0;
+  background: none;
+  color: var(--mat-sys-primary);
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.kardex-lista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  max-width: 220px;
+}
+
+/* Sub-kardex: solo su sufijo (-2, -3...) en una etiqueta chica junto al principal. */
+.kardex-link--sub {
+  padding: 0 5px;
+  border-radius: 8px;
+  font-weight: 500;
+  font-size: 10.5px;
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+}
+
+.kardex-link__vacio {
+  opacity: 0.65;
+  font-size: 12px;
+}
+
+.estado-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #28c76f;
+  white-space: nowrap;
+}
+
+.estado-badge__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #28c76f;
+}
+
+.estado-badge--inactivo {
+  color: var(--tk-texto-tenue, #a8aaae);
+}
+
+.estado-badge--inactivo .estado-badge__dot {
+  background: #a8aaae;
+}
+
+.row-inactivo {
+  opacity: 0.55;
+}
+
+.acciones-header,
+.acciones-cell {
+  text-align: right;
+  white-space: nowrap;
+}

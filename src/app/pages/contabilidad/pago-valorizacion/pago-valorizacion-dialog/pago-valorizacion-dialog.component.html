@@ -20,6 +20,26 @@
     Sin recibo: el respaldo es el PDF de la valorización firmado por ambas partes.
   </p>
 
+  <div class="pv-fechas">
+    <div class="pv-dia">
+      <mat-icon inline>local_shipping</mat-icon>
+      <small>Recepción</small>
+      <strong>{{ fechaFmt(p.fechaRecepcion) }}</strong>
+    </div>
+    <div class="pv-dia">
+      <mat-icon inline>calculate</mat-icon>
+      <small>Valorización</small>
+      <strong>{{ fechaFmt(p.fechaValorizacion) }}</strong>
+    </div>
+    @if (p.pagoVigente; as pago) {
+    <div class="pv-dia pv-dia--pago">
+      <mat-icon inline>event_available</mat-icon>
+      <small>Pago</small>
+      <strong>{{ fechaFmt(pago.fecha) }}</strong>
+    </div>
+    }
+  </div>
+
   <div class="pv-tiles">
     <div class="pv-tile pv-tile--destacado">
       <small>Líquido pagable</small>
@@ -33,6 +53,14 @@
       <small>Otros anticipos descontados</small>
       <strong>Bs {{ p.otrosAnticipos | number:'1.2-2' }}</strong>
     </div>
+    @if (!p.pagoVigente && p.valorizada) {
+    <div class="pv-tile pv-tile--pagar" [class.pv-tile--error]="excede()">
+      <small>A pagar (sale de caja o banco)</small>
+      <strong>Bs {{ aPagar() | number:'1.2-2' }}</strong>
+      @if (excede()) { <small class="pv-alerta">Los descuentos superan el líquido</small> }
+      @else if (filas.length + filasDescuento.length) { <small>descontado Bs {{ sumaAbonos() + sumaDescuentos() | number:'1.2-2' }}</small> }
+    </div>
+    }
   </div>
 
   @if (p.pagoVigente; as pago) {
@@ -67,9 +95,9 @@
     </div>
     }
     }
-    @for (d of pago.detalles ?? []; track d.id) {
+    @for (d of detallesEnOrden(pago.detalles ?? []); track d.id) {
     <div class="pv-linea">
-      <span>{{ etiquetaConcepto(d.concepto) }} · {{ nombreKardex(d) }} ({{ d.concepto === 'CANCELADO' ? 'DEBE' : 'HABER' }})</span>
+      <span>{{ etiquetaConcepto(d.concepto) }} · {{ nombreKardex(d) }} ({{ ladoDetalle(d, pago.detalles ?? []) }})</span>
       <span>Bs {{ num(d.monto) | number:'1.2-2' }}</span>
     </div>
     }
@@ -83,134 +111,316 @@
     La valorización todavía no está VALORIZADA: el pago se registra recién al finalizarla.
   </p>
   } @else {
-  <!-- ===== Registrar pago ===== -->
+  <!-- ===== Registrar pago: mismo orden que un recibo ===== -->
 
   @if (p.liquidoPagable < 0) {
   <p class="pv-aviso">
     <mat-icon inline>info</mat-icon>
-    El líquido es negativo: no hay nada que pagar. Los anticipos se cancelan solo hasta donde alcanzó el mineral.
+    El líquido es negativo (Bs {{ p.liquidoPagable | number:'1.2-2' }}): no hay nada que pagar. Los anticipos se
+    cancelan solo hasta donde alcanzó el mineral; los Bs {{ -p.liquidoPagable | number:'1.2-2' }} restantes quedan
+    como deuda en su kardex.
   </p>
   }
 
-  @if (p.anticipoEnKardex.length || p.anticipoSinKardex > 0) {
+  @if (p.otrosAnticiposEgresoCaja > 0) {
   <div class="pv-bloque">
-    <h3>Anticipo de la recepción</h3>
-    @for (a of p.anticipoEnKardex; track a.idKardex) {
-    <div class="pv-linea">
-      <span>Se cancela en el kardex <strong>{{ a.codigo }}</strong> · {{ a.nombre }} (HABER)</span>
-      <span>Bs {{ a.monto | number:'1.2-2' }}</span>
-    </div>
-    }
-    @if (p.anticipoSinKardex > 0) {
-    <p class="pv-nota">
-      Bs {{ p.anticipoSinKardex | number:'1.2-2' }} del anticipo no están en ningún kardex (se entregó a un externo
-      o su recibo no está procesado): no hay deuda que cancelar.
+    <h3>Otros anticipos (Bs {{ p.otrosAnticiposEgresoCaja | number:'1.2-2' }})</h3>
+    <mat-button-toggle-group [formControl]="origenOtros" class="pv-origen-otros">
+      <mat-button-toggle value="DE_PALABRA">Se dieron de palabra (salen de caja ahora)</mat-button-toggle>
+      <mat-button-toggle value="EN_KARDEX">Ya están en su kardex</mat-button-toggle>
+    </mat-button-toggle-group>
+    <p class="pv-ayuda">
+      @if (origenOtros.value === 'EN_KARDEX') {
+      Ya se cargaron antes (recibo de anticipo o migración del libro): no se registra egreso de caja ni deuda nueva;
+      la valorización solo los descuenta del kardex que elijas abajo.
+      } @else {
+      Se registra el egreso de caja en efectivo y la deuda en el kardex, y la valorización la cancela.
+      }
     </p>
-    }
   </div>
   }
 
-  @if (p.otrosAnticipos > 0) {
+  <!-- ¿Qué hizo con su líquido? Como en las valorizaciones anteriores -->
+  @if (p.montoAPagar > 0) {
   <div class="pv-bloque">
-    <h3>Otros anticipos</h3>
-    <mat-form-field appearance="outline" class="pv-full">
-      <mat-label>Kardex donde se cancelan (HABER de Bs {{ p.otrosAnticipos | number:'1.2-2' }})</mat-label>
-      <input matInput [formControl]="kardexOtros" [matAutocomplete]="autoOtros" #otrosTrigger="matAutocompleteTrigger"
-        (focus)="otrosTrigger.openPanel()" placeholder="Buscar por código o nombre" />
-      <mat-autocomplete #autoOtros="matAutocomplete" [displayWith]="displayKardex">
-        @for (o of opcionesKardex(kardexOtros); track o.idKardex) {
-        <mat-option [value]="o">{{ o.label }}</mat-option>
-        } @empty {
-        <mat-option disabled>Sin coincidencias</mat-option>
-        }
-      </mat-autocomplete>
-      @if (kardexOtros.invalid && kardexOtros.touched) {
-      <mat-error>Elige el kardex de la lista</mat-error>
-      }
-    </mat-form-field>
-  </div>
-  }
+    <h3>¿Qué hizo con su líquido pagable?</h3>
+    <mat-button-toggle-group [formControl]="destinoLiquido" class="pv-origen-otros">
+      <mat-button-toggle value="PAGADO">Se le pagó todo</mat-button-toggle>
+      <mat-button-toggle value="DEUDA">Todo a pago de su deuda</mat-button-toggle>
+      <mat-button-toggle value="PARTE">Una parte a su deuda</mat-button-toggle>
+    </mat-button-toggle-group>
 
-  <div class="pv-bloque">
-    <div class="pv-bloque__head">
-      <h3>Dejar a kardex (opcional)</h3>
-      <button mat-stroked-button type="button" (click)="agregarAbono()" [disabled]="p.montoAPagar <= 0">
-        <mat-icon>add</mat-icon> Agregar
-      </button>
-    </div>
-    @if (filas.length === 0) {
-    <p class="pv-nota">Sin reparto: todo el líquido se paga. En el kardex queda la valorización (HABER) y lo cancelado (DEBE), sin cambiar el saldo.</p>
-    }
-    @for (fila of filas; track fila; let i = $index) {
-    <div class="pv-fila" [formGroup]="fila">
-      <mat-form-field appearance="outline" class="pv-fila__kardex">
-        <mat-label>Kardex abierto</mat-label>
-        <input matInput formControlName="kardex" [matAutocomplete]="autoAbono" #abonoTrigger="matAutocompleteTrigger"
-          (focus)="abonoTrigger.openPanel()" placeholder="Buscar por código o nombre" />
-        <mat-autocomplete #autoAbono="matAutocomplete" [displayWith]="displayKardex">
-          @for (o of opcionesKardex(fila.get('kardex')); track o.idKardex) {
-          <mat-option [value]="o">{{ o.label }}</mat-option>
-          } @empty {
-          <mat-option disabled>Sin coincidencias</mat-option>
-          }
-        </mat-autocomplete>
-        @if (fila.get('kardex')?.invalid && fila.get('kardex')?.touched) {
-        <mat-error>Elige el kardex de la lista</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline" class="pv-fila__monto">
-        <mat-label>Monto (Bs)</mat-label>
-        <input matInput appMonto="2" formControlName="monto" />
-        @if (fila.get('monto')?.hasError('required') && fila.get('monto')?.touched) {
-        <mat-error>Obligatorio</mat-error>
-        } @else if (fila.get('monto')?.hasError('pattern') && fila.get('monto')?.touched) {
-        <mat-error>Máx. 2 decimales</mat-error>
-        } @else if (fila.get('monto')?.hasError('min') && fila.get('monto')?.touched) {
-        <mat-error>Mayor a 0</mat-error>
-        }
-      </mat-form-field>
-
-      <button mat-icon-button type="button" color="warn" matTooltip="Quitar" (click)="quitarAbono(i)">
-        <mat-icon>delete_outline</mat-icon>
-      </button>
-    </div>
-    }
-
-    <div class="pv-total">
-      @if (filas.length > 0) {
-      <div class="pv-linea">
-        <span>Queda en kardex (HABER)</span>
-        <span>Bs {{ sumaAbonos() | number:'1.2-2' }}</span>
-      </div>
-      }
-      <div class="pv-linea pv-linea--fuerte" [class.pv-linea--error]="excede()">
-        <span>A pagar (sale de caja o banco)</span>
-        <strong>Bs {{ aPagar() | number:'1.2-2' }}</strong>
-      </div>
+    @if (destinoLiquido.value === 'PARTE') {
+    <mat-form-field appearance="outline" class="pv-full pv-deuda">
+      <mat-label>Deja a pago de su deuda (Bs)</mat-label>
+      <input matInput appMonto="2" [formControl]="montoDeuda" />
       @if (excede()) {
-      <p class="pv-alerta">Lo que se deja a kardex supera el líquido pagable</p>
-      }
-    </div>
-  </div>
-
-  <div class="pv-bloque">
-    <h3>Datos del pago</h3>
-    <mat-form-field appearance="outline" class="pv-fecha">
-      <mat-label>Fecha</mat-label>
-      <input matInput [matDatepicker]="picker" [max]="hoy" [formControl]="fecha" />
-      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
-      <mat-datepicker #picker></mat-datepicker>
-      @if (fecha.hasError('matDatepickerMax') && fecha.touched) {
-      <mat-error>No puede ser una fecha futura</mat-error>
-      } @else if (fecha.invalid && fecha.touched) {
-      <mat-error>Obligatorio (dd/mm/aaaa)</mat-error>
+      <mat-hint class="pv-alerta">Supera el líquido pagable</mat-hint>
+      } @else {
+      <mat-hint>El resto se le paga (sale de caja o banco)</mat-hint>
       }
     </mat-form-field>
+    }
+
+    @if (destinoLiquido.value !== 'PAGADO') {
+    <div class="pv-linea">
+      <span>A pago de su deuda (solo kardex, sin caja)</span>
+      <strong>Bs {{ aDeuda() | number:'1.2-2' }}</strong>
+    </div>
+    <div class="pv-linea">
+      <span>Se le pagó (sale de caja o banco)</span>
+      <strong>Bs {{ (aPagar() > 0 ? aPagar() : 0) | number:'1.2-2' }}</strong>
+    </div>
+    @if (tipoKardex.value === 'NINGUNO') {
+    <p class="pv-alerta">Para dejarlo a pago de su deuda elige su kardex abajo (no "Ninguno").</p>
+    } @else {
+    <p class="pv-ayuda">Queda en el kardex de la valorización que elijas abajo: el HABER baja su deuda, sin salir de caja.</p>
+    }
+    }
+  </div>
+  }
+
+  <!-- 1. Datos del pago: mismo orden que el recibo -->
+  <div class="pv-bloque">
+    <h3>Datos del pago (sale de caja o banco)</h3>
+    <app-datos-pago-fields [form]="pago" [esEgreso]="true" [filaCompleta]="true"
+      [montoTotal]="aPagar() > 0 ? aPagar() : null">
+
+      <!-- Fila 1: Fecha · Forma de pago · Monto -->
+      <mat-form-field dpFecha appearance="outline">
+        <mat-label>Fecha</mat-label>
+        <input matInput [matDatepicker]="picker" [max]="hoy" [formControl]="fecha" />
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+        @if (fecha.hasError('matDatepickerMax') && fecha.touched) {
+        <mat-error>No puede ser una fecha futura</mat-error>
+        } @else if (fecha.invalid && fecha.touched) {
+        <mat-error>Obligatorio (dd/mm/aaaa)</mat-error>
+        }
+      </mat-form-field>
+      <mat-form-field dpMonto appearance="outline">
+        <mat-label>Monto total (Bs)</mat-label>
+        <input matInput class="pv-monto" [value]="aPagar() | number:'1.2-2'" readonly tabindex="-1" />
+        <mat-icon matSuffix class="pv-candado" matTooltip="Lo calcula la valorización: líquido pagable − descuentos">lock</mat-icon>
+      </mat-form-field>
+
+      <!-- Fila 4: Concepto (prellenado, editable) -->
+      <mat-form-field dpConcepto appearance="outline">
+        <mat-label>Concepto</mat-label>
+        <input matInput appMayusculas [formControl]="concepto" maxlength="255" />
+        <mat-hint>Se puede editar o agregar texto; va en la caja de flujo o la libreta</mat-hint>
+        @if (concepto.invalid && concepto.touched) {
+        <mat-error>Obligatorio</mat-error>
+        }
+      </mat-form-field>
+
+      <!-- Filas 6 y 7: Entregué fondos a · kardex -->
+      <div dpContraparte>
+        <mat-form-field appearance="outline" class="pv-full">
+          <mat-label>Entregué fondos a</mat-label>
+          <input matInput [formControl]="entregaFondosA" maxlength="255" placeholder="Ej: MARTHA MARCA RAMOS" />
+          <mat-hint>Nombre tal cual de quien recibió la plata (texto libre). Con kardex y sin nombre, va el titular</mat-hint>
+        </mat-form-field>
+
+        <div class="pv-contraparte">
+          <span class="pv-contraparte__label">A cuenta del kardex de</span>
+          <app-kardex-buscador [opciones]="opcionesBuscador()" (elegido)="alElegirDelBuscador($event)" />
+          <mat-button-toggle-group [formControl]="tipoKardex" class="pv-contraparte__tipo">
+            <mat-button-toggle value="PERSONAL">Persona CI</mat-button-toggle>
+            <mat-button-toggle value="ACTOR">Actor productivo</mat-button-toggle>
+            <mat-button-toggle value="CLIENTE">Cliente</mat-button-toggle>
+            <mat-button-toggle value="NINGUNO">Ninguno (sin kardex)</mat-button-toggle>
+          </mat-button-toggle-group>
+          @if (proveedorSinKardex(); as nombre) {
+          <p class="pv-contraparte__aviso">
+            <mat-icon inline>info</mat-icon>
+            <strong>{{ nombre }}</strong> no tiene kardex abierto: el pago sale sin kardex. Si va a cuenta de otro kardex
+            (el de quien entregó, un actor…), elige el tipo y búscalo.
+          </p>
+          }
+
+          @if (tipoKardex.value !== 'NINGUNO') {
+          <mat-form-field appearance="outline" class="pv-full">
+            <mat-label>{{ etiquetaTipoKardex() }}</mat-label>
+            <input matInput [formControl]="kardexValorizacion" [matAutocomplete]="autoValorizacion"
+              #valTrigger="matAutocompleteTrigger" (focus)="valTrigger.openPanel()"
+              placeholder="Buscar por código o nombre" />
+            <mat-autocomplete #autoValorizacion="matAutocomplete" [displayWith]="displayKardex">
+              @for (o of opcionesKardexValorizacion(); track o.idKardex) {
+              <mat-option [value]="o">{{ o.label }}</mat-option>
+              } @empty {
+              <mat-option disabled>Sin kardex abiertos de este tipo</mat-option>
+              }
+            </mat-autocomplete>
+            <mat-hint>Ahí quedan la valorización y lo pagado (el saldo no cambia). Vacío = lo elige el sistema.</mat-hint>
+            @if (kardexValorizacion.invalid && kardexValorizacion.touched) {
+            <mat-error>Elige el kardex de la lista</mat-error>
+            }
+          </mat-form-field>
+          }
+
+          @for (a of p.anticipoEnKardex; track a.idKardex) {
+          <div class="pv-linea pv-linea--info">
+            <span>El anticipo de la recepción se cancela en <strong>{{ a.codigo }}</strong> · {{ a.nombre }}</span>
+            <span>Bs {{ a.monto | number:'1.2-2' }}</span>
+          </div>
+          }
+          @if (p.anticipoSinKardex > 0) {
+          <p class="pv-nota">
+            Bs {{ p.anticipoSinKardex | number:'1.2-2' }} del anticipo no están en ningún kardex: no hay deuda que cancelar.
+          </p>
+          }
+        </div>
+      </div>
+    </app-datos-pago-fields>
     @if (aPagar() <= 0) {
     <p class="pv-nota">No sale dinero: no hace falta forma de pago, solo quién autorizó.</p>
     }
-    <app-datos-pago-fields [form]="pago" [esEgreso]="true" [montoTotal]="aPagar() > 0 ? aPagar() : null" />
+  </div>
+
+  <!-- 1b. Reconocimiento de transporte: se paga aparte (efectivo o banco) -->
+  @if (conTransporte) {
+  <div class="pv-bloque">
+    <h3>Reconocimiento de transporte (se paga aparte)</h3>
+    <div class="pv-transporte">
+      <mat-form-field appearance="outline">
+        <mat-label>Monto del transporte (Bs)</mat-label>
+        <input matInput appMonto="2" [formControl]="transporteMonto" />
+        @if (transporteMonto.invalid && transporteMonto.touched) {
+        <mat-error>Monto no válido</mat-error>
+        } @else {
+        <mat-hint>De la valorización: {{ prep()?.transporte | number:'1.2-2' }}</mat-hint>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Forma de pago del transporte</mat-label>
+        <mat-select [formControl]="transporteFormaPago">
+          @for (fp of tpFormasPago(); track fp.id) {
+          <mat-option [value]="fp.id">{{ fp.nombre }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      @if (transporteEsBanco) {
+      <mat-form-field appearance="outline">
+        <mat-label>Cuenta bancaria</mat-label>
+        <mat-select [formControl]="transporteCuenta">
+          @for (c of tpCuentas(); track c.id) {
+          <mat-option [value]="c.id">{{ c.texto }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+      }
+      <mat-form-field appearance="outline">
+        <mat-label>{{ transporteEsBanco ? 'N° de comprobante del banco' : 'N° de comprobante (opcional)' }}</mat-label>
+        <input matInput appMayusculas [formControl]="transporteComprobante" maxlength="30" />
+        <mat-hint>{{ transporteEsBanco ? 'El N° del QR o la transferencia' : 'Vacío = ' + (prep()?.codigoOperacion ?? 'el código de la valorización') }}</mat-hint>
+      </mat-form-field>
+    </div>
+    <p class="pv-nota">
+      En su kardex va como "Reconocimiento de transporte" (DEBE = HABER) y sale aparte de caja o banco. Si corriges el monto, la valorización se actualiza.
+      Total que sale: {{ (aPagar() > 0 ? aPagar() : 0) + transporteValor | number:'1.2-2' }} Bs
+      (líquido {{ (aPagar() > 0 ? aPagar() : 0) | number:'1.2-2' }} + transporte {{ transporteValor | number:'1.2-2' }}).
+    </p>
+  </div>
+  }
+
+  <!-- 2. Descuentos (casi nunca se usan): plegados -->
+  <div class="pv-bloque pv-bloque--opcional">
+    <button mat-button type="button" class="pv-plegable" (click)="verDescuentos.set(!verDescuentos())"
+      [disabled]="p.montoAPagar <= 0">
+      <mat-icon>{{ verDescuentos() ? 'expand_less' : 'expand_more' }}</mat-icon>
+      Descontar algo del pago (opcional)
+      @if (filas.length + filasDescuento.length) {
+      <span class="pv-contador">{{ filas.length + filasDescuento.length }}</span>
+      }
+    </button>
+
+    @if (verDescuentos()) {
+    <div class="pv-sub">
+      <div class="pv-bloque__head">
+        <h4>Dejar a un kardex</h4>
+        <button mat-stroked-button type="button" (click)="agregarAbono()">
+          <mat-icon>add</mat-icon> Agregar
+        </button>
+      </div>
+      <p class="pv-nota">Ej.: el proveedor deja parte de su líquido para cancelar una deuda o a nombre de otra persona.</p>
+      @for (fila of filas; track fila; let i = $index) {
+      <div class="pv-fila" [formGroup]="fila">
+        <mat-form-field appearance="outline" class="pv-fila__kardex">
+          <mat-label>Kardex abierto</mat-label>
+          <input matInput formControlName="kardex" [matAutocomplete]="autoAbono" #abonoTrigger="matAutocompleteTrigger"
+            (focus)="abonoTrigger.openPanel()" placeholder="Buscar por código o nombre" />
+          <mat-autocomplete #autoAbono="matAutocomplete" [displayWith]="displayKardex">
+            @for (o of opcionesKardex(fila.get('kardex')); track o.idKardex) {
+            <mat-option [value]="o">{{ o.label }}</mat-option>
+            } @empty {
+            <mat-option disabled>Sin coincidencias</mat-option>
+            }
+          </mat-autocomplete>
+          @if (fila.get('kardex')?.invalid && fila.get('kardex')?.touched) {
+          <mat-error>Elige el kardex de la lista</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="pv-fila__monto">
+          <mat-label>Monto (Bs)</mat-label>
+          <input matInput appMonto="2" formControlName="monto" />
+          @if (fila.get('monto')?.invalid && fila.get('monto')?.touched) {
+          <mat-error>Mayor a 0, máx. 2 decimales</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="pv-fila__nro">
+          <mat-label>N° comprobante</mat-label>
+          <input appMayusculas matInput formControlName="nroComprobante" maxlength="30" placeholder="REC:R-0030" />
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="pv-fila__detalle">
+          <mat-label>Detalle (opcional)</mat-label>
+          <input appMayusculas matInput formControlName="detalle" maxlength="255" autocomplete="off"
+            [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger" (focus)="trgConcepto.openPanel()" />
+          <app-concepto-autocomplete #sugConcepto [control]="$any(fila.get('detalle'))" />
+        </mat-form-field>
+        <button mat-icon-button type="button" color="warn" matTooltip="Quitar" (click)="quitarAbono(i)">
+          <mat-icon>delete_outline</mat-icon>
+        </button>
+      </div>
+      }
+
+      <div class="pv-bloque__head">
+        <h4>Descuento con comprobante (sin otro kardex)</h4>
+        <button mat-stroked-button type="button" (click)="agregarDescuento()">
+          <mat-icon>add</mat-icon> Agregar
+        </button>
+      </div>
+      <p class="pv-nota">Ej.: "INGRESO POR DEUDA" con REC:R-0030. No sale de caja: queda en el kardex de la valorización.</p>
+      @for (fila of filasDescuento; track fila; let i = $index) {
+      <div class="pv-fila" [formGroup]="fila">
+        <mat-form-field appearance="outline" class="pv-fila__detalle">
+          <mat-label>Detalle</mat-label>
+          <input appMayusculas matInput formControlName="detalle" maxlength="255" placeholder="INGRESO POR DEUDA" autocomplete="off"
+            [matAutocomplete]="sugConcepto2.panel" #trgConcepto2="matAutocompleteTrigger" (focus)="trgConcepto2.openPanel()" />
+          <app-concepto-autocomplete #sugConcepto2 [control]="$any(fila.get('detalle'))" />
+          @if (fila.get('detalle')?.invalid && fila.get('detalle')?.touched) {
+          <mat-error>Obligatorio</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="pv-fila__monto">
+          <mat-label>Monto (Bs)</mat-label>
+          <input matInput appMonto="2" formControlName="monto" />
+          @if (fila.get('monto')?.invalid && fila.get('monto')?.touched) {
+          <mat-error>Mayor a 0, máx. 2 decimales</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline" class="pv-fila__nro">
+          <mat-label>N° comprobante</mat-label>
+          <input appMayusculas matInput formControlName="nroComprobante" maxlength="30" placeholder="REC:R-0030" />
+        </mat-form-field>
+        <app-plan-cuentas-field class="pv-fila__cuenta" [control]="cuentaDe(fila)" [opciones]="cuentasPlan()" />
+        <button mat-icon-button type="button" color="warn" matTooltip="Quitar" (click)="quitarDescuento(i)">
+          <mat-icon>delete_outline</mat-icon>
+        </button>
+      </div>
+      }
+    </div>
+    }
   </div>
   }
   }
@@ -220,6 +430,12 @@
   <button mat-stroked-button (click)="cerrar()" [disabled]="guardando()">Cerrar</button>
   @if (prep(); as p) {
   @if (p.pagoVigente; as pago) {
+  @if (pago.idKardexTitular) {
+  <button mat-stroked-button (click)="cambiarKardex(pago)" [disabled]="guardando()"
+    matTooltip="Se cargó al kardex equivocado: pasar el pago a otro kardex sin anularlo">
+    <mat-icon>swap_horiz</mat-icon> Cambiar kardex
+  </button>
+  }
   <button mat-flat-button color="warn" (click)="anular(pago)" [disabled]="guardando()">
     <mat-icon>block</mat-icon> Anular pago
   </button>

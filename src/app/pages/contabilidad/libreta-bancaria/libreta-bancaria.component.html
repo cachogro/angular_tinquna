@@ -205,8 +205,34 @@
         <p>Sin movimientos para el filtro seleccionado.</p>
       </div>
       } @else {
+      <div class="lb-buscador">
+        <mat-form-field appearance="outline" class="lb-buscador__campo" subscriptSizing="dynamic">
+          <mat-icon matPrefix>search</mat-icon>
+          <mat-label>Buscar en la libreta</mat-label>
+          <input matInput [ngModel]="busqueda()" (ngModelChange)="busqueda.set($event)"
+            placeholder="N° de transacción, cheque, recibo, kardex, persona, monto..." />
+          @if (busqueda()) {
+          <button mat-icon-button matSuffix (click)="busqueda.set('')" matTooltip="Limpiar búsqueda">
+            <mat-icon>close</mat-icon>
+          </button>
+          }
+        </mat-form-field>
+        @if (busqueda()) {
+        <span class="lb-buscador__conteo">
+          {{ movimientosFiltrados().length }} de {{ movimientos().length }} ·
+          entró (haber) <b>{{ totalesFiltrados().haber | number:'1.2-2' }}</b> ·
+          salió (debe) <b>{{ totalesFiltrados().debe | number:'1.2-2' }}</b>
+        </span>
+        }
+      </div>
+      @if (movimientosFiltrados().length === 0) {
+      <div class="lb-empty">
+        <mat-icon>search_off</mat-icon>
+        <p>Ningún movimiento coincide con “{{ busqueda() }}”.</p>
+      </div>
+      } @else {
       <div class="lb-tabla-scroll">
-        <table mat-table [dataSource]="movimientos()" class="lb-tabla mat-elevation-z1">
+        <table mat-table [dataSource]="movimientosFiltrados()" class="lb-tabla mat-elevation-z1">
 
           <ng-container matColumnDef="fecha">
             <th mat-header-cell *matHeaderCellDef class="col-fecha">Fecha</th>
@@ -233,12 +259,22 @@
               <mat-icon class="lb-traspaso-ico" matTooltip="Generado desde un traspaso">sync_alt</mat-icon>
               }
               {{ m.nombresApellidos || '—' }}
+              @if (kardexDestino(m); as destino) {
+              <span class="lb-kardex-destino" matTooltip="Kardex al que fue dirigido"> - {{ destino }}</span>
+              } @else if (kardexReferencia(m); as referencia) {
+              <span class="kardex-referencia" matTooltip="Kardex de la persona a cuyo nombre se registró (este movimiento no pasó por su kardex)"> - {{ referencia }}</span>
+              }
             </td>
           </ng-container>
 
           <ng-container matColumnDef="concepto">
             <th mat-header-cell *matHeaderCellDef>Concepto</th>
-            <td mat-cell *matCellDef="let m">{{ m.concepto }}</td>
+            <td mat-cell *matCellDef="let m">
+              {{ m.concepto }}
+              @if (m.activo === false) {
+              <div class="anulacion-info"><mat-icon>block</mat-icon>{{ m | anulacion }}</div>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="planCuentas">
@@ -283,21 +319,29 @@
               </button>
               @if (editarPlanCuentas && m.activo !== false) {
               <!-- Migración: corregir cuenta del medio y contrapartida -->
-              <button mat-icon-button matTooltip="Cuentas contables (medio y contrapartida)" (click)="editarCuentasContables(m)">
+              <button mat-icon-button matTooltip="Plan de cuentas (medio y contrapartida)" (click)="editarCuentasContables(m)">
                 <mat-icon>account_tree</mat-icon>
               </button>
               }
               @if (m.activo === false) {
-              <mat-icon class="lb-lock" matTooltip="Movimiento desactivado">block</mat-icon>
+              <mat-icon class="lb-lock" [matTooltip]="m | anulacion">block</mat-icon>
               } @else if (!movimientoEditable(m)) {
               <mat-icon class="lb-lock" matTooltip="Período cerrado">lock</mat-icon>
               } @else if (m.origen) {
+              @if (m.origen.tipo === 'PAGO_VALORIZACION') {
+              <button mat-icon-button matTooltip="Cambiar fecha del pago de valorización" (click)="cambiarFechaPago(m)">
+                <mat-icon>event</mat-icon>
+              </button>
+              }
               <!-- Lo generó otro documento: se anula o corrige desde ahí. -->
               <mat-icon class="lb-lock"
                 [matTooltip]="m.origen.etiqueta + ': se anula o corrige desde su documento de origen'">link</mat-icon>
               } @else {
               <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarMovimiento(m)">
                 <mat-icon>edit</mat-icon>
+              </button>
+              <button mat-icon-button matTooltip="Cambiar de cuenta bancaria" (click)="cambiarCuenta(m)">
+                <mat-icon>swap_horiz</mat-icon>
               </button>
               <button mat-icon-button color="warn" matTooltip="Desactivar" (click)="desactivarMovimiento(m)">
                 <mat-icon>block</mat-icon>
@@ -315,6 +359,7 @@
           <tr mat-row *matRowDef="let m; columns: columnas" [class.lb-row-inactiva]="m.activo === false"></tr>
         </table>
       </div>
+      }
       }
     </div>
 

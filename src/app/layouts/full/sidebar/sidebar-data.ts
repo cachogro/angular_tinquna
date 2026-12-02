@@ -12,6 +12,12 @@ export const navItems: NavItem[] = [
     route: '/dashboard',
   },
   {
+    // Cualquier usuario: su agenda y lo que le programaron.
+    displayName: 'Mi agenda',
+    iconName: 'solar:calendar-line-duotone',
+    route: '/agenda',
+  },
+  {
     navCap: 'Comercio Interno',
     permisos: PERMISOS_MODULO.comercioInterno,
     divider: true,
@@ -29,16 +35,42 @@ export const navItems: NavItem[] = [
     permisos: [PERMISO.VALORIZACION],
   },
   {
+    // Lotes anteriores al sistema: solo su líquido pagable. Registra en
+    // kardex y caja (back de contabilidad), por eso pide el permiso de Kardex.
+    displayName: 'Valorizaciones Anteriores',
+    iconName: 'solar:history-line-duotone',
+    route: '/ui-components/valorizaciones-anteriores',
+    permisos: [PERMISO.KARDEX],
+  },
+  {
+    // Promedio (por codificación) -> Lote (uno o varios promedios) -> Venta.
     displayName: 'Promedios',
     iconName: 'solar:calculator-line-duotone',
     route: '/ui-components/promedios',
-    permisos: [PERMISO.PROMEDIOS],
-  },
-  {
-    displayName: 'Ventas de Lote',
-    iconName: 'solar:cart-large-2-line-duotone',
-    route: '/ui-components/ventas-lote',
-    permisos: [PERMISO.VENTAS_LOTE],
+    permisos: [PERMISO.PROMEDIOS, PERMISO.VENTAS_LOTE],
+    children: [
+      {
+        displayName: 'Promedios',
+        subItemIcon: true,
+        iconName: 'solar:calculator-minimalistic-line-duotone',
+        route: '/ui-components/promedios',
+        permisos: [PERMISO.PROMEDIOS],
+      },
+      {
+        displayName: 'Lotes',
+        subItemIcon: true,
+        iconName: 'solar:box-line-duotone',
+        route: '/ui-components/lotes',
+        permisos: [PERMISO.PROMEDIOS],
+      },
+      {
+        displayName: 'Venta de Lotes',
+        subItemIcon: true,
+        iconName: 'solar:cart-large-2-line-duotone',
+        route: '/ui-components/ventas-lote',
+        permisos: [PERMISO.VENTAS_LOTE],
+      },
+    ],
   },
   {
     displayName: 'Reportes',
@@ -72,6 +104,12 @@ export const navItems: NavItem[] = [
     divider: true,
   },
   {
+    displayName: 'Revisión contable',
+    iconName: 'solar:checklist-minimalistic-line-duotone',
+    route: '/contabilidad/revision-contable',
+    permisos: [PERMISO.REVISION_CONTABLE],
+  },
+  {
     displayName: 'Recibos',
     iconName: 'solar:bill-list-line-duotone',
     route: '/contabilidad/recibos',
@@ -95,12 +133,7 @@ export const navItems: NavItem[] = [
     route: '/contabilidad/libreta-bancaria',
     permisos: [PERMISO.LIBRETA_BANCARIA],
   },
-  {
-    displayName: 'Kardex',
-    iconName: 'solar:clipboard-text-line-duotone',
-    route: '/contabilidad/kardex',
-    permisos: [PERMISO.KARDEX],
-  },
+
   {
     displayName: 'Caja de Flujo',
     iconName: 'solar:safe-square-line-duotone',
@@ -112,6 +145,12 @@ export const navItems: NavItem[] = [
     iconName: 'solar:bill-check-line-duotone',
     route: '/contabilidad/personal-pagos',
     permisos: [PERMISO.BOLETAS_PAGO, PERMISO.PRESTAMOS],
+  },
+  {
+    displayName: 'Kardex',
+    iconName: 'solar:clipboard-text-line-duotone',
+    route: '/contabilidad/kardex',
+    permisos: [PERMISO.KARDEX],
   },
 
   {

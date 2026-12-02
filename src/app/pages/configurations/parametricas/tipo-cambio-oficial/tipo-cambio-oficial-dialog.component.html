@@ -1,0 +1,116 @@
+<div class="blue_theme tema-configuracion">
+  <app-parametrica-dialog-shell [titulo]="'Tipo de cambio oficial (BCB)'">
+
+    <p class="subtitulo">Bolivianos por dólar (TCO) publicados por el BCB, con su vigencia.</p>
+
+    <!-- ==================== VIGENTE HOY + TRAER DEL BCB ==================== -->
+    <div class="cabecera">
+      <div class="vigente" [class.vigente--falta]="!vigente?.alDia">
+        <span class="etiqueta">Vigente hoy</span>
+        <ng-container *ngIf="vigente?.alDia; else faltaHoy">
+          <strong>{{ num(vigente!.valorBolivianos, 4) }}</strong>
+          <small>rige {{ vigencia(vigente!) }}</small>
+        </ng-container>
+        <ng-template #faltaHoy>
+          <strong>—</strong>
+          <small>
+            <mat-icon class="icono-aviso">warning</mat-icon>
+            {{ vigente
+              ? 'Falta registrar el de hoy: el último (' + num(vigente.valorBolivianos) + ') rigió hasta el ' + fechaFmt(vigente.fechaVigenciaFinal) + '.'
+              : 'No hay tipos de cambio registrados.' }}
+          </small>
+        </ng-template>
+      </div>
+
+      <button mat-stroked-button color="primary" type="button" (click)="traerDelBcb()" [disabled]="trayendo"
+        matTooltip="Lee el último tipo de cambio publicado en la página del BCB y llena el formulario">
+        <mat-spinner *ngIf="trayendo" diameter="18" class="spinner"></mat-spinner>
+        <mat-icon *ngIf="!trayendo">cloud_download</mat-icon>
+        Traer del BCB
+      </button>
+    </div>
+
+    <!-- ==================== FORMULARIO ==================== -->
+    <form [formGroup]="form" (ngSubmit)="guardar()" class="tc-form">
+      <mat-form-field appearance="outline">
+        <mat-label>Bs por USD</mat-label>
+        <input matInput type="number" step="0.0001" formControlName="valorBolivianos" class="input-numero" />
+        <mat-error>Tipo de cambio obligatorio (mayor a cero)</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Vigente desde</mat-label>
+        <input matInput class="input-fecha" [matDatepicker]="pickerDesde" formControlName="fechaVigenciaInicial" />
+        <mat-datepicker-toggle matSuffix [for]="pickerDesde"></mat-datepicker-toggle>
+        <mat-datepicker #pickerDesde></mat-datepicker>
+        <mat-error>Obligatoria</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Hasta</mat-label>
+        <input matInput class="input-fecha" [matDatepicker]="pickerHasta" formControlName="fechaVigenciaFinal"
+          [min]="form.value.fechaVigenciaInicial" />
+        <mat-datepicker-toggle matSuffix [for]="pickerHasta"></mat-datepicker-toggle>
+        <mat-datepicker #pickerHasta></mat-datepicker>
+        <mat-hint>Corte viernes: rige sábado a lunes</mat-hint>
+        <mat-error>Obligatoria</mat-error>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha de corte (opcional)</mat-label>
+        <input matInput class="input-fecha" [matDatepicker]="pickerCorte" formControlName="fechaCorte" />
+        <mat-datepicker-toggle matSuffix [for]="pickerCorte"></mat-datepicker-toggle>
+        <mat-datepicker #pickerCorte></mat-datepicker>
+      </mat-form-field>
+    </form>
+
+    <!-- ==================== BOTONES ==================== -->
+    <div class="acciones">
+      <button mat-stroked-button type="button" (click)="limpiar()" [disabled]="guardando">Limpiar</button>
+      <button mat-flat-button color="primary" type="button" (click)="guardar()" [disabled]="guardando">Guardar</button>
+    </div>
+
+    <!-- ==================== TABLA ==================== -->
+    <mat-card class="tabla-card">
+      <mat-card-title>Tipos de cambio registrados ({{ lista.length }})</mat-card-title>
+      <mat-card-content>
+        <div class="tabla-scroll">
+          <table mat-table [dataSource]="lista" class="tabla mat-elevation-z1">
+
+            <ng-container matColumnDef="vigencia">
+              <th mat-header-cell *matHeaderCellDef>Vigencia</th>
+              <td mat-cell *matCellDef="let row">{{ vigencia(row) }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="corte">
+              <th mat-header-cell *matHeaderCellDef>Corte</th>
+              <td mat-cell *matCellDef="let row">{{ fechaFmt(row.fechaCorte) }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="valor">
+              <th mat-header-cell *matHeaderCellDef class="derecha">Bs por USD</th>
+              <td mat-cell *matCellDef="let row" class="derecha"><strong>{{ num(row.valorBolivianos, 4) }}</strong></td>
+            </ng-container>
+
+            <ng-container matColumnDef="acciones">
+              <th mat-header-cell *matHeaderCellDef>Acciones</th>
+              <td mat-cell *matCellDef="let row">
+                <button mat-icon-button color="primary" matTooltip="Corregir" (click)="editar(row)">
+                  <mat-icon>edit</mat-icon>
+                </button>
+                <button *ngIf="puedeEliminar" mat-icon-button color="warn" matTooltip="Eliminar" (click)="eliminar(row)">
+                  <mat-icon>delete</mat-icon>
+                </button>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="columnas; sticky: true"></tr>
+            <tr mat-row *matRowDef="let row; columns: columnas"></tr>
+          </table>
+        </div>
+
+        <p *ngIf="!cargando && lista.length === 0" class="sin-datos">No hay tipos de cambio registrados.</p>
+      </mat-card-content>
+    </mat-card>
+  </app-parametrica-dialog-shell>
+</div>

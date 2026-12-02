@@ -30,6 +30,10 @@ import {
   FiltrosCotizacion,
   FormaPago,
   LugarAcopio,
+  TipoCambioOficial,
+  TipoCambioOficialVigente,
+  TipoCambioBcb,
+  GuardarTipoCambioOficialRequest,
   GuardarActorProductivoMineroRequest,
   GuardarCajaRequest,
   GuardarClienteRequest,
@@ -994,5 +998,39 @@ export class ParametricasService {
         },
         error: () => this.cargandoCodificacionesLote.set(false),
       });
+  }
+
+  // ==========================================================
+  // TIPO DE CAMBIO OFICIAL (TCO) DEL BCB
+  // ==========================================================
+
+  private readonly tipoCambioOficialUrl = `${this.baseUrl}/tipo-cambio-oficial`;
+
+  /** Activos, del más reciente al más antiguo (opcional: rango de vigencia). */
+  listarTiposCambioOficial(desde?: string, hasta?: string): Observable<TipoCambioOficial[]> {
+    let params = new HttpParams();
+    if (desde) params = params.set('desde', desde);
+    if (hasta) params = params.set('hasta', hasta);
+    return this.http.get<TipoCambioOficial[]>(this.tipoCambioOficialUrl, { params });
+  }
+
+  /** El que rige la fecha (hoy si no se envía); null si no hay ninguno anterior. */
+  tipoCambioOficialVigente(fecha?: string): Observable<TipoCambioOficialVigente | null> {
+    const params = fecha ? new HttpParams().set('fecha', fecha) : undefined;
+    return this.http.get<TipoCambioOficialVigente | null>(`${this.tipoCambioOficialUrl}/vigente`, { params });
+  }
+
+  /** Lee el último publicado en la página del BCB (no guarda). */
+  traerTipoCambioBcb(): Observable<TipoCambioBcb> {
+    return this.http.get<TipoCambioBcb>(`${this.tipoCambioOficialUrl}/bcb`);
+  }
+
+  /** Registra o corrige (mismo "vigente desde") un tipo de cambio. */
+  guardarTipoCambioOficial(data: GuardarTipoCambioOficialRequest): Observable<TipoCambioOficial> {
+    return this.http.post<TipoCambioOficial>(this.tipoCambioOficialUrl, data);
+  }
+
+  eliminarTipoCambioOficial(id: number): Observable<{ mensaje: string }> {
+    return this.http.delete<{ mensaje: string }>(`${this.tipoCambioOficialUrl}/${id}`);
   }
 }

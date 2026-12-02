@@ -42,7 +42,7 @@
       <p>No se encontraron clientes con estos filtros</p>
     </div>
     } @else {
-    <table mat-table [dataSource]="clientes()" class="clientes-comp-table">
+    <table mat-table [dataSource]="clientes()" class="clientes-comp-table tabla-compacta">
 
       <ng-container matColumnDef="cliente">
         <th mat-header-cell *matHeaderCellDef>Cliente</th>
@@ -56,6 +56,13 @@
             <mat-icon inline>call</mat-icon> {{ row.telefono }}
           </div>
           }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="kardex">
+        <th mat-header-cell *matHeaderCellDef>Kardex</th>
+        <td mat-cell *matCellDef="let row">
+          <app-kardex-codigos [kardex]="kardexDe(row)" (abrir)="abrirKardex(row, $event)"></app-kardex-codigos>
         </td>
       </ng-container>
 

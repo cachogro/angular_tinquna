@@ -1,4 +1,6 @@
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -16,6 +18,7 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { Observable } from 'rxjs';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 import {
   MonedaCuentaBancaria,
@@ -35,6 +38,10 @@ import {
 } from '../models/libreta-banco.models';
 import { LibretaBancoService } from '../services/libreta-banco.service';
 import {
+  CambiarFechaPagoDialogComponent,
+  CambiarFechaPagoDialogData,
+} from '../components/cambiar-fecha-pago-dialog/cambiar-fecha-pago-dialog.component';
+import {
   descargarBlob,
   extensionReporte,
   FormatoReporte,
@@ -49,13 +56,26 @@ import {
   MovimientoFormDialogData,
 } from './movimiento-form-dialog/movimiento-form-dialog.component';
 import {
+  CambiarCuentaDialogComponent,
+  CambiarCuentaDialogData,
+  CuentaDestinoOpcion,
+} from './cambiar-cuenta-dialog/cambiar-cuenta-dialog.component';
+import {
   SaldoInicialDialogComponent,
   SaldoInicialDialogData,
 } from './saldo-inicial-dialog/saldo-inicial-dialog.component';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { fechaPropuesta, fechaTrabajoIso } from 'src/app/services/hora-servidor.service';
+import { textoKardexDestino } from 'src/app/shared/utils/kardex-destino.util';
+import {
+  filtrarPorBusqueda,
+  kardexBuscable,
+  montoBuscable,
+  textoBuscable,
+} from 'src/app/shared/utils/buscador.util';
+import { MatInputModule } from '@angular/material/input';
 interface CuentaOpcion {
   idCuenta: number;
   numeroCuenta: string;
@@ -88,10 +108,12 @@ const MESES = [
   selector: 'app-libreta-bancaria',
   standalone: true,
   imports: [
+    AnulacionPipe,
     CommonModule,
     FormsModule,
     MatCardModule,
     MatFormFieldModule,
+    MatInputModule,
     MatSelectModule,
     MatButtonModule,
     MatIconModule,
@@ -104,6 +126,17 @@ const MESES = [
   styleUrl: './libreta-bancaria.component.scss',
 })
 export class LibretaBancariaComponent implements OnInit {
+  /** "KA-005 TOQA KASA": kardex al que fue dirigido ('' si ninguno). */
+  kardexDestino(m: { nombresApellidos?: string | null; kardexDestino?: { codigo: string; titular: string }[] }): string {
+    return textoKardexDestino(m.nombresApellidos, m.kardexDestino);
+  }
+
+  /** Sin kardex destino: el kardex de la persona, solo de referencia. */
+  kardexReferencia(m: { nombresApellidos?: string | null; kardexDestino?: unknown[]; kardexReferencia?: { codigo: string; titular: string }[] }): string {
+    if (m.kardexDestino?.length) return '';
+    return textoKardexDestino(m.nombresApellidos, m.kardexReferencia);
+  }
+
   /** El Excel de los reportes es un permiso aparte (Roles y Permisos); el
    *  PDF lo descarga cualquiera que entre a la pantalla. */
   readonly puedeDescargarExcel = tienePermiso(
@@ -129,6 +162,9 @@ export class LibretaBancariaComponent implements OnInit {
     'usuarioRegistro',
     'acciones',
   ];
+
+  private readonly ruta = inject(ActivatedRoute);
+  private readonly enrutadorLb = inject(Router);
 
   readonly cargandoCuentas = signal(true);
   readonly cargando = signal(false);
@@ -190,6 +226,42 @@ export class LibretaBancariaComponent implements OnInit {
     return lista;
   });
 
+  /** Suma de lo filtrado: DEBE (sale del banco) y HABER (entra). */
+  readonly totalesFiltrados = computed(() => {
+    let debe = 0, haber = 0;
+    for (const m of this.movimientosFiltrados()) {
+      if (m.activo === false) continue;
+      debe += Number(m.debe) || 0;
+      haber += Number(m.haber) || 0;
+    }
+    return { debe, haber };
+  });
+
+  /** Buscador universal sobre la lista ya cargada (recibo, N° de
+   *  transacción, cheque, código de kardex, persona, concepto, monto,
+   *  fecha...). Varias palabras = todas deben aparecer. */
+  readonly busqueda = signal('');
+
+  readonly movimientosFiltrados = computed(() =>
+    filtrarPorBusqueda(this.movimientos(), this.busqueda(), (m) => {
+      const persona = m.persona
+        ? `${m.persona.nombres} ${m.persona.apellidoPaterno} ${m.persona.apellidoMaterno ?? ''} ${m.persona.numeroDocumento ?? ''}`
+        : '';
+      return textoBuscable([
+        m.id, m.folio, m.fecha, this.fechaFmt(m.fecha),
+        m.nroTransaccion, m.tipoTransaccion, m.facturaRecibo,
+        m.concepto, m.nombresApellidos, persona,
+        kardexBuscable(m.kardexDestino), kardexBuscable(m.kardexReferencia),
+        m.actorProductivoMinero?.nombre, m.cliente?.nombre,
+        m.laboratorio?.nombre, m.inversion?.nombre,
+        m.planCuentas ? textoPlanCuentas(m.planCuentas as never) : '',
+        m.planCuentasMedio ? textoPlanCuentas(m.planCuentasMedio as never) : '',
+        m.origen?.etiqueta, montoBuscable(m.debe), montoBuscable(m.haber),
+        m.usuarioRegistro, m.usuarioUltimaModificacion,
+      ]);
+    }),
+  );
+
   readonly mesesFaltantesGestion = computed(() => {
     const g = this.gestionSel();
     if (g == null) return [] as number[];
@@ -208,7 +280,19 @@ export class LibretaBancariaComponent implements OnInit {
 
   // ---------- Ciclo de vida ----------
 
+  /** Enlace desde el buscador global: ?cuenta=2&gestion=2026&mes=10&buscar=... */
+  private pedido: { cuenta: number | null; gestion: number; mes: number | null } | null = null;
+
   ngOnInit(): void {
+    const q = this.ruta.snapshot.queryParamMap;
+    const gestion = Number(q.get('gestion'));
+    if (gestion) {
+      this.pedido = { cuenta: Number(q.get('cuenta')) || null, gestion, mes: Number(q.get('mes')) || null };
+    }
+    if (q.get('buscar')) this.busqueda.set(q.get('buscar') ?? '');
+    if (q.keys.length) {
+      this.enrutadorLb.navigate([], { queryParams: {}, replaceUrl: true });
+    }
     this.cargarCuentas();
   }
 
@@ -248,6 +332,7 @@ export class LibretaBancariaComponent implements OnInit {
               .replace(/[ÓÒÖÔ]/g, 'O')
               .replace(/[ÚÙÜÛ]/g, 'U');
           const porDefecto =
+            opciones.find((c) => c.idCuenta === this.pedido?.cuenta) ??
             opciones.find((c) => norm(c.nombreEntidad).includes('UNION')) ??
             opciones[0];
           this.onCuentaChange(porDefecto.idCuenta);
@@ -270,8 +355,8 @@ export class LibretaBancariaComponent implements OnInit {
     this.mesSel.set(null);
     this.periodos.set([]);
     this.resp.set(null);
+    // La libreta se pide una sola vez, ya con el mes elegido.
     this.cargarPeriodos(true);
-    this.cargarLibreta();
   }
 
   private cargarPeriodos(autoSeleccionarGestion = false): void {
@@ -280,15 +365,25 @@ export class LibretaBancariaComponent implements OnInit {
     this.libretaService.listarPeriodos(id).subscribe({
       next: (periodos) => {
         this.periodos.set(periodos);
-        if (autoSeleccionarGestion && periodos.length) {
-          const nuevaGestion = Math.max(...periodos.map((p) => p.gestion));
-          this.gestionSel.set(nuevaGestion);
-          this.autoSeleccionarMes(periodos, nuevaGestion);
+        if (autoSeleccionarGestion && !periodos.length) {
+          this.cargarLibreta();
+        } else if (autoSeleccionarGestion && periodos.length) {
+          const pedido = this.pedido;
+          this.pedido = null;
+          if (pedido && periodos.some((p) => p.gestion === pedido.gestion)) {
+            this.gestionSel.set(pedido.gestion);
+            this.mesSel.set(pedido.mes);
+          } else {
+            const nuevaGestion = Math.max(...periodos.map((p) => p.gestion));
+            this.gestionSel.set(nuevaGestion);
+            this.autoSeleccionarMes(periodos, nuevaGestion);
+          }
           this.cargarLibreta();
         }
       },
       error: () => {
         this.periodos.set([]);
+        this.cargarLibreta();
       },
     });
   }
@@ -304,7 +399,7 @@ export class LibretaBancariaComponent implements OnInit {
       this.mesSel.set(null);
       return;
     }
-    const hoy = ahoraServidor();
+    const hoy = fechaPropuesta();
     const mesActual = hoy.getMonth() + 1;
     this.mesSel.set(
       gestion === hoy.getFullYear() && meses.includes(mesActual)
@@ -313,6 +408,8 @@ export class LibretaBancariaComponent implements OnInit {
     );
   }
 
+  private consultaLibreta = 0;
+
   private cargarLibreta(): void {
     const id = this.cuentaSelId();
     if (id == null) {
@@ -320,14 +417,18 @@ export class LibretaBancariaComponent implements OnInit {
       return;
     }
     this.cargando.set(true);
+    // Solo vale la última consulta: una anterior que llega tarde no pisa el mes.
+    const consulta = ++this.consultaLibreta;
     this.libretaService
       .listar(id, this.gestionSel(), this.mesSel())
       .subscribe({
         next: (data) => {
+          if (consulta !== this.consultaLibreta) return;
           this.resp.set(data);
           this.cargando.set(false);
         },
         error: (err) => {
+          if (consulta !== this.consultaLibreta) return;
           this.cargando.set(false);
           this.resp.set(null);
           this.snackBar.open(
@@ -418,6 +519,9 @@ export class LibretaBancariaComponent implements OnInit {
   // ---------- Movimientos ----------
 
   private get fechaSugerida(): string | undefined {
+    // Migración: la fecha de trabajo elegida en la barra superior.
+    const trabajo = fechaTrabajoIso();
+    if (trabajo) return trabajo;
     const g = this.gestionSel();
     const m = this.mesSel();
     if (g != null && m != null) {
@@ -437,7 +541,7 @@ export class LibretaBancariaComponent implements OnInit {
     this.dialog
       .open(MovimientoFormDialogComponent, {
         data,
-        width: '720px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -498,6 +602,25 @@ export class LibretaBancariaComponent implements OnInit {
     });
   }
 
+  /** Generado por un pago de valorización: se mueve el pago entero de fecha
+   *  (libreta/caja y kardex) y se recalculan los saldos. */
+  cambiarFechaPago(m: MovimientoBanco): void {
+    if (!m.origen) return;
+    this.dialog
+      .open(CambiarFechaPagoDialogComponent, {
+        data: {
+          idPago: m.origen.id,
+          codigo: m.concepto?.replace(/^VALORIZACIÓN\s+/i, '') ?? null,
+          fecha: m.fecha,
+        } as CambiarFechaPagoDialogData,
+        autoFocus: false,
+      })
+      .afterClosed()
+      .subscribe((pago) => {
+        if (pago) this.recargar();
+      });
+  }
+
   editarMovimiento(m: MovimientoBanco): void {
     const id = this.cuentaSelId();
     if (id == null) return;
@@ -509,13 +632,54 @@ export class LibretaBancariaComponent implements OnInit {
     this.dialog
       .open(MovimientoFormDialogComponent, {
         data,
-        width: '720px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
       .afterClosed()
       .subscribe((r) => {
         if (r) this.recargar();
+      });
+  }
+
+  /** Corrige un movimiento cargado en la cuenta equivocada: lo pasa a otra
+   *  cuenta de la misma moneda, aperturada hasta la fecha del movimiento. */
+  cambiarCuenta(m: MovimientoBanco): void {
+    const actual = this.cuentaSel();
+    if (!actual) return;
+    const fecha = String(m.fecha ?? '').slice(0, 10);
+    const cuentas: CuentaDestinoOpcion[] = this.cuentas()
+      .filter((c) => c.idCuenta !== actual.idCuenta && c.activo && c.moneda === actual.moneda)
+      .map((c) => {
+        const apertura = c.fechaSaldoInicial?.slice(0, 10) ?? null;
+        let bloqueo: string | null = null;
+        if (!apertura) bloqueo = 'sin aperturar';
+        else if (fecha < apertura) bloqueo = `aperturada el ${this.fechaFmt(apertura)}`;
+        return { idCuenta: c.idCuenta, etiqueta: this.etiquetaCuenta(c), bloqueo };
+      });
+    if (!cuentas.length) {
+      this.snackBar.open(
+        `No hay otra cuenta activa en ${etiquetaMonedaCuenta(actual.moneda)} a la que pasar el movimiento.`,
+        'Cerrar',
+        { duration: 4000 },
+      );
+      return;
+    }
+    const data: CambiarCuentaDialogData = {
+      movimiento: m,
+      cuentaActual: this.etiquetaCuenta(actual),
+      cuentas,
+    };
+    this.dialog
+      .open(CambiarCuentaDialogComponent, {
+        data,
+        width: '560px',
+        maxWidth: '95vw',
+        autoFocus: false,
+      })
+      .afterClosed()
+      .subscribe((ok) => {
+        if (ok) this.recargar();
       });
   }
 

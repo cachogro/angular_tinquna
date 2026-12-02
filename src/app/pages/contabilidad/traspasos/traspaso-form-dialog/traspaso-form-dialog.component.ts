@@ -1,4 +1,5 @@
 // src/app/pages/contabilidad/traspasos/traspaso-form-dialog/traspaso-form-dialog.component.ts
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {
@@ -36,7 +37,7 @@ import { ParametricasService } from '../../../configurations/services/parametric
 import { PersonaCI } from '../../../configurations/models/persona.models';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
-import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
+import { fijarAutorizoBancario, precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import {
   GuardarTraspasoRequest,
   PersonaAutorizoEnTraspaso,
@@ -49,10 +50,21 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
+import { ConceptoAutocompleteComponent } from '../../components/concepto-autocomplete/concepto-autocomplete.component';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 
 export interface TraspasoFormDialogData {
   tipo: TipoTraspaso;
   traspaso?: Traspaso | null;
+  /** Nuevo traspaso con datos ya escritos (ej. desde la caja, cuando el
+   *  aviso sugiere registrarlo como traspaso). */
+  prefill?: {
+    fecha?: string | null;
+    concepto?: string | null;
+    /** En una compra de USD es el monto en dólares: no se precarga. */
+    monto?: number | null;
+    nroComprobante?: string | null;
+  };
 }
 
 interface CuentaOpcion {
@@ -67,6 +79,8 @@ interface CuentaOpcion {
   selector: 'app-traspaso-form-dialog',
   standalone: true,
   imports: [
+    ConceptoAutocompleteComponent,
+    MatAutocompleteModule,
     FechaInputDirective,
     MontoInputDirective,
     MayusculasDirective,
@@ -106,6 +120,8 @@ export class TraspasoFormDialogComponent implements OnInit {
    *  traspaso aunque ya no figure como autorizado: el back conserva sus
    *  datos si se reenvía el mismo id. */
   readonly personasAutorizadas = signal<PersonaAutorizoEnTraspaso[]>([]);
+  /** Lista tal como llega del back (trae la marca de representante legal). */
+  private autorizadasCatalogo: PersonaCI[] = [];
 
   get esEdicion(): boolean {
     return !!this.data.traspaso;
@@ -115,6 +131,20 @@ export class TraspasoFormDialogComponent implements OnInit {
    *  la caja en $us. */
   get esCompra(): boolean {
     return this.data.tipo === 'COMPRA_USD';
+  }
+
+  /** De una cuenta bancaria a otra: solo mueve las dos libretas. */
+  get esEntreBancos(): boolean {
+    return this.data.tipo === 'ENTRE_BANCOS';
+  }
+
+  /** Cuentas que pueden recibir: misma moneda que la que entrega y distinta. */
+  cuentasDestino(): CuentaOpcion[] {
+    const id = this.f.idCuentaBancaria.value;
+    const origen = this.cuentas().find((c) => c.idCuenta === id);
+    return this.cuentas().filter(
+      (c) => c.idCuenta !== id && (!origen || c.moneda === origen.moneda),
+    );
   }
 
   /** Compra pagada con la caja (sin cuenta bancaria). */
@@ -130,6 +160,7 @@ export class TraspasoFormDialogComponent implements OnInit {
   get titulo(): string {
     // "Nueva compra" pero "Nuevo depósito / retiro".
     if (this.esCompra) return `${this.esEdicion ? 'Editar' : 'Nueva'} compra de dólares — Bs → Caja $us`;
+    if (this.esEntreBancos) return `${this.esEdicion ? 'Editar' : 'Nuevo'} traspaso entre bancos — Banco → Banco`;
     const accion = this.esEdicion ? 'Editar' : 'Nuevo';
     return this.data.tipo === 'DEPOSITO'
       ? `${accion} depósito — Caja → Banco`
@@ -141,6 +172,8 @@ export class TraspasoFormDialogComponent implements OnInit {
     idCuentaBancaria: new FormControl<number | null>(null, [
       Validators.required,
     ]),
+    // Entre bancos: la cuenta que recibe (obligatoria solo en ese tipo).
+    idCuentaBancariaDestino: new FormControl<number | null>(null),
     // Compra de dólares: se paga con la caja (Bs) o con una cuenta en Bs.
     origenCompra: new FormControl<'CAJA' | 'CUENTA'>('CAJA', { nonNullable: true }),
     nroComprobante: new FormControl('', [Validators.maxLength(30)]),
@@ -175,9 +208,17 @@ export class TraspasoFormDialogComponent implements OnInit {
     });
     // La moneda del traspaso es la de la cuenta: al cambiarla aparece o se
     // limpia el tipo de cambio.
-    this.f.idCuentaBancaria.valueChanges.subscribe(() =>
-      this.sincronizarTipoCambio(),
-    );
+    this.f.idCuentaBancaria.valueChanges.subscribe(() => {
+      this.sincronizarTipoCambio();
+      // Si la que recibe ya no es válida (misma cuenta u otra moneda), se limpia.
+      const destino = this.f.idCuentaBancariaDestino.value;
+      if (destino != null && !this.cuentasDestino().some((c) => c.idCuenta === destino)) {
+        this.f.idCuentaBancariaDestino.setValue(null);
+      }
+    });
+    if (this.esEntreBancos) {
+      this.f.idCuentaBancariaDestino.setValidators([Validators.required]);
+    }
     this.f.origenCompra.valueChanges.subscribe(() => this.sincronizarOrigenCompra());
     this.sincronizarOrigenCompra();
 
@@ -191,6 +232,7 @@ export class TraspasoFormDialogComponent implements OnInit {
         this.personasAutorizadas.set(
           this.opcionesAutorizo(personasAutorizadas ?? []),
         );
+        this.autorizadasCatalogo = personasAutorizadas ?? [];
         const opciones: CuentaOpcion[] = [];
         for (const e of entidades) {
           for (const c of e.cuentas ?? []) {
@@ -213,6 +255,7 @@ export class TraspasoFormDialogComponent implements OnInit {
             personasAutorizadas ?? [],
             this.authService.user(),
           );
+          this.fijarAutorizo();
         }
       },
       error: () => {
@@ -227,11 +270,23 @@ export class TraspasoFormDialogComponent implements OnInit {
 
   private precargarSiEdicion(): void {
     const t = this.data.traspaso;
-    if (!t) return;
+    if (!t) {
+      const p = this.data.prefill;
+      if (p) {
+        this.form.patchValue({
+          ...(p.fecha ? { fecha: this.parseFecha(p.fecha) } : {}),
+          ...(p.concepto ? { concepto: p.concepto } : {}),
+          ...(p.nroComprobante ? { nroComprobante: p.nroComprobante } : {}),
+          ...(p.monto && !this.esCompra ? { monto: p.monto } : {}),
+        });
+      }
+      return;
+    }
     this.form.patchValue({
       origenCompra: t.idCuentaBancaria ? 'CUENTA' : 'CAJA',
       fecha: this.parseFecha(t.fecha),
       idCuentaBancaria: t.idCuentaBancaria,
+      idCuentaBancariaDestino: t.idCuentaBancariaDestino ?? null,
       nroComprobante: t.nroComprobante ?? '',
       idPlanCuentas: t.idPlanCuentas ?? null,
       concepto: t.concepto,
@@ -245,6 +300,7 @@ export class TraspasoFormDialogComponent implements OnInit {
     });
     // Cuenta bancaria (y en una compra, con qué se pagó): no se cambia en un update.
     this.form.controls.idCuentaBancaria.disable();
+    this.form.controls.idCuentaBancariaDestino.disable();
     this.form.controls.origenCompra.disable({ emitEvent: false });
     this.sincronizarOrigenCompra();
     this.sincronizarTipoCambio();
@@ -292,7 +348,14 @@ export class TraspasoFormDialogComponent implements OnInit {
   }
 
   /** Cuenta obligatoria salvo en una compra pagada con la caja. */
+  /** Todo traspaso toca una de nuestras cuentas (salvo la compra de dólares
+   *  con la caja): autoriza la representante legal. */
+  private fijarAutorizo(): void {
+    fijarAutorizoBancario(this.f.idPersonaAutorizo, this.autorizadasCatalogo, !this.compraDesdeCaja);
+  }
+
   private sincronizarOrigenCompra(): void {
+    this.fijarAutorizo();
     const cuenta = this.f.idCuentaBancaria;
     if (this.compraDesdeCaja) {
       cuenta.clearValidators();
@@ -305,7 +368,7 @@ export class TraspasoFormDialogComponent implements OnInit {
 
   /** Lo que cuesta en Bs la compra de dólares ($us × T.C.). */
   costoBs(): number {
-    return costoCompraUsd(Number(this.f.monto.value), this.tipoCambio(), this.compraDesdeCaja);
+    return costoCompraUsd(Number(this.f.monto.value), this.tipoCambio());
   }
 
   /** Referencial: lo que representa el traspaso en Bs (monto × T.C.). */
@@ -358,6 +421,7 @@ export class TraspasoFormDialogComponent implements OnInit {
   guardar(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     this.guardando.set(true);
@@ -367,6 +431,7 @@ export class TraspasoFormDialogComponent implements OnInit {
       ...(this.data.traspaso ? { id: this.data.traspaso.id } : {}),
       fecha: this.formatFecha(v.fecha!),
       ...(this.compraDesdeCaja ? {} : { idCuentaBancaria: v.idCuentaBancaria! }),
+      ...(this.esEntreBancos ? { idCuentaBancariaDestino: v.idCuentaBancariaDestino! } : {}),
       tipo: this.data.tipo,
       concepto: v.concepto!.trim(),
       monto: Number(v.monto),

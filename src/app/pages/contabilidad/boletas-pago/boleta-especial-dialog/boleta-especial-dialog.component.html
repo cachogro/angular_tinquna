@@ -46,7 +46,7 @@
       </mat-form-field>
       <mat-form-field appearance="outline" class="be-span2">
         <mat-label>Motivo de retiro</mat-label>
-        <input matInput formControlName="motivoRetiro" maxlength="100" placeholder="RETIRO VOLUNTARIO, DESPIDO, CONCLUSIÓN DE CONTRATO..." />
+        <input appMayusculas matInput formControlName="motivoRetiro" maxlength="100" placeholder="RETIRO VOLUNTARIO, DESPIDO, CONCLUSIÓN DE CONTRATO..." />
       </mat-form-field>
       <mat-form-field appearance="outline">
         <mat-label>Promedio indemnizable (opcional)</mat-label>
@@ -211,7 +211,7 @@
         </mat-form-field>
         <mat-form-field appearance="outline" class="be-span3">
           <mat-label>Observaciones (opcional)</mat-label>
-          <input matInput formControlName="observaciones" maxlength="255" />
+          <input appMayusculas matInput formControlName="observaciones" maxlength="255" />
         </mat-form-field>
         @if (tipo === 'FINIQUITO') {
         <mat-checkbox class="be-span3" formControlName="registrarRetiro">Registrar la fecha de retiro como fin de labores en su ficha</mat-checkbox>
@@ -225,7 +225,7 @@
   </form>
 
   @if (calculo()) {
-  <h3>Datos de pago</h3>
+  <h3>Datos del pago</h3>
   <app-datos-pago-fields [form]="pago" [esEgreso]="true" [codigoDestinoPorDefecto]="codigoPlanCuentas"
     [montoTotal]="resumen().neto" [pedirNumeroRecibo]="true" />
   }

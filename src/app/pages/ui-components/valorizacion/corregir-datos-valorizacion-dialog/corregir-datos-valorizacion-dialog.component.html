@@ -20,6 +20,8 @@
         <mat-error>No puede ser anterior a la fecha de recepción</mat-error>
         } @else if (f.fechaValorizacion.hasError('matDatepickerMax')) {
         <mat-error>No puede ser posterior a hoy</mat-error>
+        } @else if (antesDeRecepcion) {
+        <mat-hint class="cdv-aviso-fecha">Anterior a la recepción ({{ fechaEntrega }}): la cotización sigue siendo la de la recepción</mat-hint>
         } @else {
         <mat-hint>La del talonario manual</mat-hint>
         }
@@ -27,7 +29,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Observaciones</mat-label>
-        <textarea matInput formControlName="observaciones" rows="2" maxlength="255"></textarea>
+        <textarea appMayusculas matInput formControlName="observaciones" rows="2" maxlength="255"></textarea>
         <mat-hint align="end">{{ f.observaciones.value.length }}/255</mat-hint>
       </mat-form-field>
     </form>

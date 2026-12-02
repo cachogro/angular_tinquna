@@ -34,6 +34,7 @@ export interface ValorizacionDisponible {
 
 export interface FiltrosDisponibles {
   codificacion?: string;
+  idCodificacion?: number;
   estado?: EstadoDisponibles;
   busqueda?: string;
   page?: number;
@@ -138,8 +139,13 @@ export interface PromedioMineral {
   id: string;
   uuid?: string;
   correlativo?: string;
+  /** <codificación>-P-<nn>, ej. AC-P-01 (los antiguos mezclados: PRM-0001). */
   codigo: string;
-  /** Codificación del lote del promedio (independiente de la de sus valorizaciones). */
+  /** Codificación de todas sus valorizaciones (AC, ICC...). */
+  idCodificacion?: string | null;
+  codificacion?: { id: string; codigo: string; nombre: string } | null;
+  correlativoCodificacion?: number | null;
+  /** Lote de la venta (nace al venderlo; ver venta de lote). */
   idCodificacionLote?: string;
   correlativoLote?: string;
   /** Ej. `MC-0006`. */
@@ -166,7 +172,14 @@ export interface PromedioMineral {
 
 export interface PromedioDetalle {
   id: string;
-  idValorizacion: string;
+  /** null = fila sin registro (histórica o anterior al sistema). */
+  idValorizacion: string | null;
+  /** Fila sin registro de una valorización anterior al sistema ya pagada. */
+  idPagoValorizacion?: string | null;
+  codigoOperacion?: string | null;
+  nombreReferencia?: string | null;
+  leyes?: LeySinRegistro[] | null;
+  observaciones?: string | null;
   numeroSacos: number | null;
   pesoKilogramos: number;
   /** Monto (Bs) con el que la valorización entró al promedio. */
@@ -193,6 +206,8 @@ export type PromediosPaginados = Paginado<PromedioMineral>;
 
 export interface FiltrosPromedio {
   busqueda?: string;
+  /** Solo los promedios de esta codificación. */
+  idCodificacion?: string;
   page?: number;
   limit?: number;
   orderBy?: 'id' | 'codigo' | 'fecha' | 'pesoTotalKilogramos';
@@ -200,10 +215,48 @@ export interface FiltrosPromedio {
 }
 
 export interface GuardarPromedioRequest {
-  /** Obligatorio al crear; al editar, si cambia toma el siguiente correlativo de la nueva. */
-  idCodificacionLote?: string;
+  /** Solo al crear: codificación del promedio (no cambia después). */
+  idCodificacion?: string;
   descripcion?: string;
   fecha?: string;
   observaciones?: string;
   idsValorizacion?: string[];
+  /** Se manda completo: reemplaza las valorizaciones sin registro. */
+  sinRegistro?: SinRegistroPromedio[];
+}
+
+export interface LeySinRegistro {
+  idMineral: string;
+  mineral?: string | null;
+  ley: number;
+  unidad?: string | null;
+}
+
+/**
+ * Valorización sin registro en el sistema, cargada a mano en el promedio:
+ * histórica (código, nombre, monto) o anterior al sistema ya pagada
+ * (idPagoValorizacion: código, titular y monto salen del pago). No toca
+ * kardex, caja ni banco. Peso, sacos, humedad y leyes son opcionales; las
+ * leyes solo se promedian si hay peso.
+ */
+export interface SinRegistroPromedio {
+  idPagoValorizacion?: string;
+  codigoOperacion?: string;
+  nombreReferencia?: string;
+  montoPagado?: number;
+  numeroSacos?: number;
+  pesoKilogramos?: number;
+  humedadPorcentaje?: number;
+  leyes?: LeySinRegistro[];
+  observaciones?: string;
+}
+
+/** GET promedio_mineral/anteriores_disponibles */
+export interface AnteriorDisponible {
+  idPagoValorizacion: string;
+  codigoOperacion: string;
+  fechaValorizacion: string | null;
+  titular: string;
+  kardex: string | null;
+  montoLiquido: number;
 }

@@ -33,6 +33,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { authInterceptor } from './core/auth/interceptors/auth.interceptor';
 import { errorInterceptor } from './core/auth/interceptors/error.interceptor';
 import { loadingInterceptor } from './core/loading/loading.interceptor';
+import { cacheCatalogoInterceptor } from './core/cache/cache-catalogo.interceptor';
 import { provideFechaDdMmAaaa } from './shared/utils/fecha-date-adapter';
 import { HoraServidorService } from './services/hora-servidor.service';
 import { providePaginadorEs } from './shared/utils/paginador-es';
@@ -54,7 +55,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(
       withInterceptorsFromDi(),
-      withInterceptors([loadingInterceptor, authInterceptor, errorInterceptor]), // el orden importa: loading primero, luego auth y error
+      withInterceptors([cacheCatalogoInterceptor, loadingInterceptor, authInterceptor, errorInterceptor]), // el orden importa: loading primero, luego auth y error
     ),
     provideClientHydration(),
     provideAnimationsAsync(),

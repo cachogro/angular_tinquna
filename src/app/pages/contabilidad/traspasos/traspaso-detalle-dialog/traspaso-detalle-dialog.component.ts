@@ -1,4 +1,5 @@
 // src/app/pages/contabilidad/traspasos/traspaso-detalle-dialog/traspaso-detalle-dialog.component.ts
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -23,6 +24,7 @@ export interface TraspasoDetalleDialogData {
   selector: 'app-traspaso-detalle-dialog',
   standalone: true,
   imports: [
+    AnulacionPipe,
     PlanCuentaPipe,
     CommonModule,
     MatDialogModule,
@@ -63,6 +65,7 @@ export class TraspasoDetalleDialogComponent implements OnInit {
 
   tipoLabel(t: Traspaso): string {
     if (t.tipo === 'COMPRA_USD') return 'Compra de dólares · Bs → Caja $us';
+    if (t.tipo === 'ENTRE_BANCOS') return 'Entre bancos · Banco → Banco';
     return t.tipo === 'DEPOSITO'
       ? 'Depósito · Caja → Banco'
       : 'Retiro · Banco → Caja';
@@ -73,11 +76,13 @@ export class TraspasoDetalleDialogComponent implements OnInit {
     if (t.tipo === 'COMPRA_USD') {
       return t.cuentaBancaria ? `${this.cuentaLabel(t)} (Bs)` : `${this.cajaLabel(t)} (Bs)`;
     }
+    if (t.tipo === 'ENTRE_BANCOS') return this.cuentaLabel(t);
     return t.tipo === 'DEPOSITO' ? this.cajaLabel(t) : this.cuentaLabel(t);
   }
 
   destino(t: Traspaso): string {
     if (t.tipo === 'COMPRA_USD') return `${this.cajaLabel(t)} ($us)`;
+    if (t.tipo === 'ENTRE_BANCOS') return this.cuentaLabel(t, t.cuentaBancariaDestino);
     return t.tipo === 'DEPOSITO' ? this.cuentaLabel(t) : this.cajaLabel(t);
   }
 
@@ -85,8 +90,8 @@ export class TraspasoDetalleDialogComponent implements OnInit {
     return t.caja?.nombre || '—';
   }
 
-  cuentaLabel(t: Traspaso): string {
-    const c = t.cuentaBancaria;
+  cuentaLabel(t: Traspaso, cuenta?: Traspaso['cuentaBancaria']): string {
+    const c = cuenta ?? t.cuentaBancaria;
     if (!c) return '—';
     const banco = c.entidadFinanciera?.nombre ?? '';
     const alias = c.alias ? ` "${c.alias}"` : '';

@@ -40,6 +40,10 @@ import { PlanillaService } from '../../contabilidad/services/planilla.service';
 import { RetiroDialogComponent, RetiroDialogData } from './retiro-dialog/retiro-dialog.component';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { KardexCodigosComponent } from '../../contabilidad/components/kardex-codigos/kardex-codigos.component';
+import { kardexAbiertosPorTitular } from '../../contabilidad/components/kardex-codigos/kardex-por-titular.util';
+import { Kardex } from '../../contabilidad/models/kardex.models';
+import { KardexService } from '../../contabilidad/services/kardex.service';
 /** Id del actor productivo minero que representa a la propia empresa
  *  (TINKURIKUNA). Mismo criterio que `persona-form-dialog.component.ts`. */
 const ID_ACTOR_EMPRESA = '1';
@@ -56,6 +60,7 @@ const ID_ACTOR_EMPRESA = '1';
   selector: 'app-personal-interno',
   standalone: true,
   imports: [
+    KardexCodigosComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -87,6 +92,7 @@ export class PersonalInternoComponent implements OnInit {
 
   readonly displayedColumns = [
     'idRegistro', 'persona',
+    'kardex',
     'documento',
     'tipos',
     'estado',
@@ -155,7 +161,22 @@ export class PersonalInternoComponent implements OnInit {
   private readonly tipoTexto = signal<number | null>(null);
   private readonly estadoTexto = signal<string | null>(null);
 
+  private readonly kardexService = inject(KardexService);
+  /** Kardex abiertos de cada titular: principal y sub-kardex (columna Kardex). */
+  readonly kardexPorTitular = signal(new Map<string, Kardex[]>());
+
+  kardexDe(fila: { id: string | number }): Kardex[] {
+    return this.kardexPorTitular().get(String(fila.id)) ?? [];
+  }
+
+  private cargarKardexTitulares(): void {
+    kardexAbiertosPorTitular(this.kardexService, 'PERSONAL', 'idPersona').subscribe((mapa) =>
+      this.kardexPorTitular.set(mapa),
+    );
+  }
+
   ngOnInit(): void {
+    this.cargarKardexTitulares();
     this.personaService.getAllPersonaTipo().subscribe({
       next: (tipos) => this.tiposPersona.set(tipos),
       error: () => this.tiposPersona.set([]),
@@ -356,11 +377,12 @@ export class PersonalInternoComponent implements OnInit {
       .subscribe(() => this.cargarConfiguracionSueldo());
   }
 
-  abrirKardex(persona: PersonaCI): void {
+  abrirKardex(persona: PersonaCI, kardex?: Kardex): void {
     const data: KardexGestionData = {
       tipo: 'PERSONAL',
       idPersona: persona.id,
       nombreDestinatario: this.nombreCompleto(persona),
+      subKardex: kardex?.subKardex ?? undefined,
     };
     irAGestionKardex(this.router, data);
   }

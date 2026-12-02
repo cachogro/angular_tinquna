@@ -36,11 +36,11 @@ export interface EditarPlanCuentasDialogData {
     <mat-dialog-content class="epc">
       @if (conMedio) {
       <app-plan-cuentas-field [control]="medio" [opciones]="cuentasDisponible()"
-        [label]="data.origen === 'CAJA' ? 'Cuenta de la caja (medio)' : 'Cuenta del banco (medio)'"
+        [label]="data.origen === 'CAJA' ? 'Plan de cuentas de la caja (medio)' : 'Plan de cuentas del banco (medio)'"
         hint="Preseleccionada; cambiala solo si corresponde a otra caja o cuenta" />
       }
       <app-plan-cuentas-field [control]="contrapartida" [opciones]="cuentas()"
-        [label]="data.origen === 'KARDEX' ? 'Plan de cuentas del kardex' : 'Contrapartida (motivo / kardex)'"
+        [label]="data.origen === 'KARDEX' ? 'Plan de cuentas (opcional)' : 'Plan de cuentas — contrapartida (opcional)'"
         [hint]="data.origen === 'KARDEX'
           ? 'Se copia también al movimiento de caja/banco de la misma operación'
           : 'Anticipos sacos, cargas, concentrados, reconocimiento, gasto…'" />

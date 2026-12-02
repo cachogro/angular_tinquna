@@ -20,8 +20,18 @@ import {
   Usuario,
 } from '../models/auth.models';
 import { TokenStorageService } from './token-storage.service';
+import { PERMISO } from '../models/permisos';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+
+/**
+ * Pantallas que el administrador NO ve aunque tenga todos los permisos: son
+ * del rol al que se le asignan en Roles y Permisos. La bandeja de Revisión
+ * contable es del contador (el OPERADOR). El administrador conserva el
+ * permiso en el back (p. ej. para corregir el plan de cuentas de un
+ * movimiento), solo no ve la bandeja.
+ */
+const PANTALLAS_SIN_ADMINISTRADOR = new Set<string>([PERMISO.REVISION_CONTABLE]);
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly http = inject(HttpClient);
@@ -133,10 +143,12 @@ export class AuthService {
   /**
    * true si el usuario tiene al menos uno de los permisos de pantalla
    * (códigos de core/auth/models/permisos.ts). El administrador tiene
-   * siempre todos.
+   * siempre todos, menos las pantallas de PANTALLAS_SIN_ADMINISTRADOR.
    */
   hasPermiso(...codigos: string[]): boolean {
-    if (this.isAdmin()) return true;
+    if (this.isAdmin()) {
+      return codigos.length === 0 || codigos.some((c) => !PANTALLAS_SIN_ADMINISTRADOR.has(c));
+    }
     const propios = this.permisos();
     return codigos.some((c) => propios.includes(c));
   }

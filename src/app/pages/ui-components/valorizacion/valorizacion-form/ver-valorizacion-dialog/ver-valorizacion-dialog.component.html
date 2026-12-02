@@ -99,6 +99,12 @@
               <td class="ticket__td-valor">{{ formatNumero(data.transporte) }}</td>
             </tr>
             }
+            @if (data.ajusteMigracion) {
+            <tr>
+              <td class="ticket__td-label">AJUSTE DE MIGRACIÓN</td>
+              <td class="ticket__td-valor">{{ formatNumero(data.ajusteMigracion) }}</td>
+            </tr>
+            }
           </tbody>
         </table>
 

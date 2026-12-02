@@ -1,0 +1,81 @@
+<button mat-icon-button [matMenuTriggerFor]="menuAvisos" class="na-boton"
+  [class.na-boton--sonando]="servicio.hayRecordatorio()"
+  [attr.aria-label]="total() ? 'Notificaciones: ' + total() + ' pendientes' : 'Notificaciones'">
+  <mat-icon [matBadge]="total() || null" matBadgeColor="warn" matBadgeSize="small"
+    [matBadgeHidden]="!total()" aria-hidden="false">
+    {{ total() ? 'notifications_active' : 'notifications_none' }}
+  </mat-icon>
+</button>
+
+<mat-menu #menuAvisos="matMenu" xPosition="before" class="na-menu tema-agenda">
+  <div class="na" (click)="$event.stopPropagation()" (keydown)="$event.stopPropagation()">
+    <div class="na-cabecera">
+      <strong>Notificaciones</strong>
+      @if (servicio.noLeidas()) {
+      <button mat-button (click)="servicio.marcarLeidas()">Marcar todas como leídas</button>
+      }
+    </div>
+
+    @if (servicio.permisoEscritorio() === 'default') {
+    <button type="button" class="na-escritorio" (click)="servicio.pedirPermisoEscritorio()">
+      <mat-icon>desktop_windows</mat-icon>
+      <span>Activa los avisos en el escritorio para enterarte aunque estés en otra ventana.</span>
+    </button>
+    }
+
+    <!-- Revisión contable (solo revisores) -->
+    @if (revision.pendientes()) {
+    <section class="na-revision tema-contabilidad">
+      <button type="button" class="na-revision__cabecera" (click)="irARevision()">
+        <mat-icon>fact_check</mat-icon>
+        <span>
+          <b>{{ revision.pendientes() === 1 ? '1 movimiento por revisar' : revision.pendientes() + ' movimientos por revisar' }}</b>
+          <small>
+            @for (u of revision.resumen()?.usuarios ?? []; track u.usuario; let ultimo = $last) {
+            {{ u.nombre }}: {{ u.cantidad }}{{ ultimo ? '' : ' · ' }}
+            }
+          </small>
+        </span>
+        <mat-icon class="na-revision__ir">chevron_right</mat-icon>
+      </button>
+      @for (i of ultimosRevision(); track i.clave) {
+      <div class="na-revision__item" role="button" tabindex="0" (click)="abrirRevision(i)" (keydown.enter)="abrirRevision(i)">
+        <mat-icon>{{ iconoRevision(i.tipo) }}</mat-icon>
+        <span>
+          <b>{{ i.titulo }}@if (i.sinCuenta) { <span class="na-revision__falta"> · sin cuenta</span> }</b>
+          <small>{{ montosRevision(i) }} · {{ i.registradoPor.nombre }}</small>
+        </span>
+      </div>
+      }
+    </section>
+    }
+
+    <div class="na-lista">
+      @for (n of servicio.items(); track n.idEvento + n.clase) {
+      <div class="na-item" role="button" tabindex="0" [attr.data-clase]="n.clase" (click)="abrir(n.idEvento)"
+        (keydown.enter)="abrir(n.idEvento)">
+        <mat-icon class="na-item__icono">{{ icono(n) }}</mat-icon>
+        <div class="na-item__texto">
+          <small>{{ titulo(n) }}@if (n.prioridad === 'ALTA') { · <b class="na-alta">Importante</b> }</small>
+          <b>{{ n.titulo }}</b>
+          <span>{{ texto(n) }}</span>
+        </div>
+        <button mat-icon-button class="na-item__quitar" (click)="descartar(n, $event)"
+          [matTooltip]="n.clase === 'RECORDATORIO' ? 'Descartar aviso' : 'Marcar como leída'"
+          aria-label="Marcar como leída">
+          <mat-icon>done</mat-icon>
+        </button>
+      </div>
+      } @empty {
+      @if (!revision.pendientes()) {
+      <div class="na-vacio">
+        <mat-icon>notifications_off</mat-icon>
+        <p>Estás al día. No tienes avisos pendientes.</p>
+      </div>
+      }
+      }
+    </div>
+
+    <a mat-button class="na-pie" routerLink="/agenda"><mat-icon>event_note</mat-icon> Abrir mi agenda</a>
+  </div>
+</mat-menu>

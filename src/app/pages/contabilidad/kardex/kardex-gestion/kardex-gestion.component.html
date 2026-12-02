@@ -81,8 +81,14 @@
   <form [formGroup]="form" class="kx-form">
     <mat-form-field appearance="outline" class="kx-form__full">
       <mat-label>{{ data.subKardex === 'nuevo' ? 'Descripción del sub-kardex' : 'Descripción (opcional)' }}</mat-label>
-      <input matInput appMayusculas formControlName="descripcion" maxlength="150"
-        [placeholder]="data.subKardex === 'nuevo' ? 'Ej: COMPRA DE CAMIÓN' : 'Ej: ANTICIPOS A CTA SACOS DE MINERAL'" />
+      <input matInput appMayusculas formControlName="descripcion" maxlength="150" [matAutocomplete]="autoConcepto"
+        [placeholder]="data.subKardex === 'nuevo' ? 'Ej: COMPRA DE CAMIÓN' : 'Ej: ANTICIPO A CTA SACOS DE MINERAL'" />
+      <mat-autocomplete #autoConcepto="matAutocomplete">
+        @for (c of conceptosSugeridos(); track c) {
+        <mat-option [value]="c">{{ c }}</mat-option>
+        }
+      </mat-autocomplete>
+      <mat-hint>El concepto real de la cuenta (como en su Excel). Vacío = el habitual de su tipo.</mat-hint>
       @if (f.descripcion.hasError('required') && f.descripcion.touched) {
       <mat-error>Obligatoria: identifica al sub-kardex</mat-error>
       }
@@ -158,6 +164,7 @@
       </div>
       <!-- Saldo actual partido en lo que nos debe y lo que le debemos: uno
            de los dos siempre queda en 0. Se resalta el que tiene saldo. -->
+      @if (!esAlmacen()) {
       <div class="kx-tile" [class.kx-tile--destacado]="nosDebe(ka.saldoActual) > 0">
         <small>{{ esLaboratorio ? 'Total pagado por servicios' : esInversion ? 'Total invertido' : 'Nos debe (saldo actual)' }}</small>
         <strong>Bs {{ nosDebe(ka.saldoActual) | number:'1.2-2' }}</strong>
@@ -166,6 +173,7 @@
         <small>Le debemos (saldo actual)</small>
         <strong>Bs {{ leDebemos(ka.saldoActual) | number:'1.2-2' }}</strong>
       </div>
+      }
       @if (ka.interes; as it) {
       <div class="kx-tile kx-tile--interes" (click)="abrirIntereses(ka)" matTooltip="Ver la sección de intereses">
         <small>Intereses por mora pendientes{{ it.estado === 'VIGENTE' ? ' · ' + it.tasaMensual + ' % mensual' : '' }}</small>
@@ -182,6 +190,12 @@
       }
     </div>
     <div class="kx-resumen__acciones">
+      @if (puedeRecibirDeAlmacen) {
+      <button mat-stroked-button (click)="entregaDeAlmacen()"
+        matTooltip="Algo del almacén que se le entrega a cuenta de lo que nos debe (DEBE aquí, HABER en el almacén, sin caja)">
+        <mat-icon>inventory_2</mat-icon> Entrega de almacén
+      </button>
+      }
       @if (soportaBienes) {
       <button mat-stroked-button (click)="abrirBienes()">
         <mat-icon>inventory_2</mat-icon> Bienes en dación
@@ -190,6 +204,12 @@
       @if (soportaIntereses) {
       <button mat-stroked-button (click)="abrirIntereses(ka)">
         <mat-icon>percent</mat-icon> Intereses
+      </button>
+      }
+      @if (soportaIntereses) {
+      <button mat-stroked-button (click)="abrirCondonacion(ka)"
+        matTooltip="Perdonar una parte o toda la deuda por acuerdo (línea HABER sin caja, con historial)">
+        <mat-icon>handshake</mat-icon> Condonar deuda
       </button>
       }
       @if (puedeDescargarExcel()) {
@@ -221,10 +241,11 @@
 
   <!-- ===== Inversión: principal + sub-kardex y total invertido ===== -->
   @if (resumenInversion(); as ri) {
+  @if (!esAlmacen()) {
   <div class="kx-resumen kx-inv">
     <div class="kx-resumen__titulo">
       <mat-icon>account_tree</mat-icon>
-      <span>Resumen de la inversión: <strong>{{ ri.inversion.nombre }}</strong></span>
+      <span>{{ ri.esInversion ? 'Resumen de la inversión' : 'Resumen del titular con sus sub-kardex' }}: <strong>{{ ri.inversion.nombre }}</strong></span>
     </div>
     <div class="kx-inv__tabla">
       <table>
@@ -233,27 +254,48 @@
             <th>Kardex</th>
             <th>Descripción</th>
             <th class="kx-inv__num">Apertura Bs</th>
-            <th class="kx-inv__num">Invertido Bs</th>
-            <th class="kx-inv__num">Recuperado Bs</th>
-            <th class="kx-inv__num">Total Bs</th>
+            <th class="kx-inv__num">{{ ri.esInversion ? 'Invertido Bs' : 'Debe Bs' }}</th>
+            <th class="kx-inv__num">{{ ri.esInversion ? 'Recuperado Bs' : 'Haber Bs' }}</th>
+            <th class="kx-inv__num">{{ ri.esInversion ? 'Total Bs' : 'Saldo Bs' }}</th>
           </tr>
         </thead>
         <tbody>
           @for (f of ri.kardex; track f.idKardex) {
-          <tr class="kx-inv__fila" [class.kx-inv__fila--actual]="esFilaActual(f)"
-            (click)="irAKardexDelResumen(f)" matTooltip="Ver este kardex">
-            <td><span class="kx-codigo">{{ f.codigo }}</span></td>
-            <td>{{ f.principal ? 'Principal' : (f.descripcion || 'Sub-kardex ' + f.subKardex) }}@if (f.estado !== 'ABIERTO') { · {{ f.estado }} }</td>
+          @if (f.principal || resumenDesplegado()) {
+          <tr class="kx-inv__fila" [class.kx-inv__fila--actual]="esFilaActual(f)" [class.kx-inv__fila--sub]="!f.principal"
+            (click)="clicFilaResumen(f, ri)"
+            [matTooltip]="f.principal && cantidadSubsResumen(ri) > 0 ? (resumenDesplegado() ? 'Ocultar' : 'Ver') + ' sus ' + cantidadSubsResumen(ri) + ' sub-kardex' : 'Ver este kardex'">
+            <td>
+              @if (f.principal && cantidadSubsResumen(ri) > 0) {
+              <mat-icon class="kx-inv__chevron">{{ resumenDesplegado() ? 'expand_more' : 'chevron_right' }}</mat-icon>
+              } @else if (!f.principal) {
+              <mat-icon class="kx-inv__hija">subdirectory_arrow_right</mat-icon>
+              }
+              <span class="kx-codigo">{{ f.codigo }}</span>
+              @if (f.principal && cantidadSubsResumen(ri) > 0) {
+              <span class="kx-inv__n">{{ cantidadSubsResumen(ri) }}</span>
+              }
+            </td>
+            <td>
+              {{ f.principal ? 'Principal' : (f.descripcion || 'Sub-kardex ' + f.subKardex) }}@if (f.estado !== 'ABIERTO') { · {{ f.estado }} }
+              @if (f.principal && !esFilaActual(f)) {
+              <button mat-icon-button class="kx-inv__abrir" matTooltip="Abrir el kardex principal"
+                (click)="irAKardexDelResumen(f, $event)">
+                <mat-icon>open_in_new</mat-icon>
+              </button>
+              }
+            </td>
             <td class="kx-inv__num">{{ f.saldoInicial | number:'1.2-2' }}</td>
             <td class="kx-inv__num">{{ f.invertido | number:'1.2-2' }}</td>
             <td class="kx-inv__num">{{ f.recuperado | number:'1.2-2' }}</td>
             <td class="kx-inv__num"><strong>{{ f.total | number:'1.2-2' }}</strong></td>
           </tr>
           }
+          }
         </tbody>
         <tfoot>
           <tr>
-            <td colspan="2"><strong>Total invertido en la inversión</strong></td>
+            <td colspan="2"><strong>{{ ri.esInversion ? 'Total invertido en la inversión' : (ri.totales.total < 0 ? 'Total del titular (saldo a su favor)' : 'Total del titular (por cobrar)') }}</strong></td>
             <td class="kx-inv__num">{{ ri.totales.saldoInicial | number:'1.2-2' }}</td>
             <td class="kx-inv__num">{{ ri.totales.invertido | number:'1.2-2' }}</td>
             <td class="kx-inv__num">{{ ri.totales.recuperado | number:'1.2-2' }}</td>
@@ -280,6 +322,46 @@
       </button>
       }
     </div>
+  </div>
+  }
+  }
+
+  <!-- ===== Almacén: compras, entregas, costo y ganancia (sql 236) ===== -->
+  @if (resumenAlmacen(); as ra) {
+  <div class="kx-resumen kx-alm">
+    <div class="kx-resumen__titulo">
+      <mat-icon>warehouse</mat-icon>
+      <span>Almacén: <strong>{{ ra.kardex.nombre }}</strong> — ganancia de lo entregado</span>
+    </div>
+    <div class="kx-tiles">
+      <div class="kx-tile"><small>Saldo inicial (a costo)</small><strong>Bs {{ ra.kardex.saldoInicial | number:'1.2-2' }}</strong></div>
+      <div class="kx-tile"><small>Compras</small><strong>Bs {{ ra.compras | number:'1.2-2' }}</strong></div>
+      <div class="kx-tile"><small>Cobrado por entregas</small><strong>Bs {{ ra.cobrado | number:'1.2-2' }}</strong></div>
+      <div class="kx-tile"><small>Costo de lo entregado</small><strong>Bs {{ ra.costoEntregado | number:'1.2-2' }}</strong></div>
+      <div class="kx-tile kx-tile--destacado"><small>Ganancia</small><strong>Bs {{ ra.ganancia | number:'1.2-2' }}</strong></div>
+      <div class="kx-tile"><small>Queda en almacén (a costo)</small><strong>Bs {{ ra.enAlmacen | number:'1.2-2' }}</strong></div>
+    </div>
+    @if (ra.entregas.length) {
+    <table class="kx-alm__tabla">
+      <thead>
+        <tr><th>Fecha</th><th>Deudor</th><th>Detalle</th><th class="kx-inv__num">Cobrado Bs</th><th class="kx-inv__num">Costo Bs</th><th class="kx-inv__num">Ganancia Bs</th></tr>
+      </thead>
+      <tbody>
+        @for (e of ra.entregas; track e.idMovimiento) {
+        <tr>
+          <td>{{ e.fecha | date:'dd/MM/yyyy' }}</td>
+          <td>{{ e.deudor?.codigo ?? '—' }}</td>
+          <td>{{ e.detalle }}</td>
+          <td class="kx-inv__num">{{ e.cobrado | number:'1.2-2' }}</td>
+          <td class="kx-inv__num">{{ e.costo | number:'1.2-2' }}</td>
+          <td class="kx-inv__num"><strong>{{ e.ganancia | number:'1.2-2' }}</strong></td>
+        </tr>
+        }
+      </tbody>
+    </table>
+    } @else {
+    <p class="kx-alm__vacio">Todavía no hay entregas a deudores. Las compras se registran como DEBE (desde la caja o el banco eligiendo este kardex).</p>
+    }
   </div>
   }
 
@@ -320,7 +402,17 @@
 
         <ng-container matColumnDef="detalle">
           <th mat-header-cell *matHeaderCellDef>Detalle</th>
-          <td mat-cell *matCellDef="let m">{{ m.detalle }}</td>
+          <td mat-cell *matCellDef="let m">
+            {{ m.detalle }}
+            @if (m.costoAlmacen != null) {
+            <div class="kx-alm__nota"><mat-icon inline>warehouse</mat-icon> {{ costoAlmacenTexto(m) }}</div>
+            } @else if (m.idMovimientoAlmacen) {
+            <div class="kx-alm__nota"><mat-icon inline>inventory_2</mat-icon> Entrega de almacén (sin caja)</div>
+            }
+            @if (m.activo === false) {
+            <div class="anulacion-info"><mat-icon>block</mat-icon>{{ m | anulacion }}</div>
+            }
+          </td>
         </ng-container>
 
         <!-- Recibo que generó la línea (seguimiento): clic abre su PDF. Sin
@@ -395,7 +487,7 @@
             </button>
             }
             @if (m.activo === false) {
-            <mat-icon class="kx-lock" matTooltip="Línea desactivada">block</mat-icon>
+            <mat-icon class="kx-lock" [matTooltip]="m | anulacion">block</mat-icon>
             } @else if (m.origen) {
             <!-- La generó otro documento: se anula o corrige desde ahí. Acá
                  solo se reclasifica. -->
@@ -408,6 +500,9 @@
             } @else {
             <button mat-icon-button color="primary" matTooltip="Editar" (click)="editarMovimiento(m)">
               <mat-icon>edit</mat-icon>
+            </button>
+            <button mat-icon-button matTooltip="Pasar a otro kardex (o sacarla del kardex)" (click)="cambiarKardexLinea(m)">
+              <mat-icon>swap_horiz</mat-icon>
             </button>
             <button mat-icon-button color="warn" matTooltip="Desactivar" (click)="desactivarMovimiento(m)">
               <mat-icon>block</mat-icon>
@@ -534,12 +629,7 @@
 
         <ng-container matColumnDef="codigo">
           <th mat-header-cell *matHeaderCellDef>Código</th>
-          <td mat-cell *matCellDef="let k" class="kx-codigo">{{ k.codigo || '—' }}</td>
-        </ng-container>
-
-        <ng-container matColumnDef="numero">
-          <th mat-header-cell *matHeaderCellDef>N°</th>
-          <td mat-cell *matCellDef="let k">{{ k.numero }}</td>
+          <td mat-cell *matCellDef="let k" class="kx-codigo">{{ k.codigo || '—' }} @if (k.numero > 1) { <span class="kardex-numero" matTooltip="Libro N°{{ k.numero }}: el N°{{ k.numero - 1 }} se cerró y su saldo pasó a este">N°{{ k.numero }}</span> }</td>
         </ng-container>
 
         <ng-container matColumnDef="gestion">

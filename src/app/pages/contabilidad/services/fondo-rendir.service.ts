@@ -4,6 +4,8 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { APP_CONFIG } from 'src/app/config';
 import {
+  DevolverFondoRendirRequest,
+  EditarFondoRendirRequest,
   EntregarFondoRendirRequest,
   ExcelFondoRendirRequest,
   FiltroFondoRendirRequest,
@@ -55,6 +57,21 @@ export class FondoRendirService {
     return this.http.post<FondoRendirCuentas>(`${this.baseUrl}/detalle`, data);
   }
 
+  /** Corrige la entrega de un fondo PENDIENTE; el back recalcula caja/banco. */
+  editar(id: string | number, data: EditarFondoRendirRequest): Observable<FondoRendirCuentas> {
+    return this.http.put<FondoRendirCuentas>(`${this.baseUrl}/${id}`, data);
+  }
+
+  /** N° de la hoja física (null = se usa el N° del fondo). */
+  cambiarNumeroHoja(
+    id: string | number,
+    numeroHoja: number | null,
+  ): Observable<FondoRendirCuentas> {
+    return this.http.patch<FondoRendirCuentas>(`${this.baseUrl}/${id}/numero-hoja`, {
+      numeroHoja,
+    });
+  }
+
   /** Baja lógica de una línea de justificación; devuelve el fondo completo. */
   cambiarEstadoDetalle(
     id: string | number,
@@ -85,6 +102,16 @@ export class FondoRendirService {
   }
 
   /** Devuelve el excedente al destinatario con un recibo de egreso. */
+  /** Anula el fondo entero: entrega (recibo o caja/banco), comprobantes, pagos y cierre. */
+  anular(id: string | number, motivo: string): Observable<FondoRendirCuentas> {
+    return this.http.post<FondoRendirCuentas>(`${this.baseUrl}/${id}/anular`, { motivo });
+  }
+
+  /** Anula el pago/reposición para corregirlo (revierte caja/banco y kardex). */
+  anularReposicion(id: string | number): Observable<FondoRendirCuentas> {
+    return this.http.post<FondoRendirCuentas>(`${this.baseUrl}/${id}/anular-reposicion`, {});
+  }
+
   reponer(
     id: string | number,
     data: ReponerFondoRendirRequest,
@@ -93,6 +120,28 @@ export class FondoRendirService {
       `${this.baseUrl}/${id}/reponer`,
       data,
     );
+  }
+
+  /** El destinatario devuelve el saldo no gastado: ingreso a caja/banco. */
+  devolver(
+    id: string | number,
+    data: DevolverFondoRendirRequest,
+  ): Observable<FondoRendirCuentas> {
+    return this.http.post<FondoRendirCuentas>(
+      `${this.baseUrl}/${id}/devolver`,
+      data,
+    );
+  }
+
+  /** Hoja "RENDICIÓN DE CUENTAS N° X" de un fondo (como el modelo físico). */
+  descargarRendicion(
+    id: string | number,
+    formato: FormatoReporte = 'PDF',
+  ): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${id}/rendicion`, {
+      params: new HttpParams().set('formato', formato),
+      responseType: 'blob',
+    });
   }
 
   /** Aplica a este fondo el saldo a favor de fondos anteriores del

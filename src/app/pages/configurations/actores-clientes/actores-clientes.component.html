@@ -7,7 +7,15 @@
   </mat-card-header>
 
   <mat-card-content class="b-t-1">
-    <mat-tab-group animationDuration="200ms" mat-stretch-tabs="false">
+    <mat-tab-group animationDuration="200ms" mat-stretch-tabs="false" [selectedIndex]="pestanaIndex()"
+      (selectedIndexChange)="onPestanaChange($event)">
+
+      <!-- Como en la bandeja de Kardex: "Todos" busca en todas las secciones. -->
+      <mat-tab label="Todos">
+        <div class="tab-body">
+          <app-todos-actores-clientes (irAPestana)="irAPestana($event)"></app-todos-actores-clientes>
+        </div>
+      </mat-tab>
 
       <!-- Mismo orden y nombres que la bandeja de Kardex (kardex-tipos.ts). -->
       <mat-tab [label]="pestana('ACTOR')">

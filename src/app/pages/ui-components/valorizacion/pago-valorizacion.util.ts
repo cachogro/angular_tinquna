@@ -1,4 +1,5 @@
 import { MatDialog } from '@angular/material/dialog';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { Observable } from 'rxjs';
 import {
   PagoValorizacionDialogComponent,
@@ -30,7 +31,7 @@ export function abrirPagoValorizacion(
   return dialog
     .open(PagoValorizacionDialogComponent, {
       data,
-      width: '720px',
+      width: ANCHO_DIALOGO_PAGO,
       maxWidth: '95vw',
       autoFocus: false,
       panelClass: 'tema-contabilidad',

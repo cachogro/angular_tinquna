@@ -46,3 +46,18 @@ html .dark-theme .tema-configuracion {
   --mat-sys-primary: #0f9488;
   --mat-sys-primary-fixed-dim: rgba(15, 148, 136, 0.2);
 }
+
+// Agenda (/agenda): no es un módulo con ruta propia de color; sus diálogos
+// llevan panelClass 'tema-agenda' para usar el naranja de la marca, el mismo
+// de la página, también cuando se abren desde el panel principal o la campana.
+html .tema-agenda {
+  --mat-sys-primary: #ff914c;
+  --mat-sys-on-primary: #ffffff;
+  --mat-sys-primary-fixed-dim: rgba(255, 145, 76, 0.15);
+}
+
+html .tema-agenda.dark-theme,
+html .dark-theme .tema-agenda {
+  --mat-sys-primary: #f97f3a;
+  --mat-sys-primary-fixed-dim: rgba(249, 127, 58, 0.18);
+}

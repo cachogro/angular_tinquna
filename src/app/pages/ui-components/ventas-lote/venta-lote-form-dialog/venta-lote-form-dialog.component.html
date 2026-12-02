@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>Vender lote</h2>
+<h2 mat-dialog-title>{{ reservar ? 'Asignar lote a un cliente' : 'Vender lote' }}</h2>
 
 <mat-dialog-content>
   @if (cargando()) {
@@ -8,41 +8,63 @@
   </div>
   } @else {
   <form [formGroup]="form" class="vf-form">
-    <mat-form-field appearance="outline" class="vf-full">
-      <mat-label>Lote (promedio)</mat-label>
-      <mat-select formControlName="idPromedioMineral">
-        @for (p of promedios(); track p.id) {
-        <mat-option [value]="p.id">
-          {{ etiquetaPromedio(p) }} — {{ p.pesoTotalKilogramos | number:'1.0-2' }} kg ·
-          Bs {{ p.totalEfectivoInvertido | number:'1.2-2' }}
-        </mat-option>
-        } @empty {
-        <mat-option disabled>No hay lotes sin vender</mat-option>
+    <div class="vf-full vf-lote-fila">
+      <mat-form-field appearance="outline" class="vf-lote-sel">
+        <mat-label>Lote que se vende</mat-label>
+        <mat-select formControlName="idLoteMineral">
+          @for (l of lotes(); track l.id) {
+          <mat-option [value]="l.id">
+            <strong>{{ etiquetaLote(l) }}</strong> — {{ l.pesoTotalKilogramos | number:'1.0-2' }} kg ·
+            Bs {{ l.totalEfectivoInvertido | number:'1.2-2' }}
+          </mat-option>
+          } @empty {
+          <mat-option disabled>No hay lotes disponibles: arma uno con "Armar lote"</mat-option>
+          }
+        </mat-select>
+        <mat-hint>Solo lotes disponibles (sin vender).</mat-hint>
+        @if (f.idLoteMineral.hasError('required') && f.idLoteMineral.touched) {
+        <mat-error>Elige el lote</mat-error>
         }
-      </mat-select>
-      @if (f.idPromedioMineral.hasError('required') && f.idPromedioMineral.touched) {
-      <mat-error>Obligatorio</mat-error>
-      }
-    </mat-form-field>
+      </mat-form-field>
+      <button mat-stroked-button type="button" class="vf-armar" (click)="armarLote()">
+        <mat-icon>add_box</mat-icon> Armar lote
+      </button>
+    </div>
 
-    @if (promedioSeleccionado(); as p) {
-    <div class="vf-resumen vf-full">
-      <div>
-        <small>Efectivo invertido</small>
-        <strong>Bs {{ p.totalEfectivoInvertido | number:'1.2-2' }}</strong>
-      </div>
-      <div>
-        <small>Peso total</small>
-        <strong>{{ p.pesoTotalKilogramos | number:'1.0-2' }} kg</strong>
-      </div>
-      <div>
-        <small>Leyes promedio</small>
-        <strong>
-          @for (l of p.leyes; track l.idMineral) {
-          <span class="vf-ley">{{ l.mineral }} {{ l.leyPromedio | number:'1.0-4' }} {{ l.leyUnidad }}</span>
-          } @empty { — }
-        </strong>
-      </div>
+    @if (loteElegido(); as l) {
+    <div class="vf-full vf-promedios">
+      <table>
+        <thead>
+          <tr>
+            <th>Promedio</th>
+            <th class="vf-num">Peso (kg)</th>
+            <th>Leyes</th>
+            <th class="vf-num">Invertido (Bs)</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of l.promedios ?? []; track p.id) {
+          <tr>
+            <td><strong>{{ p.codigo }}</strong>@if (p.descripcion) { <small class="vf-desc"> · {{ p.descripcion }}</small> }</td>
+            <td class="vf-num">{{ p.pesoTotalKilogramos | number:'1.0-2' }}</td>
+            <td>
+              @for (x of p.leyes; track x.idMineral) {
+              <span class="vf-ley">{{ x.mineral }} {{ x.leyPromedio | number:'1.0-3' }}</span>
+              } @empty { — }
+            </td>
+            <td class="vf-num">{{ p.totalEfectivoInvertido | number:'1.2-2' }}</td>
+          </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Lote {{ l.codigo }} ({{ l.cantidadPromedios }})</td>
+            <td class="vf-num">{{ l.pesoTotalKilogramos | number:'1.0-2' }}</td>
+            <td>{{ leyesTexto(l) || '—' }}</td>
+            <td class="vf-num">{{ l.totalEfectivoInvertido | number:'1.2-2' }}</td>
+          </tr>
+        </tfoot>
+      </table>
     </div>
     }
 
@@ -112,9 +134,53 @@
     </mat-form-field>
     }
 
+    @if (reservar) {
+    <p class="vf-full vf-nota-reserva">
+      El lote queda <strong>reservado</strong> para este cliente: nadie más puede venderlo. Mientras no tenga precio ni
+      pagos se puede seguir modificando. El precio se registra después con <strong>Vender</strong>.
+    </p>
+    } @else {
+    <mat-form-field appearance="outline" class="vf-full">
+      <mat-label>Precio de venta ({{ esUsd ? '$us' : 'Bs' }})</mat-label>
+      <input matInput appMonto="2" class="input-monto" formControlName="montoVenta" />
+      <mat-hint>Lo que paga el cliente por el lote. Vacío = todavía no se sabe (se registra después).</mat-hint>
+      @if (f.montoVenta.invalid && f.montoVenta.touched) {
+      <mat-error>Número mayor a 0, con hasta 2 decimales</mat-error>
+      }
+    </mat-form-field>
+
+    @if (ventaBs() != null) {
+    <div class="vf-resumen vf-resumen--ganancia vf-full">
+      <div>
+        <small>Invertido</small>
+        <strong>Bs {{ (invertido() ?? 0) | number:'1.2-2' }}</strong>
+      </div>
+      <div>
+        <small>Venta</small>
+        <strong>Bs {{ ventaBs() | number:'1.2-2' }}</strong>
+      </div>
+      @if (ganancia(); as g) {
+      <div>
+        <small>{{ g < 0 ? 'Pérdida' : 'Ganancia' }}</small>
+        <strong [class.vf-negativo]="g < 0" [class.vf-positivo]="g >= 0">Bs {{ g | number:'1.2-2' }}</strong>
+      </div>
+      } @else if (ganancia() === 0) {
+      <div>
+        <small>Ganancia</small>
+        <strong>Bs 0,00</strong>
+      </div>
+      }
+    </div>
+
+    <mat-checkbox formControlName="cobrarAhora" class="vf-full">
+      El cliente ya pagó: registrar ahora el ingreso (caja o banco) con su recibo
+    </mat-checkbox>
+    }
+    }
+
     <mat-form-field appearance="outline" class="vf-full">
       <mat-label>Observaciones (opcional)</mat-label>
-      <input matInput formControlName="observaciones" maxlength="255" />
+      <input appMayusculas matInput formControlName="observaciones" maxlength="255" />
       <mat-hint align="end">{{ f.observaciones.value?.length ?? 0 }}/255</mat-hint>
     </mat-form-field>
   </form>
@@ -128,7 +194,7 @@
     <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
     <span>Guardando...</span>
     } @else {
-    <span>Registrar venta</span>
+    <span>{{ reservar ? 'Reservar lote' : 'Registrar venta' }}</span>
     }
   </button>
 </mat-dialog-actions>

@@ -4,6 +4,7 @@ import {
   AbstractControl,
   FormArray,
   FormBuilder,
+  FormControl,
   FormGroup,
   ReactiveFormsModule,
   ValidationErrors,
@@ -28,6 +29,7 @@ import { MatTooltipModule } from '@angular/material/tooltip';
 import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 
 import { ParametricaDialogShellComponent } from '../shared/parametrica-dialog-shell.component';
+import { PlanCuentasFieldComponent } from 'src/app/pages/contabilidad/components/plan-cuentas-field/plan-cuentas-field.component';
 import {
   CuentaFinanciera,
   EntidadFinanciera,
@@ -83,6 +85,7 @@ interface FilaCuentaRaw {
     MatCardModule,
     MatCheckboxModule,
     ParametricaDialogShellComponent,
+    PlanCuentasFieldComponent,
   ],
   templateUrl: './entidad-financiera-form-dialog.component.html',
   styleUrl: './entidad-financiera-form-dialog.component.scss',
@@ -119,6 +122,11 @@ export class EntidadFinancieraFormDialogComponent implements OnInit {
     sigla: ['', [Validators.required, Validators.maxLength(10)]],
     cuentas: this.fb.array([], this.sinNumerosCuentaRepetidos),
   });
+
+  /** Control del plan de cuentas de una fila de cuenta bancaria. */
+  controlPlanCuentas(fila: AbstractControl): FormControl<number | null> {
+    return fila.get('idPlanCuentas') as FormControl<number | null>;
+  }
 
   get cuentas(): FormArray {
     return this.form.get('cuentas') as FormArray;

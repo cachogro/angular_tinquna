@@ -26,6 +26,7 @@
           <mat-option value="RENDIDO_TOTAL">Rendido total</mat-option>
           <mat-option value="RENDIDO_EN_EXCESO">Rendido en exceso</mat-option>
           <mat-option value="CERRADO_CON_DEUDA">Cerrado con deuda</mat-option>
+          <mat-option value="ANULADO">Anulado</mat-option>
         </mat-select>
       </mat-form-field>
 
@@ -54,13 +55,18 @@
 
           <!-- N° de seguimiento: el id del fondo. -->
           <ng-container matColumnDef="numero">
-            <th mat-header-cell *matHeaderCellDef>ID</th>
-            <td mat-cell *matCellDef="let f"><strong>{{ f.id }}</strong></td>
+            <th mat-header-cell *matHeaderCellDef>N°</th>
+            <td mat-cell *matCellDef="let f"><strong>{{ f.numeroHoja ?? f.id }}</strong>@if (f.numeroHoja != null && f.numeroHoja !== +f.id) { <small class="fr-id-sistema" [matTooltip]="'Fondo ' + f.id + ' del sistema'">({{ f.id }})</small> }</td>
           </ng-container>
 
           <ng-container matColumnDef="destinatario">
             <th mat-header-cell *matHeaderCellDef>Destinatario</th>
-            <td mat-cell *matCellDef="let f">{{ nombreDestinatario(f) }}</td>
+            <td mat-cell *matCellDef="let f">
+              {{ nombreDestinatario(f) }}
+              @if (kardexReferencia(f); as referencia) {
+              <small class="kardex-referencia" matTooltip="Kardex del destinatario (el fondo no pasa por su kardex)">{{ referencia }}</small>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="fecha">
@@ -70,7 +76,31 @@
 
           <ng-container matColumnDef="concepto">
             <th mat-header-cell *matHeaderCellDef>Concepto</th>
-            <td mat-cell *matCellDef="let f">{{ f.concepto }}</td>
+            <td mat-cell *matCellDef="let f">
+              {{ f.concepto }}
+              @if (f.estado === 'ANULADO') {
+              <div class="anulacion-info"><mat-icon>block</mat-icon>{{ f | anulacion }}</div>
+              @if (f.motivoAnulacion) {<div class="anulacion-info">Motivo: {{ f.motivoAnulacion }}</div>}
+              }
+            </td>
+          </ng-container>
+
+          <!-- Recibo con que se entregó el fondo (y el de devolución del excedente). -->
+          <ng-container matColumnDef="recibo">
+            <th mat-header-cell *matHeaderCellDef>Recibo</th>
+            <td mat-cell *matCellDef="let f" class="fl-recibo">
+              @if (codigoRecibo(f)) {
+              <strong [matTooltip]="'Recibo de entrega · ' + (f.recibo?.estado ?? '')">{{ codigoRecibo(f) }}</strong>
+              @if (f.recibo?.estado === 'ANULADO') { <small class="fl-recibo__anulado">anulado</small> }
+              } @else {
+              <span class="fl-recibo__sin">Sin recibo</span>
+              }
+              @if (codigoReciboReposicion(f)) {
+              <small class="fl-recibo__repo" matTooltip="Recibo de devolución del excedente">
+                Devolución {{ codigoReciboReposicion(f) }}
+              </small>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="entregado">
@@ -102,6 +132,7 @@
               <span class="fl-estado" [class]="'fl-estado--' + f.estado.toLowerCase()">
                 {{ estadoLabel(f.estado) }}
               </span>
+
             </td>
           </ng-container>
 
@@ -115,6 +146,15 @@
             <td mat-cell *matCellDef="let f">
               <button mat-icon-button matTooltip="Ver detalle" (click)="verDetalle(f)">
                 <mat-icon>visibility</mat-icon>
+              </button>
+              @if (f.estado !== 'ANULADO') {
+              <button mat-icon-button color="warn" matTooltip="Anular fondo (y sus gastos, pagos y recibo)" (click)="anularFondo(f)">
+                <mat-icon>block</mat-icon>
+              </button>
+              }
+              <button mat-icon-button [matTooltip]="'Rendición de cuentas N° ' + (f.numeroHoja ?? f.id)"
+                (click)="verRendicion(f)" [disabled]="descargandoPdf() === f.id">
+                <mat-icon>request_quote</mat-icon>
               </button>
               @if (f.idRecibo) {
               <button mat-icon-button [matTooltip]="'Imprimir recibo ' + codigoRecibo(f)" [matMenuTriggerFor]="menuPdf"
@@ -139,7 +179,7 @@
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-          <tr mat-row *matRowDef="let f; columns: columnas"></tr>
+          <tr mat-row *matRowDef="let f; columns: columnas" [class.fila-anulada]="f.estado === 'ANULADO'"></tr>
         </table>
       </div>
 

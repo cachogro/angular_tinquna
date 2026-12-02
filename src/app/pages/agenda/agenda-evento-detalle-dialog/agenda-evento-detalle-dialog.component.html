@@ -1,0 +1,87 @@
+@if (evento(); as e) {
+<div class="ad-cabecera" [attr.data-tipo]="e.tipo" [class.ad-cabecera--cancelado]="cancelado()">
+  <mat-icon class="ad-cabecera__icono">{{ tipo()?.icono }}</mat-icon>
+  <div class="ad-cabecera__texto">
+    <span class="ad-cabecera__tipo">
+      {{ tipo()?.etiqueta }}
+      @if (e.prioridad === 'ALTA') { · <b class="ad-alta">Importante</b> }
+    </span>
+    <h2 class="ad-titulo" [class.ad-titulo--tachado]="cancelado() || e.completado">{{ e.titulo }}</h2>
+  </div>
+  <button mat-icon-button (click)="cerrar()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+</div>
+
+<mat-dialog-content class="ad">
+  @if (cancelado()) {
+  <div class="ad-banner ad-banner--cancelado">
+    <mat-icon>event_busy</mat-icon>
+    <span>Esta actividad se canceló.@if (e.motivoCancelacion) { Motivo: {{ e.motivoCancelacion }} }</span>
+  </div>
+  } @else if (e.completado) {
+  <div class="ad-banner ad-banner--hecho">
+    <mat-icon>check_circle</mat-icon>
+    <span>La marcaste como hecha.</span>
+  </div>
+  }
+
+  <ul class="ad-datos">
+    <li><mat-icon>schedule</mat-icon><span>{{ cuando() }}</span></li>
+    @if (e.lugar) {
+    <li><mat-icon>place</mat-icon><span>{{ e.lugar }}</span></li>
+    }
+    <li><mat-icon>alarm</mat-icon><span>Aviso: {{ aviso() }}</span></li>
+    <li>
+      <mat-icon>{{ e.alcance === 'PERSONAL' ? 'lock' : 'groups' }}</mat-icon>
+      <span>{{ e.alcance === 'PERSONAL' ? 'Personal (solo tú la ves)' : 'Para: ' + e.destinatarios }}</span>
+    </li>
+    @if (!e.esMio || e.alcance !== 'PERSONAL') {
+    <li><mat-icon>person</mat-icon><span>Programada por {{ e.esMio ? 'ti' : e.creador.nombre }}</span></li>
+    }
+  </ul>
+
+  @if (e.descripcion) {
+  <p class="ad-descripcion">{{ e.descripcion }}</p>
+  }
+
+  @if (e.alcance !== 'PERSONAL' && !cancelado()) {
+  <p class="ad-nota">
+    <mat-icon>info</mat-icon>
+    Cada participante marca la suya como hecha; lo que marques aquí solo cambia tu agenda.
+  </p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions class="ad-acciones">
+  @if (e.puedeEditar) {
+  <button mat-button class="ad-borrar" (click)="borrar()" [disabled]="ocupado() || (cancelado() && e.alcance !== 'PERSONAL')">
+    <mat-icon>{{ e.alcance === 'PERSONAL' ? 'delete' : 'event_busy' }}</mat-icon> {{ textoBorrar() }}
+  </button>
+  }
+  <span class="ad-espacio"></span>
+  @if (e.puedeEditar && !cancelado()) {
+  <button mat-stroked-button (click)="editar()" [disabled]="ocupado()">
+    <mat-icon>edit</mat-icon> Editar
+  </button>
+  }
+  @if (!cancelado()) {
+  <button mat-flat-button color="primary" (click)="alternarHecho()" [disabled]="ocupado()">
+    <mat-icon>{{ e.completado ? 'undo' : 'check' }}</mat-icon>
+    {{ e.completado ? 'Marcar pendiente' : 'Marcar como hecha' }}
+  </button>
+  }
+</mat-dialog-actions>
+} @else if (error()) {
+<mat-dialog-content>
+  <div class="ad-error">
+    <mat-icon>event_busy</mat-icon>
+    <p>{{ error() }}</p>
+  </div>
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cerrar()">Cerrar</button>
+</mat-dialog-actions>
+} @else {
+<mat-dialog-content>
+  <div class="ad-error"><mat-spinner diameter="32"></mat-spinner></div>
+</mat-dialog-content>
+}

@@ -1,0 +1,123 @@
+<h2 mat-dialog-title>
+  Condonar deuda · {{ data.codigoKardex }}
+  <small class="cd-nombre">{{ data.nombreDestinatario }}</small>
+</h2>
+
+<mat-dialog-content>
+  <div class="cd-saldo">
+    <div>
+      <small>Debe hoy</small>
+      <strong>Bs {{ saldo() | number: '1.2-2' }}</strong>
+    </div>
+    <div>
+      <small>Queda después de condonar</small>
+      <strong [class.cd-cero]="saldoResultante() === 0">Bs {{ saldoResultante() | number: '1.2-2' }}</strong>
+    </div>
+  </div>
+
+  <p class="cd-ayuda">
+    Acuerdo con el deudor: lo que se le perdona baja su deuda con una línea HABER "CONDONACIÓN DE DEUDA" en el
+    kardex, sin salida de caja ni banco. Lo que sí pagó se registra antes con su recibo, como siempre.
+  </p>
+
+  @if (saldo() > 0) {
+  <form [formGroup]="form" class="cd-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Monto a condonar (Bs)</mat-label>
+      <input matInput appMonto formControlName="monto" />
+      <button mat-button matSuffix type="button" (click)="todo()" matTooltip="Condonar todo lo que debe">Todo</button>
+      @if (superaDeuda()) {
+      <mat-hint class="cd-error">Supera la deuda</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Fecha del acuerdo</mat-label>
+      <input matInput class="input-fecha" [matDatepicker]="picker" [max]="hoy" formControlName="fecha" />
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Autorizó</mat-label>
+      <mat-select formControlName="idPersonaAutorizo">
+        @for (p of autorizadas(); track p.id) {
+        <mat-option [value]="p.id">{{ p.nombre }}{{ p.representanteLegal ? ' (representante legal)' : '' }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>N° de acta / acuerdo (opcional)</mat-label>
+      <input matInput appMayusculas formControlName="nroDocumento" maxlength="100" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="cd-ancho">
+      <mat-label>Motivo / acuerdo</mat-label>
+      <input matInput appMayusculas formControlName="motivo" maxlength="500"
+        placeholder="EJ. PAGÓ 1.000 DE 1.500 Y SE LE PERDONA EL SALDO" />
+      @if (f.motivo.hasError('required') && f.motivo.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    @if (saldoResultante() === 0) {
+    <mat-checkbox formControlName="cerrarKardex" class="cd-ancho">
+      Cerrar el kardex definitivamente (queda en 0)
+    </mat-checkbox>
+    }
+  </form>
+  } @else {
+  <p class="cd-ayuda"><mat-icon inline>info</mat-icon> El kardex no tiene deuda para condonar.</p>
+  }
+
+  <h3 class="cd-titulo">Historial de condonaciones</h3>
+  @if (cargando()) {
+  <mat-spinner diameter="24"></mat-spinner>
+  } @else if (historial().length === 0) {
+  <p class="cd-ayuda">Sin condonaciones.</p>
+  } @else {
+  <table class="cd-tabla">
+    <thead>
+      <tr>
+        <th>Fecha</th><th>Debía</th><th>Condonado</th><th>Quedó</th><th>Motivo</th><th>N° acta</th><th>Autorizó</th><th>Estado</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of historial(); track c.id) {
+      <tr [class.cd-anulada]="c.estado === 'ANULADA'">
+        <td>{{ fechaFmt(c.fecha) }}</td>
+        <td class="num">{{ +c.saldoAnterior | number: '1.2-2' }}</td>
+        <td class="num">{{ +c.montoCondonado | number: '1.2-2' }}</td>
+        <td class="num">{{ +c.saldoResultante | number: '1.2-2' }}</td>
+        <td>{{ c.motivo }}</td>
+        <td>{{ c.nroDocumento || '—' }}</td>
+        <td>{{ autorizoNombre(c) }}</td>
+        <td>
+          {{ c.estado }}{{ c.cerroKardex ? ' · cerró el kardex' : '' }}
+          @if (c.estado === 'ANULADA') {
+          <small class="cd-motivo-anul" [matTooltip]="'Por ' + c.anuladoPor">{{ c.motivoAnulacion }}</small>
+          }
+        </td>
+        <td>
+          @if (c.estado === 'VIGENTE' && !c.cerroKardex) {
+          <button mat-icon-button matTooltip="Anular (borra su línea del kardex)" [disabled]="guardando()" (click)="anular(c)">
+            <mat-icon>undo</mat-icon>
+          </button>
+          }
+        </td>
+      </tr>
+      }
+    </tbody>
+  </table>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cerrar()">Cerrar</button>
+  @if (saldo() > 0) {
+  <button mat-flat-button color="primary" [disabled]="guardando() || superaDeuda()" (click)="guardar()">
+    @if (guardando()) {<mat-spinner diameter="18"></mat-spinner>} @else {Condonar}
+  </button>
+  }
+</mat-dialog-actions>

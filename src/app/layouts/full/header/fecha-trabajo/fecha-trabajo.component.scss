@@ -1,0 +1,102 @@
+:host {
+  display: inline-flex;
+  position: relative;
+  min-width: 0;
+}
+
+.ft-oculto {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  border: 0;
+  padding: 0;
+  pointer-events: none;
+}
+
+.ft {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--tk-borde, #e0d4cc);
+  background: transparent;
+  color: var(--mat-sys-on-background);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: var(--mat-sys-primary);
+  }
+}
+
+/* Con fecha elegida: resaltada para que no se olvide que está puesta. */
+.ft--activa {
+  gap: 0;
+  padding: 0 2px;
+  border: 1px solid #f0a35c;
+  background: #fff3e6;
+  color: #8a3d00;
+  cursor: default;
+}
+
+.ft__fecha {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+
+  &:hover {
+    background: rgb(240 163 92 / 0.18);
+  }
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+    color: #c25e00;
+  }
+}
+
+.ft__flecha {
+  --mdc-icon-button-state-layer-size: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+  color: #8a3d00;
+
+  mat-icon {
+    font-size: 20px;
+    width: 20px;
+    height: 20px;
+  }
+}
+
+:host-context(.dark-theme) .ft--activa {
+  background: rgb(240 163 92 / 0.14);
+  color: #ffc58f;
+}
+
+:host-context(.dark-theme) .ft__flecha {
+  color: #ffc58f;
+}
+
+@media (max-width: 720px) {
+  .ft__etiqueta {
+    display: none;
+  }
+}

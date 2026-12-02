@@ -271,3 +271,41 @@
   width: 18px;
   height: 18px;
 }
+
+/* ===== Título con N° de hoja ===== */
+.fdd-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.fdd-titulo__id {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.6;
+}
+
+.fdd-titulo__btn mat-icon {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+/* La barra de carga va pegada a la tabla. */
+app-fondo-rendir-comprobante-barra {
+  margin-bottom: 8px;
+}
+
+.fdd-tipo--kardex {
+  background: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent);
+  color: var(--mat-sys-primary);
+}
+
+.fdd-pie {
+  height: 30px;
+}
+
+.fdd-total {
+  font-weight: 700;
+  font-size: 12px;
+}

@@ -1,4 +1,4 @@
-import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 // src/app/pages/contabilidad/kardex/movimiento-kardex-form-dialog/movimiento-kardex-form-dialog.component.ts
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
@@ -70,9 +70,12 @@ import {
   leerPagosMixtos,
 } from '../../components/pagos-adicionales-fields/pagos-adicionales-fields.component';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
-import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
+import { fijarAutorizoBancario, precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import { AuthService } from '../../../../core/auth/services/auth.service';
 import { unirComprobante } from 'src/app/shared/utils/comprobante.util';
+import { ConceptoAutocompleteComponent } from '../../components/concepto-autocomplete/concepto-autocomplete.component';
+import { fechaPropuesta, fechaTrabajoIso } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 
 export interface MovimientoKardexFormDialogData {
   idKardex: string;
@@ -103,6 +106,8 @@ type PlanCuentasControlValue = PlanCuentas | string | null;
   selector: 'app-movimiento-kardex-form-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
+    ConceptoAutocompleteComponent,
     FechaInputDirective,
     MontoInputDirective,
     MayusculasDirective,
@@ -160,7 +165,8 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
   }
 
   readonly form = new FormGroup({
-    fecha: new FormControl<Date | null>(null, [Validators.required]),
+    // Migración: con fecha de trabajo, se propone esa.
+    fecha: new FormControl<Date | null>(fechaTrabajoIso() ? fechaPropuesta() : null, [Validators.required]),
     /** Migración: N° del recibo físico cuando el pago genera recibo. */
     numeroRecibo: new FormControl<number | null>(null, [Validators.min(1), Validators.pattern(/^[0-9]+$/)]),
     tipo: new FormControl<TipoMovimientoKardexLinea | null>(null, [
@@ -180,7 +186,7 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
       Validators.required,
       Validators.maxLength(255),
     ]),
-    nroComprobante: new FormControl('', [Validators.maxLength(30)]),
+    nroComprobante: new FormControl('', [Validators.maxLength(100)]),
     facturaRecibo: new FormControl('', [Validators.maxLength(50)]),
     // Obligatorio en la liquidación de minerales de un cliente.
     lote: new FormControl('', [Validators.maxLength(100)]),
@@ -319,15 +325,22 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         ? [Validators.required, Validators.maxLength(100)]
         : [Validators.maxLength(100)],
     );
-    idPersonaAutorizo.setValidators(
-      (this.esCliente || this.esReconocimiento) && editable ? [Validators.required] : [],
-    );
-    planCuentas.setValidators(this.esReconocimiento && editable ? [Validators.required] : []);
+    // Plan de cuentas siempre opcional: la contadora lo asigna después.
+    planCuentas.setValidators([]);
     idFormaPago.updateValueAndValidity({ emitEvent: false });
     lote.updateValueAndValidity({ emitEvent: false });
-    idPersonaAutorizo.updateValueAndValidity({ emitEvent: false });
     planCuentas.updateValueAndValidity({ emitEvent: false });
+    this.sincronizarAutorizo();
     this.sincronizarCamposBanco();
+  }
+
+  /** "Autorizó" es obligatorio siempre que se muestra (sin opción vacía). */
+  private sincronizarAutorizo(): void {
+    const { idPersonaAutorizo } = this.f;
+    idPersonaAutorizo.setValidators(
+      this.muestraAutorizo && !this.origen ? [Validators.required] : [],
+    );
+    idPersonaAutorizo.updateValueAndValidity({ emitEvent: false });
   }
 
   /** El pago de una deuda personal (HABER nuevo en un kardex PERSONAL o
@@ -383,12 +396,6 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
         c.moneda === moneda &&
         (!soloChequera || !!c.manejaCheques),
     );
-  }
-
-/** Efectivo o depósito en Bs: el monto se redondea a décimos (no hay
-   *  monedas de menos de 10 centavos). */
-  get redondeaEfectivo(): boolean {
-    return !this.esUsd && esFormaEnEfectivo(this.formaPagoSeleccionada());
   }
 
   /** DEBE o reconocimiento (sale plata) pagado con cheque. */
@@ -466,15 +473,18 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
   private sincronizarCamposBanco(): void {
     const { idCuentaBancaria, nroComprobante } = this.f;
     if (this.requiereCuentaBancaria) {
+      // Por nuestras cuentas autoriza siempre la representante legal.
+      fijarAutorizoBancario(this.f.idPersonaAutorizo, this.personasAutorizadas(), true);
       idCuentaBancaria.setValidators([Validators.required]);
     } else {
       idCuentaBancaria.clearValidators();
       idCuentaBancaria.setValue(null, { emitEvent: false });
     }
+    // Por banco el N° también va a la libreta (hasta 30); si no, hasta 100.
     nroComprobante.setValidators(
       this.requiereComprobante
         ? [Validators.required, Validators.maxLength(30)]
-        : [Validators.maxLength(30)],
+        : [Validators.maxLength(100)],
     );
     idCuentaBancaria.updateValueAndValidity({ emitEvent: false });
     nroComprobante.updateValueAndValidity({ emitEvent: false });
@@ -519,6 +529,7 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
     });
     // Al cambiar la forma de pago se prende/apaga cuenta bancaria + comprobante.
     this.f.idFormaPago.valueChanges.subscribe(() => {
+      this.sincronizarAutorizo();
       this.sincronizarCamposBanco();
       this.descartarCuentaSinChequera();
     });
@@ -725,6 +736,7 @@ export class MovimientoKardexFormDialogComponent implements OnInit {
   guardar(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const mixto = this.permitePagoMixto && this.f.pagosAdicionales.length > 0;

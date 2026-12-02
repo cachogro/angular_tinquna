@@ -1,0 +1,14 @@
+@for (k of kardex; track k.id) {
+<button type="button" class="kardex-link" [class.kardex-link--sub]="!!k.subKardex" (click)="abrir.emit(k)"
+  [matTooltip]="(k.descripcion || 'Sin descripción') + ' · Saldo Bs ' + (k.saldoActual | number:'1.2-2')">
+  @if (k.subKardex) {
+  <mat-icon inline>subdirectory_arrow_right</mat-icon>
+  }
+  <span class="kardex-link__codigo">{{ k.codigo }}</span>
+  @if (k.subKardex && k.descripcion) {
+  <span class="kardex-link__desc">{{ k.descripcion }}</span>
+  }
+</button>
+} @empty {
+<span class="kardex-link__vacio">{{ vacio }}</span>
+}

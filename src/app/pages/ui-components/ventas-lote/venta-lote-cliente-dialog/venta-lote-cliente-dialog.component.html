@@ -123,7 +123,11 @@
         <tr>
           <td>
             <strong>{{ v.codigoLote || '—' }}</strong>
-            <small class="cc-apagado"> · {{ v.promedioMineral?.codigo }}</small>
+            @if ((v.promedios?.length ?? 0) > 1) {
+            <small class="cc-apagado"> · {{ v.promedios?.length }} promedios</small>
+            } @else {
+            <small class="cc-apagado"> · {{ v.promedios?.[0]?.promedioMineral?.codigo }}</small>
+            }
           </td>
           <td>{{ fechaFmt(v.fechaVenta) }}</td>
           <td class="cc-num">{{ estimadoBs(v) != null ? (estimadoBs(v) | number:'1.2-2') : '—' }}</td>

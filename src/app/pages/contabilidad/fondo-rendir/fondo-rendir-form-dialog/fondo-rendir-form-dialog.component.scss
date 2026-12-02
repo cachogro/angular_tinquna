@@ -90,3 +90,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+// Emitir recibo o no (sin recibo: movimiento directo + hoja de rendición).
+.fr-recibo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 12px;
+
+  &__hint {
+    color: rgba(0, 0, 0, 0.6);
+    line-height: 1.3;
+  }
+}

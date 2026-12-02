@@ -1,5 +1,6 @@
 import { MatDialog } from '@angular/material/dialog';
-import { Observable } from 'rxjs';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
+import { Observable, map, of, switchMap } from 'rxjs';
 import { Recibo } from '../../contabilidad/models/recibo.models';
 import {
   ReciboFormDialogComponent,
@@ -19,27 +20,52 @@ export function esVentaCuentaCorriente(v: VentaLote): boolean {
   return v.modalidadVenta === 'COMERCIO_INTERNO';
 }
 
-/** Cobro propio del lote: solo exportación, mientras no esté anulada ni
- *  pagada del todo. */
+/** Cobro del lote. Exportación: mientras no esté anulada ni pagada.
+ *  Comercio interno: solo liquidada con saldo por cobrar (venta al contado:
+ *  el pago entra a caja/banco y cancela la liquidación en el kardex). */
 export function puedeCobrarVentaLote(v: VentaLote): boolean {
-  return !esVentaCuentaCorriente(v) && v.estado !== 'ANULADA' && !v.pagada;
+  if (v.estado === 'ANULADA' || v.pagada) return false;
+  if (!esVentaCuentaCorriente(v)) return true;
+  return v.estado === 'LIQUIDADA' && (v.porCobrarBolivianos ?? 0) > 0;
+}
+
+/** Lo que devuelve el diálogo "Vender lote". */
+export interface ResultadoVenderLote {
+  venta: VentaLote;
+  /** El cliente ya pagó: abrir el recibo de cobro enseguida. */
+  cobrarAhora: boolean;
 }
 
 /** Abre "Vender lote"; con `idCliente` deja ese cliente elegido y fijo.
+ *  Si se marcó que el cliente ya pagó, abre a continuación el recibo de
+ *  INGRESO precargado (caja o banco + HABER en su kardex, que queda en 0).
  *  Emite la venta creada, o undefined si se cerró sin guardar. */
 export function abrirVenderLote(
   dialog: MatDialog,
   idCliente?: string,
+  idLote?: string,
+  reservar?: boolean,
 ): Observable<VentaLote | undefined> {
-  const data: VentaLoteFormDialogData = { idCliente };
+  const data: VentaLoteFormDialogData = { idCliente, idLote, reservar };
   return dialog
-    .open(VentaLoteFormDialogComponent, {
-      data,
-      width: '640px',
-      maxWidth: '95vw',
-      autoFocus: false,
-    })
-    .afterClosed();
+    .open<VentaLoteFormDialogComponent, VentaLoteFormDialogData, ResultadoVenderLote>(
+      VentaLoteFormDialogComponent,
+      {
+        data,
+        width: '640px',
+        maxWidth: '95vw',
+        autoFocus: false,
+      },
+    )
+    .afterClosed()
+    .pipe(
+      switchMap((res) => {
+        if (!res) return of(undefined);
+        if (!res.cobrarAhora || !puedeCobrarVentaLote(res.venta)) return of(res.venta);
+        // Si cierra el recibo sin guardar, la venta queda por cobrar.
+        return abrirCobroVentaLote(dialog, res.venta).pipe(map(() => res.venta));
+      }),
+    );
 }
 
 /** Abre "Registrar liquidación" del lote. Emite la venta liquidada, o
@@ -70,7 +96,7 @@ function abrirRecibo(
   return dialog
     .open(ReciboFormDialogComponent, {
       data,
-      width: '760px',
+      width: ANCHO_DIALOGO_PAGO,
       maxWidth: '95vw',
       autoFocus: false,
       panelClass: 'tema-contabilidad',

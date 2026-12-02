@@ -1,5 +1,16 @@
 <div class="db">
 
+  <!-- Movimientos por revisar (solo contadores / revisores) -->
+  <app-revision-panel-inicio />
+
+  <!-- Fondos a rendir con saldo sin rendir (quien tenga el permiso) -->
+  <app-fondos-pendientes-inicio />
+
+  <!-- Agenda del usuario (cualquier rol) -->
+  <app-agenda-panel-inicio />
+
+  @if (verNegocio()) {
+
   <!-- Encabezado + período -->
   <mat-card class="cardWithShadow db-cabecera">
     <mat-card-content>
@@ -40,9 +51,10 @@
   <div class="db-contenido" [class.db-contenido--recargando]="cargando()">
 
     <!-- ================= ALERTAS ================= -->
-    @if (d.alertas.length) {
+    @let alertas = alertasVisibles(d.alertas);
+    @if (alertas.length) {
     <section class="db-alertas" aria-label="Alertas y pendientes">
-      @for (a of d.alertas; track a.titulo) {
+      @for (a of alertas; track a.titulo) {
       <a class="db-alerta" [ngClass]="['db-alerta--' + a.nivel, temaModulo(a.modulo)]" [routerLink]="a.ruta">
         <mat-icon class="db-alerta__icono">{{ iconoAlerta(a) }}</mat-icon>
         <div class="db-alerta__texto">
@@ -61,6 +73,7 @@
 
     <!-- ================= INDICADORES ================= -->
     <section class="db-kpis">
+      @if (verComercio()) {
       <!-- Mineral recibido -->
       <a class="db-kpi tema-comercio" routerLink="/ui-components/recepcion-minerales">
         <div class="db-kpi__cabecera">
@@ -95,6 +108,8 @@
         </div>
       </a>
 
+      }
+      @if (verContabilidad()) {
       <!-- Liquidez -->
       <a class="db-kpi tema-contabilidad" routerLink="/contabilidad/caja-flujo">
         <div class="db-kpi__cabecera">
@@ -125,9 +140,11 @@
           cobrado por ventas en el período: {{ bs(d.indicadores.cobradoVentas.montoBs) }}
         </div>
       </a>
+      }
     </section>
 
     <!-- ================= FLUJO DE DINERO + GANANCIA ESTIMADA ================= -->
+    @if (verContabilidad()) {
     @if (errorFlujo()) {
     <div class="db-vacio"><mat-icon>cloud_off</mat-icon> No se pudo cargar el flujo de dinero.</div>
     }
@@ -341,8 +358,10 @@
       </mat-card>
     </section>
     }
+    }
 
     <!-- ================= INGRESO MENSUAL + EN PROCESO ================= -->
+    @if (verComercio()) {
     <section class="db-fila db-fila--8-4">
       <mat-card class="cardWithShadow db-panel tema-comercio">
         <div class="db-panel__cabecera">
@@ -471,8 +490,10 @@
         }
       </mat-card>
     </section>
+    }
 
     <!-- ================= DEUDORES + COBRANZAS ================= -->
+    @if (verContabilidad()) {
     <section class="db-fila db-fila--7-5">
       <mat-card class="cardWithShadow db-panel tema-contabilidad">
         <div class="db-panel__cabecera">
@@ -633,8 +654,10 @@
       </mat-card>
     </section>
     }
+    }
 
     <!-- ================= RANKINGS ================= -->
+    @if (verComercio()) {
     <section class="db-fila db-fila--6-6">
       <mat-card class="cardWithShadow db-panel tema-comercio">
         <div class="db-panel__cabecera">
@@ -700,6 +723,8 @@
         }
       </mat-card>
     </section>
+    }
   </div>
+  }
   }
 </div>

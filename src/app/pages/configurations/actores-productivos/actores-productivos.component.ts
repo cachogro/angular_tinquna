@@ -28,6 +28,7 @@ import {
 import { ParametricasService } from '../services/parametricas.service';
 import { Kardex } from '../../contabilidad/models/kardex.models';
 import { KardexService } from '../../contabilidad/services/kardex.service';
+import { KardexCodigosComponent } from '../../contabilidad/components/kardex-codigos/kardex-codigos.component';
 
 /** Id del actor productivo minero que representa a la propia empresa
  *  (TINKURIKUNA): esta bandeja es "Compras (Actores productivos)" — la
@@ -44,6 +45,7 @@ const ID_ACTOR_EMPRESA = '1';
   selector: 'app-actores-productivos',
   standalone: true,
   imports: [
+    KardexCodigosComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,

@@ -1,0 +1,22 @@
+:host {
+  display: block;
+}
+
+.mes-field {
+  width: 100%;
+}
+
+.mes-field__input {
+  cursor: pointer;
+}
+
+/* Solo conecta el calendario; no se ve ni ocupa lugar. */
+.mes-field__oculto {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}

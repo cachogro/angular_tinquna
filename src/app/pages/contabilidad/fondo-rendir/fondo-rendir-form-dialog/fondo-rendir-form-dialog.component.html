@@ -1,4 +1,4 @@
-<h2 mat-dialog-title>Entregar fondo a rendir cuentas</h2>
+<h2 mat-dialog-title>{{ esEdicion ? 'Editar fondo N° ' + fondoEditado?.id : porReembolso ? 'Rendición de cuentas por reembolso' : 'Entregar fondo a rendir cuentas' }}</h2>
 
 <mat-dialog-content>
   @if (cargandoCatalogos()) {
@@ -8,14 +8,199 @@
   </div>
   } @else {
   <form [formGroup]="form" class="fr-form">
+    @if (esEdicion) {
+    <div class="fr-saldo-favor">
+      <mat-icon>edit_note</mat-icon>
+      <span>Se puede corregir mientras el fondo siga <strong>pendiente</strong>. Si cambia el monto o la fecha, el
+        egreso de la caja (o del banco) se corrige y los saldos se recalculan. El medio de entrega no cambia.</span>
+    </div>
+    } @else {
+    <div class="fr-recibo">
+      <mat-slide-toggle formControlName="porReembolso">Rendición por reembolso (no se entrega nada ahora)</mat-slide-toggle>
+      <small class="fr-recibo__hint">
+        @if (porReembolso) {
+        Vienen directo con sus comprobantes: la rendición se abre en Bs 0, se cargan los comprobantes y al final
+        se les paga el total con <strong>Pagar rendición</strong> (caja, banco o mixto), opcionalmente como deuda en
+        su kardex o sub-kardex.
+        } @else {
+        Se entrega el monto ahora y después rinden cuentas.
+        }
+      </small>
+    </div>
+
+    }
+
+    @if (!porReembolso && !esEdicion) {
+    <div class="fr-recibo">
+      <mat-slide-toggle formControlName="emitirRecibo">Emitir recibo de egreso</mat-slide-toggle>
+      <small class="fr-recibo__hint">
+        @if (f.emitirRecibo.value) {
+        Se genera el recibo (serie C) y con él el egreso de caja/banco.
+        } @else {
+        Sin recibo: el egreso va directo a la caja de flujo (o a la libreta) y el respaldo es la hoja
+        <strong>Rendición de cuentas</strong>, con el N° del fondo.
+        }
+      </small>
+    </div>
+    }
+
+    @if (numeroReciboManual && f.emitirRecibo.value && !porReembolso && !esEdicion) {
+    <!-- Migración: el N° del talonario físico manda -->
+    <div class="fr-form__row2">
+      <mat-form-field appearance="outline">
+        <mat-label>N° de recibo (talonario)</mat-label>
+        <input matInput appEntero formControlName="numeroRecibo" />
+        @if (f.numeroRecibo.invalid) {
+        <mat-error>Número entero mayor a 0</mat-error>
+        } @else {
+        <mat-hint>Vacío = lo asigna el sistema</mat-hint>
+        }
+      </mat-form-field>
+    </div>
+    }
+
+    <div class="fr-form__row2">
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha</mat-label>
+        <input matInput [matDatepicker]="picker" formControlName="fecha" class="fr-input-derecha" />
+        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+        <mat-datepicker #picker></mat-datepicker>
+        @if (f.fecha.hasError('required') && f.fecha.touched) {
+        <mat-error>Obligatorio</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>N° de hoja de rendición</mat-label>
+        <input matInput appEntero formControlName="numeroHoja" />
+        @if (f.numeroHoja.invalid) {
+        <mat-error>Número entero mayor a 0</mat-error>
+        } @else {
+        <mat-hint>El de la hoja física. Vacío = N° del sistema</mat-hint>
+        }
+      </mat-form-field>
+
+      @if (!porReembolso) {
+      <mat-form-field appearance="outline">
+        <mat-label>Monto</mat-label>
+        <input matInput appMonto="2" formControlName="monto" />
+        @if (f.monto.hasError('required') && f.monto.touched) {
+        <mat-error>Obligatorio</mat-error>
+        }
+        @if (f.monto.hasError('pattern') && f.monto.touched) {
+        <mat-error>Número con hasta 2 decimales</mat-error>
+        } @else if (f.monto.hasError('min') && f.monto.touched) {
+        <mat-error>Debe ser mayor a 0</mat-error>
+        }
+      </mat-form-field>
+      }
+    </div>
+
+    <mat-form-field appearance="outline" class="fr-form__full">
+      <mat-label>Concepto</mat-label>
+      <input matInput appMayusculas formControlName="concepto" maxlength="255"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="f.concepto" />
+      @if (f.concepto.hasError('required') && f.concepto.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="fr-form__row2">
+      @if (!porReembolso && !esEdicion) {
+      <mat-form-field appearance="outline">
+        <mat-label>Forma de pago</mat-label>
+        <mat-select formControlName="idFormaPago">
+          @for (fp of formasPago(); track fp.id) {
+          <mat-option [value]="fp.id">{{ fp.nombre }}</mat-option>
+          }
+        </mat-select>
+        @if (f.idFormaPago.hasError('required') && f.idFormaPago.touched) {
+        <mat-error>Obligatorio</mat-error>
+        } @else if (f.idFormaPago.value != null) {
+        <mat-hint>{{ requiereCuentaBancaria ? 'Se debita de la libreta bancaria' : 'Sale en efectivo de la caja de flujo' }}</mat-hint>
+        }
+      </mat-form-field>
+      }
+
+    </div>
+
+    @if (requiereCuentaBancaria && !porReembolso && !esEdicion) {
+    <div class="fr-form__row2">
+      <mat-form-field appearance="outline">
+        <mat-label>Cuenta bancaria</mat-label>
+        <mat-select formControlName="idCuentaBancaria">
+          @for (c of cuentasVisibles; track c.idCuenta) {
+          <mat-option [value]="c.idCuenta">{{ etiquetaCuenta(c) }}</mat-option>
+          } @empty {
+          <mat-option disabled>{{ pagoConCheque ? 'Ninguna cuenta tiene chequera habilitada' : 'Sin cuentas bancarias activas' }}</mat-option>
+          }
+        </mat-select>
+        @if (f.idCuentaBancaria.hasError('required') && f.idCuentaBancaria.touched) {
+        <mat-error>Obligatorio con forma de pago bancaria</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>N° de comprobante</mat-label>
+        <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte"
+          placeholder="Ej: CH-000123/A" />
+        @if (f.nroComprobante.hasError('required') && f.nroComprobante.touched) {
+        <mat-error>Obligatorio con forma de pago bancaria</mat-error>
+        }
+      </mat-form-field>
+    </div>
+    }
+
+    <div class="fr-form__row2">
+      <mat-form-field appearance="outline">
+        <mat-label>Autorizó</mat-label>
+        <mat-select formControlName="idPersonaAutorizo">
+          @for (p of personasAutorizadas(); track p.id) {
+          <mat-option [value]="p.id">{{ nombreCompleto(p) }}</mat-option>
+          } @empty {
+          <mat-option disabled>Sin personas autorizadas</mat-option>
+          }
+        </mat-select>
+        @if (f.idPersonaAutorizo.hasError('required') && f.idPersonaAutorizo.touched) {
+        <mat-error>Obligatorio</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Fecha límite (opcional)</mat-label>
+        <input matInput [matDatepicker]="pickerLimite" formControlName="fechaLimite" class="fr-input-derecha" />
+        <mat-datepicker-toggle matSuffix [for]="pickerLimite"></mat-datepicker-toggle>
+        <mat-datepicker #pickerLimite></mat-datepicker>
+      </mat-form-field>
+    </div>
+    <!-- Quien físicamente recibió la plata (recibo, caja y hoja de rendición). Para un externo es su único dato. -->
+    <mat-form-field appearance="outline" class="fr-form__full">
+      <mat-label>Entregué fondos a</mat-label>
+      <input matInput appMayusculas formControlName="nombreFisico" maxlength="255" placeholder="Ej: MARTHA MARCA RAMOS" />
+      <mat-hint>Nombre tal cual de quien recibió la plata (por defecto, el destinatario)</mat-hint>
+      @if (f.nombreFisico.hasError('required') && f.nombreFisico.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
     <div class="fr-destinatario">
-      <span class="fr-destinatario__label">Destinatario</span>
+      <span class="fr-destinatario__label">A cuenta del kardex de</span>
+      <app-kardex-buscador [opciones]="opcionesBuscador()" (elegido)="alElegirDelBuscador($event)" />
       <mat-button-toggle-group formControlName="destinatarioTipo" class="fr-destinatario__tipo">
         <mat-button-toggle value="PERSONA">Persona CI</mat-button-toggle>
         <mat-button-toggle value="ACTOR">Actor productivo</mat-button-toggle>
+        <mat-button-toggle value="EXTERNO">Externo</mat-button-toggle>
       </mat-button-toggle-group>
 
-      @if (destinatarioTipo === 'ACTOR') {
+      @if (destinatarioTipo === 'EXTERNO') {
+      <div class="fr-saldo-favor">
+        <mat-icon>person_outline</mat-icon>
+        <span>No está registrado: escribe su nombre en <strong>Entregué fondos a</strong>. Un externo no tiene
+          kardex, así que el saldo que no rinda se cierra devolviéndolo o dándolo por rendido.</span>
+      </div>
+      } @else if (destinatarioTipo === 'ACTOR') {
       <mat-form-field appearance="outline" class="fr-form__full">
         <mat-label>Actor productivo</mat-label>
         <mat-select formControlName="idActorDestinatario">
@@ -57,121 +242,8 @@
       }
     </div>
 
-    @if (numeroReciboManual) {
-    <!-- Migración: el N° del talonario físico manda -->
-    <div class="fr-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>N° de recibo (talonario)</mat-label>
-        <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
-        @if (f.numeroRecibo.invalid) {
-        <mat-error>Número entero mayor a 0</mat-error>
-        } @else {
-        <mat-hint>Vacío = lo asigna el sistema</mat-hint>
-        }
-      </mat-form-field>
-    </div>
-    }
 
-    <div class="fr-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>Fecha</mat-label>
-        <input matInput [matDatepicker]="picker" formControlName="fecha" class="fr-input-derecha" />
-        <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
-        <mat-datepicker #picker></mat-datepicker>
-        @if (f.fecha.hasError('required') && f.fecha.touched) {
-        <mat-error>Obligatorio</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Monto</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo" />
-        @if (f.monto.hasError('required') && f.monto.touched) {
-        <mat-error>Obligatorio</mat-error>
-        }
-        @if (f.monto.hasError('pattern') && f.monto.touched) {
-        <mat-error>Número con hasta 2 decimales</mat-error>
-        } @else if (f.monto.hasError('min') && f.monto.touched) {
-        <mat-error>Debe ser mayor a 0</mat-error>
-        }
-      </mat-form-field>
-    </div>
-
-    <mat-form-field appearance="outline" class="fr-form__full">
-      <mat-label>Concepto</mat-label>
-      <input matInput appMayusculas formControlName="concepto" maxlength="255" />
-      @if (f.concepto.hasError('required') && f.concepto.touched) {
-      <mat-error>Obligatorio</mat-error>
-      }
-    </mat-form-field>
-
-    <div class="fr-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>Forma de pago</mat-label>
-        <mat-select formControlName="idFormaPago">
-          @for (fp of formasPago(); track fp.id) {
-          <mat-option [value]="fp.id">{{ fp.nombre }}</mat-option>
-          }
-        </mat-select>
-        @if (f.idFormaPago.hasError('required') && f.idFormaPago.touched) {
-        <mat-error>Obligatorio</mat-error>
-        } @else if (f.idFormaPago.value != null) {
-        <mat-hint>{{ requiereCuentaBancaria ? 'Se debita de la libreta bancaria' : 'Sale en efectivo de la caja de flujo' }}</mat-hint>
-        }
-      </mat-form-field>
-
-      <app-plan-cuentas-field [control]="f.idPlanCuentas" [opciones]="cuentasPlan()" />
-    </div>
-
-    @if (requiereCuentaBancaria) {
-    <div class="fr-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>Cuenta bancaria</mat-label>
-        <mat-select formControlName="idCuentaBancaria">
-          @for (c of cuentasVisibles; track c.idCuenta) {
-          <mat-option [value]="c.idCuenta">{{ etiquetaCuenta(c) }}</mat-option>
-          } @empty {
-          <mat-option disabled>{{ pagoConCheque ? 'Ninguna cuenta tiene chequera habilitada' : 'Sin cuentas bancarias activas' }}</mat-option>
-          }
-        </mat-select>
-        @if (f.idCuentaBancaria.hasError('required') && f.idCuentaBancaria.touched) {
-        <mat-error>Obligatorio con forma de pago bancaria</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>N° de comprobante</mat-label>
-        <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte"
-          placeholder="Ej: CH-000123/A" />
-        @if (f.nroComprobante.hasError('required') && f.nroComprobante.touched) {
-        <mat-error>Obligatorio con forma de pago bancaria</mat-error>
-        }
-      </mat-form-field>
-    </div>
-    }
-
-    <div class="fr-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>Autorizó</mat-label>
-        <mat-select formControlName="idPersonaAutorizo">
-          @for (p of personasAutorizadas(); track p.id) {
-          <mat-option [value]="p.id">{{ nombreCompleto(p) }} — {{ p.numeroDocumento }}</mat-option>
-          } @empty {
-          <mat-option disabled>Sin personas autorizadas</mat-option>
-          }
-        </mat-select>
-        @if (f.idPersonaAutorizo.hasError('required') && f.idPersonaAutorizo.touched) {
-        <mat-error>Obligatorio</mat-error>
-        }
-      </mat-form-field>
-
-      <mat-form-field appearance="outline">
-        <mat-label>Fecha límite (opcional)</mat-label>
-        <input matInput [matDatepicker]="pickerLimite" formControlName="fechaLimite" class="fr-input-derecha" />
-        <mat-datepicker-toggle matSuffix [for]="pickerLimite"></mat-datepicker-toggle>
-        <mat-datepicker #pickerLimite></mat-datepicker>
-      </mat-form-field>
-    </div>
+    <app-plan-cuentas-field class="fr-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlan()" />
   </form>
   }
 </mat-dialog-content>
@@ -185,7 +257,7 @@
     <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
     <span>Guardando...</span>
     } @else {
-    <span>Entregar</span>
+    <span>{{ esEdicion ? 'Guardar cambios' : porReembolso ? 'Abrir rendición' : 'Entregar' }}</span>
     }
   </button>
 </mat-dialog-actions>

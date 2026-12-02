@@ -1,0 +1,19 @@
+<mat-form-field appearance="outline" class="sb-campo">
+  <mat-label>{{ label }}</mat-label>
+  <input matInput [formControl]="texto" [matAutocomplete]="panel"
+    #trg="matAutocompleteTrigger" (focus)="trg.openPanel()" (blur)="alSalir()"
+    [placeholder]="placeholder" autocomplete="off" />
+  <mat-icon matSuffix class="sb-flecha">arrow_drop_down</mat-icon>
+  <mat-autocomplete #panel="matAutocomplete" [displayWith]="mostrar"
+    (opened)="alAbrir()" (optionSelected)="elegir($event)">
+    @for (o of filtradas(); track o.id) {
+    <mat-option [value]="o">
+      @if (o.codigo) { <span class="sb-cod">{{ o.codigo }}</span> }
+      <span>{{ o.nombre }}</span>
+    </mat-option>
+    } @empty {
+    <mat-option disabled>{{ vacio }}</mat-option>
+    }
+  </mat-autocomplete>
+  @if (hint) { <mat-hint>{{ hint }}</mat-hint> }
+</mat-form-field>

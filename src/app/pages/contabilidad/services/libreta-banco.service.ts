@@ -82,6 +82,18 @@ export class LibretaBancoService {
     );
   }
 
+  /** Pasa el movimiento a otra cuenta de la misma moneda; el back reasigna
+   *  folio y período y recalcula los saldos de las dos cuentas. */
+  cambiarCuentaMovimiento(
+    id: string | number,
+    idCuentaBancaria: number,
+  ): Observable<MovimientoBanco> {
+    return this.http.patch<MovimientoBanco>(
+      `${this.baseUrl}/${id}/cambiar-cuenta`,
+      { idCuentaBancaria },
+    );
+  }
+
   cerrarMes(body: PeriodoBancoAccionRequest): Observable<PeriodoBanco> {
     return this.accionPeriodo('cerrar', 'MES', body);
   }

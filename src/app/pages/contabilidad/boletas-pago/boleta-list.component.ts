@@ -1,5 +1,7 @@
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 // src/app/pages/contabilidad/boletas-pago/boleta-list.component.ts
 // Bandeja de boletas de pago del personal interno (/contabilidad/boletas-pago).
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -55,6 +57,7 @@ import { PagoComplementarioDialogComponent } from './pago-complementario-dialog/
   selector: 'app-boleta-list',
   standalone: true,
   imports: [
+    AnulacionPipe,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
@@ -184,7 +187,7 @@ export class BoletaListComponent implements OnInit {
   nueva(idPersona?: string): void {
     const data: BoletaFormDialogData = { idPersona: idPersona ?? this.personaFiltro() };
     this.dialog
-      .open(BoletaFormDialogComponent, { data, width: '900px', maxWidth: '95vw', autoFocus: false })
+      .open(BoletaFormDialogComponent, { data, width: ANCHO_DIALOGO_PAGO, maxWidth: '95vw', autoFocus: false })
       .afterClosed()
       .subscribe((r) => {
         if (!r) return;
@@ -197,7 +200,7 @@ export class BoletaListComponent implements OnInit {
   nuevaEspecial(tipo: TipoBoletaEspecial): void {
     const data: BoletaEspecialDialogData = { tipo, idPersona: this.personaFiltro() };
     this.dialog
-      .open(BoletaEspecialDialogComponent, { data, width: '900px', maxWidth: '95vw', autoFocus: false })
+      .open(BoletaEspecialDialogComponent, { data, width: ANCHO_DIALOGO_PAGO, maxWidth: '95vw', autoFocus: false })
       .afterClosed()
       .subscribe((r) => {
         if (r) this.reiniciar();
@@ -209,7 +212,7 @@ export class BoletaListComponent implements OnInit {
     this.dialog
       .open(PagoComplementarioDialogComponent, {
         data: { idPersona: this.personaFiltro() },
-        width: '820px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })

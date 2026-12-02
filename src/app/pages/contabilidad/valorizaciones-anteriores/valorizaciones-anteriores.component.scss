@@ -1,0 +1,82 @@
+.vl-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.vl-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 8px 0 16px;
+}
+
+.vl-toolbar__search {
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.vl-toolbar__sel {
+  width: 180px;
+}
+
+.vl-vacio {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 16px;
+  opacity: 0.6;
+}
+
+.vl-tabla-wrap {
+  overflow-x: auto;
+}
+
+.vl-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+
+  th,
+  td {
+    padding: 8px 10px;
+    border-bottom: 1px solid rgb(0 0 0 / 0.08);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  th {
+    font-weight: 600;
+  }
+
+  .num {
+    text-align: right;
+  }
+}
+
+.vl-codigo,
+.vl-kcod {
+  font-family: monospace;
+  font-weight: 600;
+}
+
+.vl-kcod {
+  margin-right: 8px;
+  color: var(--mat-sys-primary, #f57c00);
+}
+
+.vl-fp {
+  display: block;
+  opacity: 0.65;
+}
+
+.vl-anulada td {
+  opacity: 0.5;
+  text-decoration: line-through;
+}
+
+.vl-anulada .vl-acc {
+  text-decoration: none;
+}

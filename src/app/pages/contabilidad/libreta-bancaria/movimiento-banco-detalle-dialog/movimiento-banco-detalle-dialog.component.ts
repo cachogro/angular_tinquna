@@ -1,4 +1,5 @@
 // src/app/pages/contabilidad/libreta-bancaria/movimiento-banco-detalle-dialog/movimiento-banco-detalle-dialog.component.ts
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -43,6 +44,7 @@ const MESES = [
   selector: 'app-movimiento-banco-detalle-dialog',
   standalone: true,
   imports: [
+    AnulacionPipe,
     PlanCuentaPipe,
     CommonModule,
     MatDialogModule,

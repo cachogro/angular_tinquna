@@ -25,6 +25,10 @@ import {
   ServiciosLaboratorio,
 } from '../../ui-components/models/registro-mineral.models';
 import { RegistroMineralService } from '../../ui-components/services/registro-mineral.service';
+import { KardexCodigosComponent } from '../../contabilidad/components/kardex-codigos/kardex-codigos.component';
+import { kardexAbiertosPorTitular } from '../../contabilidad/components/kardex-codigos/kardex-por-titular.util';
+import { Kardex } from '../../contabilidad/models/kardex.models';
+import { KardexService } from '../../contabilidad/services/kardex.service';
 
 const MESES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio',
@@ -43,6 +47,7 @@ const MESES = [
   selector: 'app-laboratorios-kardex',
   standalone: true,
   imports: [
+    KardexCodigosComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -66,6 +71,7 @@ export class LaboratoriosKardexComponent implements OnInit {
 
   readonly displayedColumns = [
     'idRegistro', 'laboratorio',
+    'kardex',
     'muestras',
     'remuestreos',
     'total',
@@ -119,7 +125,22 @@ export class LaboratoriosKardexComponent implements OnInit {
       .filter((l) => estado === null || String(l.activo) === estado);
   });
 
+  private readonly kardexService = inject(KardexService);
+  /** Kardex abiertos de cada titular: principal y sub-kardex (columna Kardex). */
+  readonly kardexPorTitular = signal(new Map<string, Kardex[]>());
+
+  kardexDe(fila: { id: string | number }): Kardex[] {
+    return this.kardexPorTitular().get(String(fila.id)) ?? [];
+  }
+
+  private cargarKardexTitulares(): void {
+    kardexAbiertosPorTitular(this.kardexService, 'LABORATORIO', 'idLaboratorio').subscribe((mapa) =>
+      this.kardexPorTitular.set(mapa),
+    );
+  }
+
   ngOnInit(): void {
+    this.cargarKardexTitulares();
     this.parametricasService.cargarLaboratorios();
     this.anioControl.valueChanges.subscribe((anio) => {
       if (!anio) this.mesControl.setValue(null, { emitEvent: false });
@@ -157,11 +178,12 @@ export class LaboratoriosKardexComponent implements OnInit {
     this.estadoControl.setValue(null);
   }
 
-  abrirKardex(laboratorio: Laboratorio): void {
+  abrirKardex(laboratorio: Laboratorio, kardex?: Kardex): void {
     const data: KardexGestionData = {
       tipo: 'LABORATORIO',
       idLaboratorio: laboratorio.id,
       nombreDestinatario: laboratorio.nombre,
+      subKardex: kardex?.subKardex ?? undefined,
     };
     irAGestionKardex(this.router, data);
   }

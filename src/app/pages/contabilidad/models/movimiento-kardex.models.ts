@@ -68,6 +68,10 @@ export interface MovimientoKardex {
   /** Importe original en USD ("0.00" si la línea es BS). */
   debeUsd?: string;
   haberUsd?: string;
+  /** Kardex de almacén: costo de lo entregado en la línea HABER de una entrega (sql 236). */
+  costoAlmacen?: string | null;
+  /** Línea del deudor en una entrega de almacén: id de la línea del almacén (sql 236). */
+  idMovimientoAlmacen?: string | null;
   /** SIEMPRE en Bs (en USD, ya convertidos con el tipo de cambio). */
   debe: string;
   haber: string;

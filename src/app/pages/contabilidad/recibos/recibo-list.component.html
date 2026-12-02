@@ -125,12 +125,24 @@
 
           <ng-container matColumnDef="persona">
             <th mat-header-cell *matHeaderCellDef>Persona</th>
-            <td mat-cell *matCellDef="let r">{{ nombrePersona(r) }}</td>
+            <td mat-cell *matCellDef="let r">
+              {{ nombrePersona(r) }}
+              @if (kardexDestino(r); as destino) {
+              <small class="rl-kardex-destino" matTooltip="Kardex al que fue dirigido">{{ destino }}</small>
+              } @else if (kardexReferencia(r); as referencia) {
+              <small class="kardex-referencia" matTooltip="Kardex de su titular (este recibo no pasó por su kardex)">{{ referencia }}</small>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="concepto">
             <th mat-header-cell *matHeaderCellDef>Concepto</th>
-            <td mat-cell *matCellDef="let r">{{ r.concepto }}</td>
+            <td mat-cell *matCellDef="let r">
+              {{ r.concepto }}
+              @if (r.estado === 'ANULADO') {
+              <div class="anulacion-info"><mat-icon>block</mat-icon>{{ r | anulacion }}</div>
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="formaPago">
@@ -158,7 +170,7 @@
               <button mat-icon-button color="primary" matTooltip="Procesar" (click)="procesarBorrador(r)">
                 <mat-icon>fact_check</mat-icon>
               </button>
-              @if (esAdmin()) {
+              @if (puedeCorregir()) {
               <button mat-icon-button matTooltip="Corregir" (click)="corregir(r)">
                 <mat-icon>edit</mat-icon>
               </button>
@@ -167,7 +179,7 @@
                 <mat-icon>block</mat-icon>
               </button>
               } @else if (r.estado === 'PROCESADO') {
-              @if (esAdmin()) {
+              @if (puedeCorregir()) {
               <button mat-icon-button
                 matTooltip="Corregir (rehace sus movimientos de caja, banco y kardex)" (click)="corregir(r)">
                 <mat-icon>edit</mat-icon>
@@ -178,7 +190,7 @@
                 <mat-icon>block</mat-icon>
               </button>
               }
-              @if (esAdmin() && numeroReciboManual) {
+              @if (puedeCorregir() && numeroReciboManual) {
               <!-- Migración: poner el N° del talonario físico -->
               <button mat-icon-button matTooltip="Cambiar N° (talonario físico)" (click)="cambiarNumero(r)">
                 <mat-icon>pin</mat-icon>
@@ -208,7 +220,7 @@
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-          <tr mat-row *matRowDef="let r; columns: columnas"></tr>
+          <tr mat-row *matRowDef="let r; columns: columnas" [class.fila-anulada]="r.estado === 'ANULADO'"></tr>
         </table>
       </div>
 

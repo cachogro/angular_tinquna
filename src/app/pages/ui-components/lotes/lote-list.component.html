@@ -1,0 +1,145 @@
+<mat-card class="cardWithShadow theme-card">
+  <mat-card-header>
+    <div>
+      <mat-card-title class="m-b-0">Lotes</mat-card-title>
+      <mat-card-subtitle class="m-b-0">
+        Uno o varios promedios de un mismo mineral. Se pueden modificar mientras no estén vendidos ni tengan pagos.
+      </mat-card-subtitle>
+    </div>
+  </mat-card-header>
+
+  <mat-card-content class="b-t-1">
+    <!-- Una sola fila: filtros, búsqueda y a la derecha "Nuevo". -->
+    <div class="lt-barra">
+      <mat-button-toggle-group [formControl]="estadoControl" hideSingleSelectionIndicator aria-label="Estado del lote">
+        <mat-button-toggle value="todos">Todos</mat-button-toggle>
+        <mat-button-toggle value="disponible">Disponibles</mat-button-toggle>
+        <mat-button-toggle value="reservado">Reservados</mat-button-toggle>
+        <mat-button-toggle value="vendido">Vendidos</mat-button-toggle>
+      </mat-button-toggle-group>
+
+      <mat-form-field appearance="outline" class="lt-buscar" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar lote o promedio (RV-0002, AC-P-03)" [formControl]="searchControl" />
+      </mat-form-field>
+
+      <button mat-icon-button (click)="toggleOrden()"
+        [matTooltip]="orderDirectionControl.value === 'ASC' ? 'Ascendente (del más antiguo al más nuevo)' : 'Descendente (del más nuevo al más antiguo)'">
+        <mat-icon>{{ orderDirectionControl.value === 'ASC' ? 'arrow_upward' : 'arrow_downward' }}</mat-icon>
+      </button>
+
+      <button mat-flat-button color="primary" class="lt-nuevo" (click)="nuevo()">
+        <mat-icon>add</mat-icon> Nuevo lote
+      </button>
+    </div>
+
+    @if (cargando()) {
+    <div class="lt-msg">
+      <mat-spinner diameter="32"></mat-spinner>
+      <span>Cargando lotes...</span>
+    </div>
+    } @else if (lotes().length === 0) {
+    <div class="lt-msg lt-msg--vacio">
+      <mat-icon>inventory_2</mat-icon>
+      <p>No se encontraron lotes. Usa <strong>Nuevo lote</strong> para juntar uno o varios promedios.</p>
+    </div>
+    } @else {
+    <div class="lt-scroll">
+      <table class="lt-tabla">
+        <thead>
+          <tr>
+            <th class="col-id">ID</th>
+            <th>Lote</th>
+            <th>Promedios</th>
+            <th>Fecha</th>
+            <th class="lt-num">Sacos</th>
+            <th class="lt-num">Peso (kg)</th>
+            <th>Ley</th>
+            <th class="lt-num">Humedad (%)</th>
+            <th class="lt-num">Invertido (Bs)</th>
+            <th>Estado</th>
+            <th class="lt-acc">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (l of lotes(); track l.id) {
+          <tr>
+            <td class="col-id">{{ l.id }}</td>
+            <td class="lt-nowrap">
+              <strong>{{ l.codigo }}</strong>
+              @if (l.descripcion) { <div class="lt-sub">{{ l.descripcion }}</div> }
+            </td>
+            <td>{{ promediosTexto(l) || '—' }}</td>
+            <td class="lt-nowrap">{{ fechaFmt(l.fecha) }}</td>
+            <td class="lt-num">{{ l.numeroSacosTotal }}</td>
+            <td class="lt-num">{{ l.pesoTotalKilogramos | number:'1.0-2' }}</td>
+            <td class="lt-nowrap">
+              @for (x of l.leyes; track x.idMineral) {
+              <span class="lt-ley">{{ x.mineral }} <strong>{{ x.leyPromedio | number:'1.0-4' }}</strong> {{ x.leyUnidad }}</span>
+              } @empty { — }
+            </td>
+            <td class="lt-num">{{ l.humedadPromedioPorcentaje != null ? (l.humedadPromedioPorcentaje | number:'1.0-2') : '—' }}</td>
+            <td class="lt-num">{{ l.totalEfectivoInvertido | number:'1.2-2' }}</td>
+            <td>
+              <span class="lt-estado" [class.lt-estado--reservado]="l.estado === 'RESERVADO'"
+                [class.lt-estado--vendido]="l.estado === 'VENDIDO'">{{ l.estado }}</span>
+              @if (l.venta) {
+              <div class="lt-sub">{{ l.venta.cliente }}</div>
+              @if (pagoTexto(l); as p) { <div class="lt-sub">{{ p }}</div> }
+              }
+            </td>
+            <td class="lt-acc">
+              @if (l.estado !== 'VENDIDO') {
+              <button mat-flat-button color="primary" class="lt-vender" (click)="vender(l)"
+                [matTooltip]="l.estado === 'RESERVADO' ? 'Registrar el precio de venta a ' + l.venta?.cliente : 'Vender a un cliente con precio'">
+                <mat-icon>sell</mat-icon> Vender
+              </button>
+              }
+              @if (l.estado === 'VENDIDO') {
+              <!-- Vendido: única acción, directa. Ahí se ven y registran los pagos. -->
+              <button mat-stroked-button class="lt-cobrar" [class.lt-cobrar--pagado]="pagoTexto(l) === 'pagado'"
+                (click)="verVenta(l)"
+                [matTooltip]="pagoTexto(l) === 'pagado' ? 'Ver la venta y sus pagos' : 'Ver la venta y registrar los pagos del cliente'">
+                <mat-icon>payments</mat-icon> {{ pagoTexto(l) === 'pagado' ? 'Ver pagos' : 'Cobrar' }}
+              </button>
+              } @else {
+              <button mat-icon-button [matMenuTriggerFor]="menu" aria-label="Más acciones">
+                <mat-icon>more_vert</mat-icon>
+              </button>
+              }
+              <mat-menu #menu="matMenu">
+                @if (l.editable) {
+                <button mat-menu-item (click)="editar(l)">
+                  <mat-icon>edit</mat-icon> Editar lote
+                </button>
+                }
+                @if (l.estado === 'DISPONIBLE') {
+                <button mat-menu-item (click)="asignarCliente(l)">
+                  <mat-icon>person_add</mat-icon> Asignar a un cliente (reservar)
+                </button>
+                <button mat-menu-item (click)="anular(l)">
+                  <mat-icon color="warn">block</mat-icon> Anular lote
+                </button>
+                }
+                @if (l.estado === 'RESERVADO') {
+                <button mat-menu-item (click)="quitarReserva(l)">
+                  <mat-icon>person_remove</mat-icon> Quitar reserva
+                </button>
+                }
+                @if (l.venta) {
+                <button mat-menu-item (click)="verVenta(l)">
+                  <mat-icon>visibility</mat-icon> Ver la venta
+                </button>
+                }
+              </mat-menu>
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator [length]="total()" [pageSize]="pageSize" [pageIndex]="pageIndex" [pageSizeOptions]="[10, 25, 50]"
+      (page)="onPage($event)"></mat-paginator>
+    }
+  </mat-card-content>
+</mat-card>

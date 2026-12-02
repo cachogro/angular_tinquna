@@ -1,4 +1,13 @@
-<h2 mat-dialog-title>Fondo a rendir cuentas N° {{ data.id }}</h2>
+<h2 mat-dialog-title class="fdd-titulo">
+  Rendición de cuentas N° {{ numeroHoja(fondo()) }}
+  @if (fondo(); as f) {
+  @if (f.numeroHoja != null && f.numeroHoja !== +f.id) { <small class="fdd-titulo__id">(fondo {{ f.id }} del sistema)</small> }
+  <button mat-icon-button class="fdd-titulo__btn" (click)="cambiarNumeroHoja(f)"
+    matTooltip="Cambiar el N° de la hoja física">
+    <mat-icon>edit</mat-icon>
+  </button>
+  }
+</h2>
 
 <mat-dialog-content>
   @if (cargando()) {
@@ -19,7 +28,7 @@
     @if (f.planCuentas) {
     <p class="fdd-destino">Plan de cuentas: {{ f.planCuentas | planCuenta }}</p>
     }
-    <p class="fdd-destino">Aprobado por: {{ nombreAprobador(f) }}</p>
+    <p class="fdd-destino">Aprobado por: {{ nombreAprobador(f) }} · {{ respaldoEntrega(f) }}</p>
   </div>
 
   <div class="fdd-tiles">
@@ -46,12 +55,12 @@
 
   <div class="fdd-detalles">
     <div class="fdd-detalles__head">
-      <span>Comprobantes</span>
-      <button mat-stroked-button color="primary" (click)="agregarComprobante()"
-        [disabled]="soloLectura">
-        <mat-icon>add</mat-icon> Agregar comprobante
-      </button>
+      <span>Comprobantes ({{ detalles().length }})</span>
     </div>
+
+    @if (!soloLectura) {
+    <app-fondo-rendir-comprobante-barra [fondo]="f" (guardado)="alGuardarComprobante($event)" />
+    }
 
     @if (detalles().length === 0) {
     <div class="fdd-empty">
@@ -65,12 +74,20 @@
         <ng-container matColumnDef="fecha">
           <th mat-header-cell *matHeaderCellDef class="col-fecha">Fecha</th>
           <td mat-cell *matCellDef="let d" class="col-fecha">{{ fechaFmt(d.fecha) }}</td>
+          <td mat-footer-cell *matFooterCellDef></td>
         </ng-container>
 
         <ng-container matColumnDef="concepto">
           <th mat-header-cell *matHeaderCellDef>Concepto</th>
+          <td mat-footer-cell *matFooterCellDef class="fdd-total">Total</td>
           <td mat-cell *matCellDef="let d">
             {{ d.concepto }}
+            @if (d.activo === false) {
+            <div class="anulacion-info">{{ d | anulacion }}</div>
+            }
+            @if (d.kardex?.codigo) {
+            <span class="fdd-tipo fdd-tipo--kardex" matTooltip="Cargado a este kardex (DEBE sin recibo ni caja)">→ {{ d.kardex?.codigo }}</span>
+            }
             @if (tipoLineaLabel(d)) {
             <span class="fdd-tipo" [class.fdd-tipo--favor]="d.tipo === 'SALDO_FAVOR'">{{ tipoLineaLabel(d) }}</span>
             }
@@ -80,20 +97,24 @@
         <ng-container matColumnDef="nroComprobante">
           <th mat-header-cell *matHeaderCellDef class="nro-cpte">N° comprobante</th>
           <td mat-cell *matCellDef="let d" class="nro-cpte">{{ d.nroComprobante || d.facturaRecibo || '—' }}</td>
+          <td mat-footer-cell *matFooterCellDef></td>
         </ng-container>
 
         <ng-container matColumnDef="planCuentas">
           <th mat-header-cell *matHeaderCellDef>Plan de cuentas</th>
           <td mat-cell *matCellDef="let d">{{ d.planCuentas | planCuenta }}</td>
+          <td mat-footer-cell *matFooterCellDef></td>
         </ng-container>
 
         <ng-container matColumnDef="monto">
           <th mat-header-cell *matHeaderCellDef class="fdd-num">Monto</th>
           <td mat-cell *matCellDef="let d" class="fdd-num">{{ num(d.monto) | number:'1.2-2' }}</td>
+          <td mat-footer-cell *matFooterCellDef class="fdd-num fdd-total">{{ totalLineas() | number:'1.2-2' }}</td>
         </ng-container>
 
         <ng-container matColumnDef="acciones">
           <th mat-header-cell *matHeaderCellDef>Acciones</th>
+          <td mat-footer-cell *matFooterCellDef></td>
           <td mat-cell *matCellDef="let d">
             <!-- Las líneas que genera el sistema no se editan; la de saldo a
                  favor tampoco se anula (su fondo de origen ya quedó compensado). -->
@@ -104,7 +125,9 @@
             </button>
             }
             @if (d.tipo !== 'SALDO_FAVOR') {
-            <button mat-icon-button color="warn" matTooltip="Anular" (click)="anularComprobante(d)">
+            <button mat-icon-button color="warn"
+              [matTooltip]="d.tipo === 'DEVOLUCION' ? 'Anular devolución (revierte el ingreso en caja/banco)' : 'Anular'"
+              (click)="anularComprobante(d)">
               <mat-icon>block</mat-icon>
             </button>
             }
@@ -114,6 +137,7 @@
 
         <tr mat-header-row *matHeaderRowDef="columnas"></tr>
         <tr mat-row *matRowDef="let d; columns: columnas" [class.fdd-row-inactiva]="d.activo === false"></tr>
+        <tr mat-footer-row *matFooterRowDef="columnas" class="fdd-pie"></tr>
       </table>
     </div>
     }
@@ -131,13 +155,20 @@
   @if (num(f.montoRepuesto) > 0) {
   <div class="fdd-aviso fdd-aviso--ok">
     <mat-icon>task_alt</mat-icon>
-    <span>Excedente de Bs {{ num(f.montoRepuesto) | number:'1.2-2' }} repuesto a {{ nombreDestinatario(f) }}
+    <span>{{ num(f.montoEntregado) === 0 ? 'Rendición pagada: Bs' : 'Excedente de Bs' }} {{ num(f.montoRepuesto) | number:'1.2-2' }} {{ num(f.montoEntregado) === 0 ? 'pagado' : 'repuesto' }} a {{ nombreDestinatario(f) }}
       el {{ fechaFmt(f.fechaReposicion) }}@if (codigoReciboReposicion(f)) { con el recibo
-      <strong>{{ codigoReciboReposicion(f) }}</strong>}.</span>
+      <strong>{{ codigoReciboReposicion(f) }}</strong>} @else if (f.idMovimientoCajaReposicion || f.idLibretaBancoReposicion) { sin recibo
+      ({{ f.idMovimientoCajaReposicion ? 'caja de flujo' : 'libreta de banco' }})}.</span>
     @if (f.idReciboReposicion) {
     <button mat-icon-button matTooltip="Imprimir recibo de devolución" (click)="verPdfReposicion(f)"
       [disabled]="descargandoPdf()">
       <mat-icon>picture_as_pdf</mat-icon>
+    </button>
+    }
+    @if (f.idReciboReposicion || f.idMovimientoCajaReposicion || f.idLibretaBancoReposicion) {
+    <button mat-icon-button color="warn" (click)="anularReposicion(f)"
+      matTooltip="Anular este pago para corregir fecha o montos: revierte caja/banco y kardex y recalcula saldos">
+      <mat-icon>undo</mat-icon>
     </button>
     }
   </div>
@@ -160,6 +191,12 @@
   </div>
   }
 
+  @if (f.estado === 'ANULADO') {
+  <div class="fdd-aviso fdd-aviso--deuda">
+    <mat-icon>block</mat-icon>
+    <span>Fondo ANULADO{{ f.anuladoPor ? ' por ' + f.anuladoPor : '' }}: {{ f.motivoAnulacion }}. Su entrega, gastos y pagos se revirtieron.</span>
+  </div>
+  }
   @if (f.estado === 'CERRADO_CON_DEUDA') {
   <div class="fdd-aviso fdd-aviso--deuda">
     <mat-icon>warning_amber</mat-icon>
@@ -171,26 +208,52 @@
 
 <mat-dialog-actions align="end">
   @if (fondo(); as f) {
+  @if (puedeEditarEntrega) {
+  <button mat-stroked-button color="primary" (click)="editarEntrega()"
+    matTooltip="Corregir fecha, monto, concepto o destinatario: la caja/banco se recalcula">
+    <mat-icon>edit_note</mat-icon> Editar entrega
+  </button>
+  }
+  <button mat-stroked-button color="primary" (click)="descargarRendicion(f, 'PDF')"
+    [disabled]="descargandoRendicion()" matTooltip="Hoja de rendición de cuentas de este fondo (como el modelo físico)">
+    <mat-icon>picture_as_pdf</mat-icon> Rendición N° {{ numeroHoja(f) }}
+  </button>
+  @if (puedeDescargarExcel()) {
+  <button mat-icon-button color="primary" (click)="descargarRendicion(f, 'EXCEL')"
+    [disabled]="descargandoRendicion()" matTooltip="Rendición N° {{ numeroHoja(f) }} en Excel">
+    <mat-icon>table_view</mat-icon>
+  </button>
+  }
+  @if (!esExterno(f)) {
   <button mat-stroked-button color="primary" (click)="exportarExcel(f)"
-    matTooltip="Rendición de cuentas del destinatario">
+    matTooltip="Rendición de cuentas del destinatario (mensual / anual)">
     <mat-icon>download</mat-icon> {{ puedeDescargarExcel() ? 'Excel / PDF' : 'PDF' }}
   </button>
+  }
+  @if (tieneSaldoPendiente) {
+  <button mat-stroked-button color="primary" (click)="devolverSaldo()"
+    matTooltip="El destinatario devuelve lo que no gastó: ingresa a la caja de flujo (o al banco)">
+    <mat-icon>keyboard_return</mat-icon> Devolver saldo
+  </button>
+  }
   @if (num(f.montoPorReponer) > 0) {
   <button mat-stroked-button color="primary" (click)="reponer()"
     matTooltip="Devuelve el excedente con un recibo de egreso (caja o libreta bancaria)">
-    <mat-icon>currency_exchange</mat-icon> Reponer excedente
+    <mat-icon>currency_exchange</mat-icon> {{ num(f.montoEntregado) === 0 ? 'Pagar rendición' : 'Reponer excedente' }}
   </button>
   }
-  @if (puedeCerrarConDeuda) {
+  @if (tieneSaldoPendiente) {
   <button mat-stroked-button color="primary" (click)="rendirSinComprobantes()"
     matTooltip="Da por rendido el saldo pendiente sin registrar comprobantes: pasa a rendido total">
     <mat-icon>task_alt</mat-icon> Marcar como rendido
   </button>
   }
+  @if (!esExterno(f)) {
   <button mat-stroked-button color="warn" (click)="cerrarConDeuda()" [disabled]="!puedeCerrarConDeuda"
     matTooltip="Carga el saldo pendiente como deuda en el kardex del destinatario">
     <mat-icon>report</mat-icon> Cargar a kardex
   </button>
+  }
   }
   <button mat-flat-button color="primary" (click)="cerrar()">
     Cerrar

@@ -41,6 +41,8 @@ export interface VerValorizacionDialogData {
   anticipo: number;
   otrosAnticipo: number;
   transporte: number;
+  /** Migración: LP del papel − LP calculado (0 = no se muestra). */
+  ajusteMigracion?: number;
   liquidoPagableBs: number;
   descuentos: DescuentoVisualizacion[];
   descuentoTotal: number;

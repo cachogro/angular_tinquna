@@ -27,9 +27,13 @@
 .pl-toolbar {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  align-items: flex-start;
-  margin: 8px 0 16px;
+  gap: 12px;
+  align-items: center;
+  margin: 16px 0;
+}
+.pl-nuevo {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .pl-toolbar__search {
@@ -98,4 +102,26 @@
   display: inline-block;
   margin-right: 10px;
   white-space: nowrap;
+}
+
+.pl-cods {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+}
+.pl-nowrap {
+  white-space: nowrap;
+}
+/* Promedio que ya es parte de un lote: mismo estilo que el chip de estado de Lotes, en verde. */
+.pl-lote {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #2e7d32 14%, transparent);
+  color: #2e7d32;
+  font-weight: 600;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.pl-sin-lote {
+  color: rgb(var(--tk-ink, 0 0 0) / 0.45);
 }

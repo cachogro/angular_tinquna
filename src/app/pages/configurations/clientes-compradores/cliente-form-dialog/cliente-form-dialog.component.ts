@@ -43,6 +43,7 @@ import { FechaInputDirective } from '../../../../shared/directives/fecha-input.d
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
+import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
 export interface ClienteFormDialogData {
   cliente?: Cliente;
 }
@@ -80,6 +81,7 @@ const CARACTERES_INVALIDOS_MUNICIPIO = /[^A-Z0-9 ]/g;
   selector: 'app-cliente-form-dialog',
   standalone: true,
   imports: [
+    MayusculasDirective,
     FechaInputDirective,
     CommonModule,
     ReactiveFormsModule,

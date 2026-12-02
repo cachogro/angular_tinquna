@@ -4,7 +4,6 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { APP_CONFIG } from 'src/app/config';
 import { aHttpParams } from 'src/app/shared/utils/http-params.util';
-import { PromedioMineral } from '../models/promedio-mineral.models';
 import {
   ActualizarVentaLoteRequest,
   CrearVentaLoteRequest,
@@ -20,14 +19,6 @@ import {
 export class VentaLoteService {
   private readonly http = inject(HttpClient);
   private readonly baseUrl = `${APP_CONFIG.apiUrl}/contabilidad/venta-lote`;
-
-  /** Promedios activos que todavía no se vendieron. */
-  promediosDisponibles(busqueda?: string): Observable<PromedioMineral[]> {
-    return this.http.get<PromedioMineral[]>(
-      `${this.baseUrl}/promedios-disponibles`,
-      { params: aHttpParams({ busqueda }) },
-    );
-  }
 
   listar(filtros: FiltrosVentaLote): Observable<VentasLotePaginadas> {
     return this.http.get<VentasLotePaginadas>(this.baseUrl, {

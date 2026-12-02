@@ -24,6 +24,11 @@ import { DashboardService } from './services/dashboard.service';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 import { PlanCuentaPipe } from '../../shared/pipes/plan-cuenta.pipe';
+import { AgendaPanelInicioComponent } from '../agenda/agenda-panel-inicio/agenda-panel-inicio.component';
+import { RevisionPanelInicioComponent } from '../contabilidad/revision-contable/revision-panel-inicio/revision-panel-inicio.component';
+import { FondosPendientesInicioComponent } from '../contabilidad/fondo-rendir/fondos-pendientes-inicio/fondos-pendientes-inicio.component';
+import { PERMISO } from 'src/app/core/auth/models/permisos';
+import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 // Paleta categórica validada (--serie-1..6 en el .scss, claro y oscuro): el
 // color sigue a la codificación, nunca a su posición en el ranking.
 const TOTAL_COLORES_SERIE = 6;
@@ -68,6 +73,9 @@ interface Variacion {
     MatProgressSpinnerModule,
     MatTooltipModule,
     RangoFechasComponent,
+    AgendaPanelInicioComponent,
+    RevisionPanelInicioComponent,
+  FondosPendientesInicioComponent,
   ],
   providers: [DecimalPipe],
   templateUrl: './dashboard.component.html',
@@ -78,6 +86,12 @@ export class DashboardComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly decimal = inject(DecimalPipe);
   private readonly destroyRef = inject(DestroyRef);
+
+  // Qué bloques ve cada rol (Roles y Permisos > PANEL PRINCIPAL): los
+  // contadores, Contabilidad; los técnicos, Comercio Interno.
+  readonly verComercio = tienePermiso(PERMISO.INICIO_COMERCIO);
+  readonly verContabilidad = tienePermiso(PERMISO.INICIO_CONTABILIDAD);
+  readonly verNegocio = computed(() => this.verComercio() || this.verContabilidad());
 
   readonly hoy = ahoraServidor();
   readonly fechaDesdeControl = new FormControl<Date | null>(
@@ -190,6 +204,7 @@ export class DashboardComponent implements OnInit {
     const desde = this.fechaDesdeControl.value;
     const hasta = this.fechaHastaControl.value;
     if (!desde || !hasta || desde > hasta) return;
+    if (!this.verNegocio()) return;
 
     this.cargando.set(true);
     this.error.set(null);
@@ -207,6 +222,7 @@ export class DashboardComponent implements OnInit {
         },
       });
 
+    if (!this.verContabilidad()) return;
     this.errorFlujo.set(false);
     this.dashboardService
       .flujoDinero(formatFechaIso(desde), formatFechaIso(hasta))
@@ -304,6 +320,17 @@ export class DashboardComponent implements OnInit {
 
   iconoAlerta(a: AlertaDashboard): string {
     return a.nivel === 'alta' ? 'error' : a.nivel === 'media' ? 'warning' : 'info';
+  }
+
+  /** Alertas del área que ve el usuario (las de configuración, para ambos). */
+  alertasVisibles(alertas: AlertaDashboard[]): AlertaDashboard[] {
+    return alertas.filter((a) =>
+      a.modulo === 'comercio'
+        ? this.verComercio()
+        : a.modulo === 'contabilidad'
+          ? this.verContabilidad()
+          : true,
+    );
   }
 
   temaModulo(modulo: AlertaDashboard['modulo']): string {

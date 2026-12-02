@@ -5,7 +5,12 @@
         <mat-icon>arrow_back</mat-icon>
       </button>
       <div>
-        <mat-card-title class="m-b-0">Valorización</mat-card-title>
+        <mat-card-title class="m-b-0">
+          Valorización
+          @if (valorizacion()?.recepcionMineral?.codigoOperacion; as cod) {
+          <span class="codigo-operacion" matTooltip="Código de la recepción que se valoriza">{{ cod }}</span>
+          }
+        </mat-card-title>
         <mat-card-subtitle class="m-b-0">
           @if (valorizacion(); as v) {
           Recepción {{ v.recepcionMineral?.codigoOperacion ?? '—' }} — {{ mineral()?.descripcion ?? 'Mineral' }}
@@ -180,11 +185,18 @@
                 <mat-form-field appearance="outline" subscriptSizing="dynamic">
                   <input matInput [matDatepicker]="pickerFechaTransaccion" formControlName="fechaValorizacion"
                     [min]="fechaMinimaTransaccion()" [max]="hoy"
-                    matTooltip="La del talonario. No puede ser anterior a la fecha de recepción ni posterior a hoy." />
+                    matTooltip="La del talonario. No puede ser posterior a hoy." />
                   <mat-datepicker-toggle matSuffix [for]="pickerFechaTransaccion"></mat-datepicker-toggle>
                   <mat-datepicker #pickerFechaTransaccion></mat-datepicker>
                 </mat-form-field>
               </div>
+              @if (transaccionAntesDeRecepcion) {
+              <p class="small mb-1 valorizacion-form__aviso-fecha">
+                <mat-icon>warning_amber</mat-icon>
+                <span>Anterior a la fecha de recepción ({{ formatFechaSolo(v.recepcionMineral?.fechaRecepcion) }}). La
+                cotización se toma de la fecha de recepción: si la recepción quedó mal cargada, corrígela.</span>
+              </p>
+              }
               <p class="small mb-0">
                 Tipo APM:
                 <span class="text-primary">{{ actorProveedorTexto(v) }}</span>
@@ -214,6 +226,20 @@
             @if (cambiandoCodificacion()) {
             <mat-spinner diameter="20"></mat-spinner>
             }
+            <!-- BCL: hoja corta (como ICC) o extendida con maquila. -->
+            @if (esCodificacionBcl() && !esCodificacionBzl()) {
+            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-label>Hoja de valorización</mat-label>
+              <mat-select #hojaSelect [value]="!!v.hojaExtendida" [disabled]="!esEditable || cambiandoHoja()"
+                (selectionChange)="onCambioHoja($event.value, hojaSelect)">
+                <mat-option [value]="false">Corta (P/KL de plata × peso neto)</mat-option>
+                <mat-option [value]="true">Extendida con maquila</mat-option>
+              </mat-select>
+            </mat-form-field>
+            @if (cambiandoHoja()) {
+            <mat-spinner diameter="20"></mat-spinner>
+            }
+            }
           </div>
         </div>
       </div>
@@ -221,6 +247,7 @@
       @if (form; as f) {
       <form [formGroup]="f" (ngSubmit)="guardarComoPrevalorizado()"
         class="valorizacion-form">
+        <div class="valorizacion-form__con-resumen">
         <mat-stepper orientation="vertical" #stepper class="valorizacion-form__stepper"
           (selectionChange)="onCambioStep($event)">
 
@@ -308,10 +335,31 @@
             <!-- <h3 class="valorizacion-form__titulo">Precio por kilo</h3> -->
             <br>
             <div class="form-grid">
-              <mat-form-field appearance="outline">
+              <mat-form-field appearance="outline" subscriptSizing="dynamic">
                 <mat-label>Tipo de cambio (Bs/USD)</mat-label>
                 <input matInput appMonto="4" formControlName="tipoCambio" />
-                <!-- <mat-hint>Ingrésalo antes de cargar la ley: lo usa el Precio por kilo de cada fila</mat-hint> -->
+                @if (esEditable) {
+                <button mat-icon-button matSuffix type="button" (click)="elegirTipoCambio()"
+                  matTooltip="Historial del tipo de cambio oficial (BCB): elegir otro">
+                  <mat-icon>history</mat-icon>
+                </button>
+                }
+                @if (cargandoTipoCambio()) {
+                <mat-hint>Buscando el tipo de cambio oficial de la recepción...</mat-hint>
+                } @else if (tipoCambioRecepcion(); as tc) {
+                <mat-hint [class.tc-hint--aviso]="!tc.alDia || tipoCambioDistintoRecepcion">
+                  @if (!tc.alDia) {
+                  Sin TCO del {{ fechaReferenciaPrecioTexto() }}: el último es {{ tc.valorBolivianos }} ({{ vigenciaTipoCambio(tc) }})
+                  } @else {
+                  TCO BCB de la recepción: {{ tc.valorBolivianos }} ({{ vigenciaTipoCambio(tc) }})
+                  }
+                  @if (tipoCambioDistintoRecepcion && esEditable) {
+                  <a class="tc-hint__usar" (click)="usarTipoCambioRecepcion()">Usar este</a>
+                  }
+                </mat-hint>
+                } @else {
+                <mat-hint class="tc-hint--aviso">No hay tipo de cambio oficial registrado para la recepción: escríbalo a mano.</mat-hint>
+                }
               </mat-form-field>
 
               <mat-form-field appearance="outline">
@@ -332,6 +380,14 @@
 
             <h3 class="valorizacion-form__titulo">
               Ley mineral
+              @if (esCodificacionConcentrado() && esEditable) {
+              <button mat-stroked-button type="button" color="primary" (click)="precargarDeAnterior()"
+                [disabled]="precargando()"
+                matTooltip="Copia de la última valorización de esta codificación: deducciones, % pagable, alícuota de regalía, maquila, penalidades, AL, gastos de puerto, flete y tipo de cambio. No copia leyes, pesos ni cotizaciones.">
+                <mat-icon>content_copy</mat-icon>
+                Precargar de la última {{ codificacion()?.codigo }}
+              </button>
+              }
               @if (esCodificacionRam()) {
               <button mat-stroked-button type="button" color="primary" (click)="agregarMineralLey()">
                 <mat-icon>add</mat-icon>
@@ -472,6 +528,9 @@
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--ley">
                   <mat-label>Ley</mat-label>
                   <input matInput appMonto formControlName="ley" (input)="recalcularFilaLey(i)" />
+                  @if (esMineralPlata(fila.get('idMineral')?.value)) {
+                  <mat-hint>= {{ formatTotal(onzasPorTmFila(fila)) }} oz/t</mat-hint>
+                  }
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
@@ -487,14 +546,17 @@
                   @if (usaCotizacionElegida(fila.get('idMineral')?.value)) {
                   <mat-hint class="valorizacion-form__hint-cotizacion">No es la de la fecha de recepción</mat-hint>
                   }
+                  @if (esMetalBaseFila(fila)) {
+                  <mat-hint align="end">= {{ formatTotal(cotizacionHojaFila(fila)) }} $/t</mat-hint>
+                  }
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--descuento-ley">
-                  <mat-label>Ajuste Puntos</mat-label>
+                  <mat-label>Deducción</mat-label>
                   <input matInput appMonto formControlName="ajustePuntosLey"
                     (input)="recalcularFilaLey(i)" />
-                  <mat-hint>Se resta a la ley aplicada (ej. 0.05)</mat-hint>
+                  <mat-hint>{{ esMineralPlata(fila.get('idMineral')?.value) ? 'oz/t que se restan (ej. 3)' : 'Puntos de ley que se restan (ej. 8)' }}</mat-hint>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline"
@@ -523,10 +585,35 @@
 
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--adicion">
-                  <mat-label>Factor (%)</mat-label>
+                  <mat-label>% pagable</mat-label>
                   <input matInput appMonto min="0" max="100" formControlName="factorPorsentaje"
                     (input)="recalcularFilaLey(i)" />
-                  <mat-hint>Porcentaje, ej. 95 = 95%</mat-hint>
+                  <mat-hint>Ej. 70 = se paga el 70 %</mat-hint>
+                </mat-form-field>
+
+                <!-- Fila 3: Regalía del mineral (como la hoja real: Regalía Zn, Regalía Ag) -->
+                <mat-form-field appearance="outline"
+                  class="valorizacion-form__ley-campo valorizacion-form__ley-campo--regalia-cotizacion">
+                  <mat-label>Cotización regalía ({{ esMetalBaseFila(fila) ? '$/t' : '$/oz' }})</mat-label>
+                  <input matInput appMonto="6" formControlName="cotizacionRegalia"
+                    [placeholder]="formatTotal(cotizacionHojaFila(fila))"
+                    (input)="onRegaliaFilaChange()" />
+                  <mat-hint>Oficial; vacío = {{ formatTotal(cotizacionHojaFila(fila)) }}</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline"
+                  class="valorizacion-form__ley-campo valorizacion-form__ley-campo--regalia-alicuota">
+                  <mat-label>Alícuota regalía (%)</mat-label>
+                  <input matInput appMonto formControlName="alicuotaRegalia"
+                    [placeholder]="'' + alicuotaRegaliaFila(fila)" (input)="onRegaliaFilaChange()" />
+                  <mat-hint>Vacío = {{ alicuotaRegaliaFila(fila) }} % del mineral</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline"
+                  class="valorizacion-form__ley-campo valorizacion-form__ley-campo--regalia-importe">
+                  <mat-label>Regalía (USD)</mat-label>
+                  <input matInput type="text" [value]="formatUsdTm(fila.get('importeRegalia')?.value)" disabled />
+                  <mat-hint>{{ finoRegaliaFilaTexto(fila) }} × {{ formatTotal(cotizacionRegaliaFila(fila)) }} × {{ alicuotaRegaliaFila(fila) }} %</mat-hint>
                 </mat-form-field>
               </div>
               } @else {
@@ -632,7 +719,7 @@
                 <mat-form-field appearance="outline"
                   class="valorizacion-form__ley-campo valorizacion-form__ley-campo--pkl">
                   <mat-label>P/KL</mat-label>
-                  <input matInput appMonto="2" formControlName="pKl" (input)="editarPKl(i)"
+                  <input matInput appMonto="3" formControlName="pKl" (input)="editarPKl(i)" [readonly]="pKlSoloInformativo(i)"
                     (blur)="salirPKl(i)" />
                   @if (pKlEditadoAMano(i) && esEditable) {
                   <button mat-icon-button matSuffix type="button" (click)="restaurarPKlCalculado(i)"
@@ -884,29 +971,37 @@
                 </tr>
 
                 <tr>
-                  <td class="valorizacion-form__gastos-totales-titulo">ROLLBACK</td>
+                  <td class="valorizacion-form__gastos-totales-titulo">GASTOS DE PUERTO</td>
                   <td>
                     <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
-                      <mat-label>Rollback</mat-label>
+                      <mat-label>Gastos de puerto (USD/t húmeda)</mat-label>
                       <input matInput appMonto="2" min="0" formControlName="rollback" />
                     </mat-form-field>
                   </td>
                   <td class="valorizacion-form__ley-totales-valor"
-                    matTooltip="Resultado = Rollback × Peso bruto húmedo ÷ 1000">{{ formatTotal(rollbackResultadoBcl())
+                    matTooltip="Resultado = Gastos de puerto × Peso bruto húmedo ÷ 1000">{{ formatTotal(rollbackResultadoBcl())
                     }}</td>
                 </tr>
 
                 <tr>
-                  <td class="valorizacion-form__gastos-totales-titulo">FLETE TRANSPORTE</td>
+                  <td class="valorizacion-form__gastos-totales-titulo">FLETE</td>
                   <td>
                     <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
-                      <mat-label>Flete Transporte</mat-label>
+                      <mat-label>Flete (USD/t húmeda)</mat-label>
                       <input matInput appMonto="2" min="0" formControlName="fleteTransporte" />
                     </mat-form-field>
                   </td>
                   <td class="valorizacion-form__ley-totales-valor"
-                    matTooltip="Resultado = Flete Transporte × Peso bruto húmedo ÷ 1000 (todavía no resta de ningún total)">
+                    matTooltip="Resultado = Flete × Peso bruto húmedo ÷ 1000">
                     {{ formatTotal(fleteTransporteResultadoBcl()) }}</td>
+                </tr>
+
+                <tr>
+                  <td class="valorizacion-form__gastos-totales-titulo">TOTAL (USD)</td>
+                  <td></td>
+                  <td class="valorizacion-form__ley-totales-valor"
+                    matTooltip="AL − Gastos de puerto − Flete. Base de la CNS">
+                    {{ formatTotal(totalLoteBcl()) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -942,8 +1037,8 @@
                     </th>
                     <th>Entidad</th>
                     <th>% Alíc.</th>
-                    <th>Base de cálculo (VBV)</th>
-                    <th>Importe (Bs)</th>
+                    <th>Base de cálculo (Bs)</th>
+                    <th [matTooltip]="esCodificacionConcentrado() ? 'Se calcula en USD como la hoja y se guarda en Bs (× tipo de cambio)' : ''">Importe (Bs)</th>
                     <th class="col-acciones">Acc.</th>
                   </tr>
                 </thead>
@@ -978,7 +1073,8 @@
                       <mat-form-field appearance="outline" subscriptSizing="dynamic"
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--porcentaje">
                         <input matInput appMonto formControlName="porcentajeAporte" (input)="recalcularAporte(i)"
-                          [matTooltip]="fila.get('idEntidadAporte')?.value === ID_REGALIA_MINERA ? tooltipRegaliaMinera() : ''" />
+                          [readonly]="esRegaliaPorMineral(fila)"
+                          [matTooltip]="esRegaliaPorMineral(fila) ? '% efectivo: la regalía se calcula por mineral (paso de leyes)' : (fila.get('idEntidadAporte')?.value === ID_REGALIA_MINERA ? tooltipRegaliaMinera() : '')" />
                       </mat-form-field>
                     </td>
 
@@ -994,6 +1090,10 @@
                         class="valorizacion-form__aportes-campo valorizacion-form__aportes-campo--derecha">
                         <input matInput appMonto="2" formControlName="importeBolivianos" />
                       </mat-form-field>
+                      @if (esCodificacionConcentrado()) {
+                      <!-- La hoja BCL/BZL va en USD: referencia debajo del importe en Bs. -->
+                      <div class="valorizacion-form__aportes-usd">{{ formatImporteAporteUsd(fila) }} USD</div>
+                      }
                     </td>
 
                     <td class="col-acciones">
@@ -1010,7 +1110,14 @@
                     <td colspan="2">Totales</td>
                     <td class="col-alicuota-total">{{ formatTotal(totalAlicuotas()) }}%</td>
                     <td></td>
+                    @if (esCodificacionConcentrado()) {
+                    <td class="col-importe-total">
+                      {{ formatTotalAportesBs() }} Bs
+                      <div class="valorizacion-form__aportes-usd">{{ formatTotalAportes() }} USD</div>
+                    </td>
+                    } @else {
                     <td class="col-importe-total">{{ formatTotalAportes() }} Bs</td>
+                    }
                     <td></td>
                   </tr>
                 </tfoot>
@@ -1032,11 +1139,38 @@
 
             <div class="valorizacion-form__totales">
 
+              @if (esCodificacionConcentrado()) {
+              <!-- BCL/BZL: como la hoja real, en USD hasta el líquido y luego × tipo de cambio -->
+              <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
+                <mat-label>Valoración del Lote (VBV) USD</mat-label>
+                <input matInput type="text" [value]="formatTotal(valoracionLoteBcl())" disabled />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
+                <mat-label>Total (AL − puerto − flete) USD</mat-label>
+                <input matInput type="text" [value]="formatTotal(totalLoteBcl())" disabled />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
+                <mat-label>Total Descuentos de Ley USD</mat-label>
+                <input matInput type="text" [value]="formatTotalAportes()" disabled />
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
+                <mat-label>Total Descuentos de Ley Bs</mat-label>
+                <input matInput type="text" [value]="formatTotalAportesBs()" disabled />
+                <mat-hint>Se guarda en Bs: USD × T.C. {{ f.get('tipoCambio')?.value || '—' }}</mat-hint>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
+                <mat-label>Líquido Pagable USD</mat-label>
+                <input matInput type="text" [value]="formatTotal(liquidoUsdBcl())" disabled />
+                <mat-hint>Total − Descuentos de Ley</mat-hint>
+              </mat-form-field>
+              } @else {
               <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
                 <mat-label>Valor Bruto de Venta (VBV) Bs</mat-label>
-                <input matInput type="text"
-                  [value]="formatVbv(esCodificacionConcentrado() ? valoracionLoteBcl() : valorBrutoVenta())"
-                  disabled />
+                <input matInput type="text" [value]="formatVbv(valorBrutoVenta())" disabled />
                 <!-- <mat-hint>Peso neto seco × suma de P/KL</mat-hint> -->
               </mat-form-field>
 
@@ -1045,13 +1179,14 @@
                 <input matInput type="text" [value]="formatTotalAportes()" disabled />
                 <!-- <mat-hint>Suma de los aportes aplicados</mat-hint> -->
               </mat-form-field>
+              }
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo valorizacion-form__saldo-pagar"
                 subscriptSizing="dynamic">
-                <mat-label>Valor Neto de Venta (VNV) Bs</mat-label>
+                <mat-label>{{ esCodificacionConcentrado() ? 'Expresado en Bolivianos (VNV) Bs' : 'Valor Neto de Venta (VNV) Bs' }}</mat-label>
                 <input matInput type="text" [value]="formatTotalLiquidacion()" disabled />
                 @if (esCodificacionConcentrado()) {
-                <mat-hint>Total Liquidación = AL − Rollback − Flete − Descuentos de Ley</mat-hint>
+                <mat-hint>Líquido Pagable USD × tipo de cambio ({{ form.get('tipoCambio')?.value || 'sin cargar' }})</mat-hint>
                 } @else {
                 <mat-hint>Total Liquidación = VBV − Descuentos de Ley</mat-hint>
                 }
@@ -1075,11 +1210,27 @@
                 <input matInput appMonto="2" permiteNegativo formControlName="ajusteTransporte" matTooltip="Positivo suma, negativo resta al Líquido Pagable (LP)" />
               </mat-form-field>
 
+              <mat-form-field appearance="outline" class="valorizacion-form__campo" subscriptSizing="dynamic">
+                <mat-label>LP del papel (migración)</mat-label>
+                <input matInput appMonto="2" formControlName="liquidoPagablePapel"
+                  matTooltip="Si lo llenas, el LP es este aunque cambien los datos. Vacío = LP calculado" />
+                @if (ajusteMigracion() !== 0) {
+                <mat-hint>Calculado {{ formatTotal(liquidoCalculadoBs()) }} · Ajuste de migración {{ formatTotal(ajusteMigracion()) }}</mat-hint>
+                } @else {
+                <mat-hint>Opcional: vacío = LP calculado</mat-hint>
+                }
+              </mat-form-field>
+
 
               <mat-form-field appearance="outline" class="valorizacion-form__campo valorizacion-form__saldo-pagar"
                 subscriptSizing="dynamic">
-                <mat-label>Líquido Pagable (LP) Bs</mat-label>
+                <mat-label>{{ transporteValor() !== 0 ? 'Total a pagar Bs' : 'Líquido Pagable (LP) Bs' }}</mat-label>
                 <input matInput type="text" [value]="formatTotal(valorLiquidoVentaBs())" disabled />
+                @if (transporteValor() !== 0) {
+                <mat-hint>LP {{ formatTotal(valorLiquidoVentaBs() - transporteValor()) }}
+                  {{ transporteValor() > 0 ? '+ transporte' : '− descuento de transporte' }}
+                  {{ formatTotal(transporteValor() > 0 ? transporteValor() : -transporteValor()) }}</mat-hint>
+                }
                 <!-- <mat-hint>
                   Líquido pagable − anticipo − otros anticipos − total aportes ± transporte
                 </mat-hint> -->
@@ -1112,7 +1263,71 @@
 
         </mat-stepper>
 
-        <div class="valorizacion-form__pie">
+        @if (esCodificacionConcentrado()) {
+        <!-- Resumen en vivo con la forma de la hoja de liquidación (BCL/BZL):
+             lo abre el botón "Vista previa" (ojo) del pie, que queda fijo abajo;
+             se cierra con la X, tocando fuera o con el mismo botón. -->
+        @if (resumenAbierto()) {
+        <div class="valorizacion-form__resumen-fondo" (click)="resumenAbierto.set(false)"></div>
+        <aside class="valorizacion-form__resumen-hoja" role="dialog" aria-label="Liquidación como la hoja">
+          <div class="valorizacion-form__resumen-cabecera">
+            <h4>Liquidación (como la hoja)</h4>
+            <button mat-icon-button type="button" (click)="resumenAbierto.set(false)" aria-label="Cerrar">
+              <mat-icon>close</mat-icon>
+            </button>
+          </div>
+          <table>
+            <tbody>
+              <tr class="rh-seccion"><td colspan="3">PAGOS POR TM</td></tr>
+              @for (p of resumenPagosBcl(); track $index) {
+              <tr>
+                <td>{{ p.simbolo }}</td>
+                <td class="rh-num rh-tenue">{{ formatTotal(p.ley) }} − {{ formatTotal(p.deduccion) }}</td>
+                <td class="rh-num">{{ formatUsdTm(p.usdTm) }}</td>
+              </tr>
+              }
+              <tr class="rh-total"><td colspan="2">Total pagos</td><td class="rh-num">{{ formatUsdTm(totalUsdTmBcl()) }}</td></tr>
+              <tr><td colspan="2">Total deducciones</td><td class="rh-num">{{ formatTotal(totalGastosYPenalidadesBcl()) }}</td></tr>
+              <tr class="rh-total"><td colspan="2">Valor neto TM</td><td class="rh-num">{{ formatTotal(valorNetoTmBclMostrado()) }}</td></tr>
+              <tr><td colspan="2" class="rh-tenue">× PNS {{ formatTotal(f.get('pesoNetoSecoKilogramos')?.value) }} kg</td><td></td></tr>
+              <tr class="rh-total"><td colspan="2">Valoración del lote</td><td class="rh-num">{{ formatTotal(valoracionLoteBcl()) }}</td></tr>
+
+              <tr><td>AL</td><td class="rh-num rh-tenue">{{ formatTotal(f.get('factorAlPorcentaje')?.value) }} %</td><td class="rh-num">{{ formatTotal(montoAlBcl()) }}</td></tr>
+              <tr><td>Gastos de puerto</td><td class="rh-num rh-tenue">{{ formatTotal(f.get('rollback')?.value) }}</td><td class="rh-num">−{{ formatTotal(rollbackResultadoBcl()) }}</td></tr>
+              <tr><td>Flete</td><td class="rh-num rh-tenue">{{ formatTotal(f.get('fleteTransporte')?.value) }}</td><td class="rh-num">−{{ formatTotal(fleteTransporteResultadoBcl()) }}</td></tr>
+              <tr class="rh-total"><td colspan="2">TOTAL</td><td class="rh-num">{{ formatTotal(totalLoteBcl()) }}</td></tr>
+
+              @for (r of resumenRegaliasBcl(); track $index) {
+              <tr><td>Regalía {{ r.simbolo }}</td><td class="rh-num rh-tenue">{{ formatTotal(r.alicuota) }} %</td><td class="rh-num">−{{ formatTotal(r.importe) }}</td></tr>
+              }
+              <tr class="rh-seccion"><td colspan="3">APORTES Y RETENCIONES</td></tr>
+              @for (a of resumenAportesBcl(); track $index) {
+              <tr><td class="rh-corto" [title]="a.nombre">{{ a.nombre }}</td><td class="rh-num rh-tenue">{{ formatTotal(a.porcentaje) }} %</td><td class="rh-num">−{{ formatTotal(a.importe) }}</td></tr>
+              }
+              <tr class="rh-total"><td colspan="2">Líquido pagable (USD)</td><td class="rh-num">{{ formatTotal(liquidoUsdBcl()) }}</td></tr>
+              <tr><td colspan="2">× tipo de cambio</td><td class="rh-num">{{ f.get('tipoCambio')?.value || '—' }}</td></tr>
+              <tr class="rh-total"><td colspan="2">Expresado en Bs</td><td class="rh-num">{{ formatTotalLiquidacion() }}</td></tr>
+              <tr><td colspan="2">Anticipo</td><td class="rh-num">−{{ formatTotal(valorizacion()?.anticipo ?? 0) }}</td></tr>
+              @if (f.get('otrosAnticipo')?.value && f.get('otrosAnticipo')?.value != 0) {
+              <tr><td colspan="2">Otros anticipos</td><td class="rh-num">−{{ formatTotal(f.get('otrosAnticipo')?.value) }}</td></tr>
+              }
+              @if (transporteValor() !== 0) {
+              <tr class="rh-total"><td colspan="2">Líquido pagable (LP)</td><td class="rh-num">{{ formatTotal(valorLiquidoVentaBs() - transporteValor()) }}</td></tr>
+              <tr><td colspan="2">{{ transporteValor() > 0 ? '(+) Transporte' : '(−) Descuento de transporte' }}</td><td class="rh-num">{{ formatTotal(transporteValor() > 0 ? transporteValor() : -transporteValor()) }}</td></tr>
+              }
+              @if (ajusteMigracion() !== 0) {
+              <tr><td colspan="2">Ajuste de migración</td><td class="rh-num">{{ formatTotal(ajusteMigracion()) }}</td></tr>
+              }
+              <tr class="rh-final"><td colspan="2">{{ transporteValor() !== 0 ? 'TOTAL A PAGAR (Bs)' : 'TOTAL (Bs)' }}</td><td class="rh-num">{{ formatTotal(valorLiquidoVentaBs()) }}</td></tr>
+            </tbody>
+          </table>
+        </aside>
+        }
+        }
+        </div>
+
+        <div class="valorizacion-form__pie"
+          [class.valorizacion-form__pie--fijo]="esCodificacionConcentrado()">
           <span class="valorizacion-form__autoguardado"
             [class.valorizacion-form__autoguardado--resaltado]="autoguardadoResaltado()">
             @switch (estadoAutoguardado()) {
@@ -1132,8 +1347,10 @@
           </span>
 
           <div class="valorizacion-form__botones-finales">
-            <button mat-icon-button type="button" (click)="abrirVisualizador()" matTooltip="Vista previa">
-              <mat-icon>visibility</mat-icon>
+            <button mat-icon-button type="button" (click)="abrirVisualizador()"
+              [class.valorizacion-form__visor-activo]="esCodificacionConcentrado() && resumenAbierto()"
+              [matTooltip]="esCodificacionConcentrado() ? (resumenAbierto() ? 'Ocultar la liquidación' : 'Ver la liquidación como la hoja') : 'Vista previa'">
+              <mat-icon>{{ esCodificacionConcentrado() && resumenAbierto() ? 'visibility_off' : 'visibility' }}</mat-icon>
             </button>
 
             <button mat-stroked-button color="primary" type="button" (click)="guardarComoPrevalorizado()"

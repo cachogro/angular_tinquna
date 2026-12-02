@@ -28,6 +28,18 @@
         <mat-icon>picture_as_pdf</mat-icon>
         Resumen de deudas (PDF)
       </button>
+      <button mat-stroked-button color="primary" (click)="descargarSaldosKardex('PDF')" [disabled]="descargandoDeudas()"
+        matTooltip="Todos los kardex abiertos con su saldo (nos debe / le debemos), agrupados: principal, sub-kardex, asociados y quienes entregan a su nombre">
+        <mat-icon>print</mat-icon>
+        Saldos de kardex (PDF)
+      </button>
+      @if (puedeDescargarExcel()) {
+      <button mat-stroked-button color="primary" (click)="descargarSaldosKardex()" [disabled]="descargandoDeudas()"
+        matTooltip="Lo mismo en Excel">
+        <mat-icon>download</mat-icon>
+        Saldos de kardex (Excel)
+      </button>
+      }
     </div>
     }
 
@@ -89,7 +101,7 @@
       </div>
       } @else {
       <div class="kl-tabla-scroll">
-        <table mat-table [dataSource]="registros()" class="kl-tabla mat-elevation-z1">
+        <table mat-table [dataSource]="filas()" class="kl-tabla mat-elevation-z1">
 
           <ng-container matColumnDef="codigo">
             <th mat-header-cell *matHeaderCellDef>
@@ -100,7 +112,22 @@
                 }
               </button>
             </th>
-            <td mat-cell *matCellDef="let k" class="kl-codigo">{{ k.codigo || '—' }}</td>
+            <td mat-cell *matCellDef="let k" class="kl-codigo" [class.kl-codigo--hija]="esHija(k)">
+              @if (cantidadSubs(k) > 0) {
+              <button type="button" class="kl-desplegar" (click)="alternarSubs(k, $event)"
+                [attr.aria-expanded]="estaExpandido(k)"
+                [matTooltip]="(estaExpandido(k) ? 'Ocultar' : 'Ver') + ' sus ' + cantidadSubs(k) + ' sub-kardex'">
+                <mat-icon>{{ estaExpandido(k) ? 'expand_more' : 'chevron_right' }}</mat-icon>
+                {{ k.codigo }}
+                <span class="kl-desplegar__n">{{ cantidadSubs(k) }}</span>
+              </button>
+              @if (k.numero > 1) { <span class="kardex-numero" matTooltip="Libro N°{{ k.numero }}: el N°{{ k.numero - 1 }} se cerró y su saldo pasó a este">N°{{ k.numero }}</span> }
+              } @else {
+              @if (esHija(k)) { <mat-icon class="kl-hija-ico">subdirectory_arrow_right</mat-icon> }
+              {{ k.codigo || '—' }}
+              @if (k.numero > 1) { <span class="kardex-numero" matTooltip="Libro N°{{ k.numero }}: el N°{{ k.numero - 1 }} se cerró y su saldo pasó a este">N°{{ k.numero }}</span> }
+              }
+            </td>
           </ng-container>
 
           <ng-container matColumnDef="destinatario">
@@ -108,11 +135,6 @@
             <td mat-cell *matCellDef="let k">
               <span class="kl-truncar" [title]="nombreDestinatario(k)">{{ nombreDestinatario(k) }}</span>
             </td>
-          </ng-container>
-
-          <ng-container matColumnDef="numero">
-            <th mat-header-cell *matHeaderCellDef>N°</th>
-            <td mat-cell *matCellDef="let k">{{ k.numero }}</td>
           </ng-container>
 
           <ng-container matColumnDef="tipo">
@@ -195,6 +217,12 @@
                 }
               </button>
               }
+              @if (k.estado === 'ABIERTO' && k.activo !== false && k.actividad && !esInactivo(k) && puedeReactivar) {
+              <button mat-icon-button matTooltip="Inactivar kardex (no aparece para pagos nuevos hasta reactivarlo)"
+                (click)="inactivar(k)" [disabled]="reactivandoId() === k.id">
+                <mat-icon>do_not_disturb_on</mat-icon>
+              </button>
+              }
             </td>
           </ng-container>
 
@@ -205,6 +233,7 @@
 
           <tr mat-header-row *matHeaderRowDef="columnas"></tr>
           <tr mat-row *matRowDef="let k; columns: columnas" [class.kl-row-inactiva]="k.activo === false"
+            [class.kl-row-hija]="esHija(k)" [class.kl-row-expandida]="estaExpandido(k)"
             [class.kl-row-sin-actividad]="esInactivo(k)"></tr>
         </table>
       </div>

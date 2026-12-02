@@ -1,0 +1,10 @@
+<mat-form-field appearance="outline" class="mes-field" [subscriptSizing]="subscriptSizing">
+  <mat-label>{{ label }}</mat-label>
+  <input matInput readonly class="input-fecha mes-field__input" [value]="texto" placeholder="mm/aaaa"
+    [disabled]="deshabilitado()" (click)="abrir(dp)" (keydown.enter)="abrir(dp)" />
+  <!-- Input oculto: solo conecta el calendario (vista de meses). -->
+  <input class="mes-field__oculto" [matDatepicker]="dp" [value]="fecha" [max]="maxFecha" tabindex="-1"
+    aria-hidden="true" />
+  <mat-datepicker-toggle matSuffix [for]="dp" [disabled]="deshabilitado()"></mat-datepicker-toggle>
+  <mat-datepicker #dp startView="year" (monthSelected)="elegirMes($event, dp)"></mat-datepicker>
+</mat-form-field>

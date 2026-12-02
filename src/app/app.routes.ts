@@ -45,6 +45,13 @@ export const routes: Routes = [
           ),
       },
       {
+        // Agenda personal y del equipo: cualquier usuario logueado.
+        path: 'agenda',
+        loadComponent: () =>
+          import('./pages/agenda/agenda.component').then((m) => m.AgendaComponent),
+        data: { title: 'Mi agenda' },
+      },
+      {
         path: 'ui-components',
         canMatch: [permisoMatchGuard],
         data: { permisos: PERMISOS_MODULO.comercioInterno },

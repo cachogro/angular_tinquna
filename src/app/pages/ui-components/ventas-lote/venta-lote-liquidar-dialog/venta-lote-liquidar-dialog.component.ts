@@ -35,7 +35,7 @@ import {
 } from '../../models/venta-lote.models';
 import { VentaLoteService } from '../../services/venta-lote.service';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 @Component({
   selector: 'app-venta-lote-liquidar-dialog',
   standalone: true,
@@ -77,7 +77,7 @@ export class VentaLoteLiquidarDialogComponent {
         ? [Validators.required, tipoCambioCuatroDecimales, Validators.min(0.0001)]
         : [],
     ),
-    fechaLiquidacion: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fechaLiquidacion: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
   });
 
   get f() {

@@ -25,6 +25,10 @@ import {
   ClienteFormDialogComponent,
   ClienteFormDialogData,
 } from './cliente-form-dialog/cliente-form-dialog.component';
+import { KardexCodigosComponent } from '../../contabilidad/components/kardex-codigos/kardex-codigos.component';
+import { kardexAbiertosPorTitular } from '../../contabilidad/components/kardex-codigos/kardex-por-titular.util';
+import { Kardex } from '../../contabilidad/models/kardex.models';
+import { KardexService } from '../../contabilidad/services/kardex.service';
 
 /**
  * Bandeja de clientes (compradores del mineral): mismo formato que la de
@@ -36,6 +40,7 @@ import {
   selector: 'app-clientes-compradores',
   standalone: true,
   imports: [
+    KardexCodigosComponent,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -60,6 +65,7 @@ export class ClientesCompradoresComponent implements OnInit {
 
   readonly displayedColumns = [
     'idRegistro', 'cliente',
+    'kardex',
     'direccion',
     'nit',
     'estado',
@@ -77,7 +83,22 @@ export class ClientesCompradoresComponent implements OnInit {
   readonly estadoControl = new FormControl<string | null>(null); // 'true' | 'false' | null
   readonly orderDirectionControl = new FormControl<'ASC' | 'DESC'>('DESC');
 
+  private readonly kardexService = inject(KardexService);
+  /** Kardex abiertos de cada titular: principal y sub-kardex (columna Kardex). */
+  readonly kardexPorTitular = signal(new Map<string, Kardex[]>());
+
+  kardexDe(fila: { id: string | number }): Kardex[] {
+    return this.kardexPorTitular().get(String(fila.id)) ?? [];
+  }
+
+  private cargarKardexTitulares(): void {
+    kardexAbiertosPorTitular(this.kardexService, 'CLIENTE', 'idCliente').subscribe((mapa) =>
+      this.kardexPorTitular.set(mapa),
+    );
+  }
+
   ngOnInit(): void {
+    this.cargarKardexTitulares();
     this.searchControl.valueChanges
       .pipe(debounceTime(400), distinctUntilChanged())
       .subscribe(() => this.reiniciarYcargar());
@@ -143,11 +164,12 @@ export class ClientesCompradoresComponent implements OnInit {
   }
 
 
-  abrirKardex(cliente: Cliente): void {
+  abrirKardex(cliente: Cliente, kardex?: Kardex): void {
     const data: KardexGestionData = {
       tipo: 'CLIENTE',
       idCliente: cliente.id,
       nombreDestinatario: cliente.nombre,
+      subKardex: kardex?.subKardex ?? undefined,
     };
     irAGestionKardex(this.router, data);
   }

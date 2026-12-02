@@ -141,7 +141,7 @@
 
             <mat-form-field appearance="outline" class="pp-full">
               <mat-label>Observaciones</mat-label>
-              <input matInput formControlName="observaciones" maxlength="500" />
+              <input appMayusculas matInput formControlName="observaciones" maxlength="500" />
             </mat-form-field>
 
             <div class="pp-acciones">
@@ -158,10 +158,8 @@
           <p class="pp-aviso"><mat-icon>info</mat-icon> Esta persona no marca asistencia (por ejemplo, personal de ruta). Actívalo en "Configuración de sueldo" si corresponde.</p>
           } @else {
           <div class="pp-asist-toolbar">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
-              <mat-label>Mes</mat-label>
-              <input matInput type="month" [(ngModel)]="mesAsistencia" (change)="cargarAsistencia()" />
-            </mat-form-field>
+            <app-mes-field label="Mes" subscriptSizing="dynamic" [(ngModel)]="mesAsistencia"
+              (ngModelChange)="cargarAsistencia()"></app-mes-field>
             @if (asistencia(); as a) {
             <div class="pp-asist-resumen">
               <span><strong>{{ a.resumen.minutosAtraso }}</strong> min atraso</span>
@@ -236,10 +234,7 @@
                 @for (b of beneficiosCatalogo(); track b.id) { <mat-option [value]="b.id">{{ b.nombre }}</mat-option> }
               </mat-select>
             </mat-form-field>
-            <mat-form-field appearance="outline">
-              <mat-label>Desde el mes</mat-label>
-              <input matInput type="month" formControlName="mesInicio" />
-            </mat-form-field>
+            <app-mes-field label="Desde el mes" formControlName="mesInicio"></app-mes-field>
             <mat-form-field appearance="outline">
               <mat-label>Meses</mat-label>
               <input matInput appEntero min="1" max="120" formControlName="meses" />
@@ -265,7 +260,7 @@
             <mat-checkbox formControlName="cotiza" matTooltip="Entra en la base de AFP y CNS">Cotiza</mat-checkbox>
             <mat-form-field appearance="outline" class="pp-ben-form__obs">
               <mat-label>Observaciones</mat-label>
-              <input matInput formControlName="observaciones" maxlength="255" placeholder="HIJA NACIDA EL 28/10/2026" />
+              <input appMayusculas matInput formControlName="observaciones" maxlength="255" placeholder="HIJA NACIDA EL 28/10/2026" />
             </mat-form-field>
             <div class="pp-ben-form__acciones">
               @if (beneficioEditando) {
@@ -352,7 +347,7 @@
             </mat-form-field>
             <mat-form-field appearance="outline" class="pp-vac-form__obs">
               <mat-label>Observaciones</mat-label>
-              <input matInput formControlName="observaciones" maxlength="500" />
+              <input appMayusculas matInput formControlName="observaciones" maxlength="500" />
             </mat-form-field>
             <button mat-flat-button color="primary" type="button" (click)="registrarVacacion()" [disabled]="registrandoVacacion()">Registrar</button>
           </form>

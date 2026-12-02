@@ -29,7 +29,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ simbolo }})</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="!esUsd && (f.tipoTransaccion.value ?? '').toUpperCase() === 'DEPOSITO'" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -70,20 +70,13 @@
     <mat-form-field appearance="outline" class="mov-form__full">
       <mat-label>Concepto</mat-label>
       <input matInput appMayusculas formControlName="concepto" maxlength="255"
-        [matAutocomplete]="autoConcepto" #conceptoTrigger="matAutocompleteTrigger"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #conceptoTrigger="matAutocompleteTrigger"
         (focus)="conceptoTrigger.openPanel()" />
-      <mat-autocomplete #autoConcepto="matAutocomplete">
-        @for (s of conceptoSugerido$ | async; track s) {
-        <mat-option [value]="s">{{ s }}</mat-option>
-        }
-      </mat-autocomplete>
+      <app-concepto-autocomplete #sugConcepto [control]="f.concepto" />
       @if (f.concepto.hasError('required') && f.concepto.touched) {
       <mat-error>Obligatorio</mat-error>
       }
     </mat-form-field>
-
-    <app-plan-cuentas-field class="mov-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlan()"
-      hint="Cuenta imputable del plan a la que corresponde el movimiento" />
 
     <div class="mov-form__row2">
       <mat-form-field appearance="outline">
@@ -109,65 +102,69 @@
     <app-cheque-hint [idCuentaBancaria]="data.idCuentaBancaria" [activo]="pagoConCheque"
       [control]="f.nroTransaccion" />
 
-    <div class="mov-contraparte">
-      <span class="mov-contraparte__label">Nombres y apellidos (opcional)</span>
-      <mat-button-toggle-group formControlName="contraparteTipo" class="mov-contraparte__tipo">
-        <mat-button-toggle value="PERSONA">Persona CI</mat-button-toggle>
-        <mat-button-toggle value="ACTOR">Actor productivo</mat-button-toggle>
-        <mat-button-toggle value="CLIENTE">Cliente</mat-button-toggle>
-        <mat-button-toggle value="TEXTO">Otro (Externo)</mat-button-toggle>
-      </mat-button-toggle-group>
+    <!-- Buscador único de kardex (como en recibos y fondos). -->
+    @if (f.kardex.enabled) {
+    <app-kardex-buscador class="mov-form__full" [opciones]="opcionesBuscadorKardex()"
+      (elegido)="alElegirKardexBuscador($any($event))" />
+    }
 
-      @switch (contraparteTipo) {
-      @case ('ACTOR') {
-      <mat-form-field appearance="outline" class="mov-form__full">
-        <mat-label>Actor productivo</mat-label>
-        <mat-select formControlName="idActorContraparte">
-          <mat-option [value]="null">— Ninguno —</mat-option>
-          @for (a of actores(); track a.id) {
-          <mat-option [value]="a.id">{{ a.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+    <mat-form-field appearance="outline" class="mov-form__full">
+      <!-- Quien físicamente entregó / recibió la plata (texto libre). -->
+      <mat-label>{{ f.tipo.value === 'DEBE' ? 'Entregué fondos a' : 'Recibí fondos de' }}{{ esEdicion ? ' (opcional)' : '' }}</mat-label>
+      <input matInput formControlName="beneficiario" maxlength="255" [matAutocomplete]="autoBenef"
+        #benefTrigger="matAutocompleteTrigger" (focus)="benefTrigger.openPanel()"
+        placeholder="Nombre de quien recibe o entrega la plata" />
+      <mat-autocomplete #autoBenef="matAutocomplete">
+        @for (p of personasFiltradas$ | async; track p.id) {
+        <mat-option [value]="nombreDePersona(p)" (onSelectionChange)="$event.isUserInput && alElegirPersona(p)">
+          <span>{{ nombreDePersona(p) }}</span>
+          <small class="benef-doc"> · {{ p.numeroDocumento }}</small>
+        </mat-option>
+        }
+      </mat-autocomplete>
+      @if (f.beneficiario.hasError('required') && f.beneficiario.touched) {
+      <mat-error>Obligatorio</mat-error>
       }
-      @case ('CLIENTE') {
-      <mat-form-field appearance="outline" class="mov-form__full">
-        <mat-label>Cliente</mat-label>
-        <mat-select formControlName="idClienteContraparte">
-          <mat-option [value]="null">— Ninguno —</mat-option>
-          @for (c of clientes(); track c.id) {
-          <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <mat-hint>Texto libre: quien recibe o entrega la plata. Con kardex y sin nombre, va el titular</mat-hint>
+    </mat-form-field>
+
+    <!-- Opcional: cualquier kardex abierto (persona, actor, cliente,
+         laboratorio, inversión y sus sub-kardex). -->
+    <mat-form-field appearance="outline" class="mov-form__full">
+      <mat-label>A cuenta del kardex de (opcional)</mat-label>
+      <input matInput formControlName="kardex" [matAutocomplete]="autoKardex"
+        #kardexTrigger="matAutocompleteTrigger" (focus)="kardexTrigger.openPanel()"
+        placeholder="Buscar por código, titular, descripción o tipo (ej. KI-001-2, inversión)" />
+      <mat-autocomplete #autoKardex="matAutocomplete" [displayWith]="displayKardex">
+        @for (k of kardexFiltrados$ | async; track k.id) {
+        <mat-option [value]="k" [disabled]="kardexInactivo(k)">
+          <span>{{ k.codigo }} {{ titularKardex(k) }}</span>
+          <small class="benef-doc"> · {{ k.tipo }}{{ k.subKardex ? ' · ' + (k.descripcion || 'sub-kardex') : '' }}{{ kardexInactivo(k) ? ' · INACTIVO' : '' }}</small>
+        </mat-option>
+        } @empty {
+        <mat-option disabled>Ningún kardex abierto coincide</mat-option>
+        }
+      </mat-autocomplete>
+      @if (kardexElegido() && f.kardex.enabled) {
+      <button mat-icon-button matSuffix type="button" (click)="quitarKardex()" aria-label="Quitar kardex">
+        <mat-icon>close</mat-icon>
+      </button>
       }
-      @case ('TEXTO') {
-      <mat-form-field appearance="outline" class="mov-form__full">
-        <mat-label>Nombre / referencia</mat-label>
-        <input matInput appMayusculas formControlName="textoContraparte" maxlength="255" placeholder="Ej: JUANITA PÉREZ" />
-      </mat-form-field>
-      }
-      @default {
-      <mat-form-field appearance="outline" class="mov-form__full">
-        <mat-label>Persona registrada</mat-label>
-        <input matInput formControlName="personaContraparte"
-          [matAutocomplete]="autoBenef" #benefTrigger="matAutocompleteTrigger"
-          (focus)="benefTrigger.openPanel()"
-          placeholder="Buscar por nombre o documento" />
-        <mat-autocomplete #autoBenef="matAutocomplete" [displayWith]="displayBeneficiario">
-          @for (p of personasFiltradas$ | async; track p.id) {
-          <mat-option [value]="p">
-            <span>{{ nombreCompleto(p) }}</span>
-            <small class="benef-doc"> · {{ p.numeroDocumento }}</small>
-          </mat-option>
-          } @empty {
-          <mat-option disabled>Sin coincidencias — usa "Otro (Externo)"</mat-option>
-          }
-        </mat-autocomplete>
-      </mat-form-field>
-      }
-      }
-    </div>
+      <mat-hint>
+        @if (f.kardex.disabled) { Ya cargado en este kardex: no se puede cambiar }
+        @else if (kardexCambiado) { Se pasa del kardex {{ kardexOriginal?.codigo }} a este: se recalculan los dos }
+        @else if (kardexQuitado) { Se saca del kardex {{ kardexOriginal?.codigo }}: queda solo en la libreta }
+        @else if (kardexElegido()) {
+          {{ f.tipo.value === 'HABER' ? 'También se registra en el HABER (pago) de su kardex' : 'También se registra en el DEBE (anticipo) de su kardex' }}
+        }
+        @else { Ninguno: solo se registra en la libreta }
+      </mat-hint>
+    </mat-form-field>
+
+    <app-plan-cuentas-field class="mov-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlan()"
+      hint="Cuenta imputable del plan a la que corresponde el movimiento" />
+
+    <app-advertencias-registro class="mov-form__full" [datos]="datosAdvertencias()" />
   </form>
 </mat-dialog-content>
 

@@ -1,7 +1,7 @@
 <h2 mat-dialog-title>
   @if (traspaso(); as t) {
   <mat-icon [class.td-icono--deposito]="t.tipo === 'DEPOSITO'" [class.td-icono--retiro]="t.tipo !== 'DEPOSITO'">
-    {{ t.tipo === 'DEPOSITO' ? 'call_made' : t.tipo === 'RETIRO' ? 'call_received' : 'currency_exchange' }}
+    {{ t.tipo === 'DEPOSITO' ? 'call_made' : t.tipo === 'RETIRO' ? 'call_received' : t.tipo === 'ENTRE_BANCOS' ? 'account_balance' : 'currency_exchange' }}
   </mat-icon>
   {{ tipoLabel(t) }}
   } @else {
@@ -20,6 +20,9 @@
     <div class="td-tile">
       <small>Estado</small>
       <strong [class.td-anulado]="t.activo === false">{{ t.activo === false ? 'Anulado' : 'Vigente' }}</strong>
+      @if (t.activo === false) {
+      <div class="anulacion-info">{{ t | anulacion }}</div>
+      }
     </div>
     <div class="td-tile">
       <small>Fecha</small>
@@ -69,12 +72,12 @@
         {{ num(mc.ingreso) > 0 ? 'INGRESO' : 'EGRESO' }}
       </span>
       <span>
-        @if (mc.folio) { Folio {{ mc.folio }} · }
+        
         {{ fechaFmt(mc.fecha) }} ·
         {{ mc.moneda }} {{ (num(mc.ingreso) > 0 ? num(mc.ingreso) : num(mc.egreso)) | number:'1.2-2' }}
         · Saldo {{ num(mc.saldo) | number:'1.2-2' }}
       </span>
-      @if (mc.activo === false) { <small>(anulado)</small> }
+      @if (mc.activo === false) { <small class="anulacion-info">{{ mc | anulacion }}</small> }
     </div>
     }
   </div>
@@ -89,11 +92,11 @@
         {{ num(mb.haber) > 0 ? 'HABER' : 'DEBE' }}
       </span>
       <span>
-        Folio {{ mb.folio }} · {{ fechaFmt(mb.fecha) }} ·
+        {{ fechaFmt(mb.fecha) }} ·
         {{ moneda(t) }} {{ (num(mb.haber) > 0 ? num(mb.haber) : num(mb.debe)) | number:'1.2-2' }}
         · Saldo {{ num(mb.saldo) | number:'1.2-2' }}
       </span>
-      @if (mb.activo === false) { <small>(anulado)</small> }
+      @if (mb.activo === false) { <small class="anulacion-info">{{ mb | anulacion }}</small> }
     </div>
     }
   </div>

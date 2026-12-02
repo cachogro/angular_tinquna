@@ -1,8 +1,11 @@
 // src/app/pages/ui-components/ventas-lote/venta-lote-form-dialog/venta-lote-form-dialog.component.ts
-// Nueva venta: un lote (promedio) entero a un cliente comprador. Nace ABIERTA,
-// sin monto; los anticipos se registran después como recibos de INGRESO.
+// Nueva venta: un lote ya armado (uno o varios promedios) a un cliente. Con precio de
+// venta nace LIQUIDADA en el mismo paso y muestra invertido / venta / ganancia;
+// si el cliente ya pagó, quien abre el diálogo registra enseguida el recibo de
+// INGRESO. Sin precio nace ABIERTA (la liquidación se registra después).
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -10,6 +13,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -21,10 +25,17 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { Router } from '@angular/router';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { forkJoin } from 'rxjs';
+import { LoteMineral } from '../../models/lote-mineral.models';
+import { LoteMineralService } from '../../services/lote-mineral.service';
 import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
-import { tipoCambioCuatroDecimales } from 'src/app/shared/utils/numero.util';
+import {
+  montoDosDecimales,
+  tipoCambioCuatroDecimales,
+} from 'src/app/shared/utils/numero.util';
+import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 import {
   Cliente,
   esClienteExportacion,
@@ -32,22 +43,28 @@ import {
 import { ParametricasService } from 'src/app/pages/configurations/services/parametricas.service';
 import { KardexService } from 'src/app/pages/contabilidad/services/kardex.service';
 import { formatFechaIso } from 'src/app/pages/contabilidad/components/personal-interno.util';
-import { PromedioMineral } from '../../models/promedio-mineral.models';
 import {
   CrearVentaLoteRequest,
   MonedaVentaLote,
 } from '../../models/venta-lote.models';
 import { VentaLoteService } from '../../services/venta-lote.service';
+import type { ResultadoVenderLote } from '../cobro-venta-lote.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
+import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
 export interface VentaLoteFormDialogData {
   idCliente?: string;
+  /** Lote ya elegido (ej. "Vender" desde la lista de lotes). */
+  idLote?: string;
+  /** Asignar el lote a un cliente (reserva): venta sin precio ni cobro. */
+  reservar?: boolean;
 }
 
 @Component({
   selector: 'app-venta-lote-form-dialog',
   standalone: true,
   imports: [
+    MayusculasDirective,
     CommonModule,
     ReactiveFormsModule,
     MatDialogModule,
@@ -55,7 +72,9 @@ export interface VentaLoteFormDialogData {
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
+    MatCheckboxModule,
     MatIconModule,
+    MontoInputDirective,
     MatDatepickerModule,
     MatProgressSpinnerModule,
     FechaInputDirective,
@@ -70,13 +89,18 @@ export class VentaLoteFormDialogComponent implements OnInit {
     optional: true,
   });
   private readonly ventaService = inject(VentaLoteService);
+  private readonly loteService = inject(LoteMineralService);
+  private readonly router = inject(Router);
+  /** Reserva: solo lote + cliente (sin precio ni cobro). */
+  readonly reservar = !!this.data?.reservar;
   private readonly parametricasService = inject(ParametricasService);
   private readonly kardexService = inject(KardexService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly cargando = signal(true);
   readonly guardando = signal(false);
-  readonly promedios = signal<PromedioMineral[]>([]);
+  /** Lotes armados y DISPONIBLES (sin venta vigente). */
+  readonly lotes = signal<LoteMineral[]>([]);
   /** Solo clientes con kardex CLIENTE abierto (ahí van sus anticipos). */
   readonly clientes = signal<Cliente[]>([]);
   /** Separados para el select por la modalidad de venta del cliente. */
@@ -89,12 +113,60 @@ export class VentaLoteFormDialogComponent implements OnInit {
   readonly hoy = ahoraServidor();
 
   readonly form = new FormGroup({
-    idPromedioMineral: new FormControl<string | null>(null, [Validators.required]),
+    /** Lote que se vende (uno o varios promedios). */
+    idLoteMineral: new FormControl<string | null>(null, [Validators.required]),
     idCliente: new FormControl<string | null>(null, [Validators.required]),
-    fechaVenta: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fechaVenta: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     moneda: new FormControl<MonedaVentaLote>('BS', { nonNullable: true }),
     tipoCambio: new FormControl<string | null>(null),
     observaciones: new FormControl('', [Validators.maxLength(255)]),
+    /** Precio de venta (lo que paga el cliente). Vacío = liquidar después. */
+    montoVenta: new FormControl<string | null>(null, [
+      montoDosDecimales,
+      Validators.min(0.01),
+    ]),
+    /** El cliente ya pagó: registrar el ingreso a caja/banco ahora. */
+    cobrarAhora: new FormControl<boolean>(true, { nonNullable: true }),
+  });
+
+  private readonly montoTexto = toSignal(this.form.controls.montoVenta.valueChanges, {
+    initialValue: null,
+  });
+  private readonly idLote = toSignal(this.form.controls.idLoteMineral.valueChanges, {
+    initialValue: null,
+  });
+  readonly loteElegido = computed(
+    () => this.lotes().find((l) => l.id === this.idLote()) ?? null,
+  );
+
+  private readonly tipoCambioTexto = toSignal(this.form.controls.tipoCambio.valueChanges, {
+    initialValue: null,
+  });
+  private readonly monedaSel = toSignal(this.form.controls.moneda.valueChanges, {
+    initialValue: 'BS' as MonedaVentaLote,
+  });
+
+  /** Precio de venta en Bs (en $us × tipo de cambio); null si no hay. */
+  readonly ventaBs = computed<number | null>(() => {
+    const monto = Number(this.montoTexto());
+    if (!(monto > 0)) return null;
+    if (this.monedaSel() !== 'USD') return monto;
+    const tc = Number(this.tipoCambioTexto());
+    return tc > 0 ? Math.round(monto * tc * 100) / 100 : null;
+  });
+
+  /** Efectivo invertido del lote (suma de sus promedios). */
+  readonly invertido = computed<number | null>(() => {
+    const lote = this.loteElegido();
+    return lote ? Number(lote.totalEfectivoInvertido) : null;
+  });
+
+  /** Ganancia = venta − efectivo invertido (mismo cálculo que el back). */
+  readonly ganancia = computed<number | null>(() => {
+    const venta = this.ventaBs();
+    const invertido = this.invertido();
+    if (venta == null || invertido == null) return null;
+    return Math.round((venta - invertido) * 100) / 100;
   });
 
   get f() {
@@ -109,21 +181,24 @@ export class VentaLoteFormDialogComponent implements OnInit {
     this.f.moneda.valueChanges.subscribe(() => this.sincronizarTipoCambio());
     this.f.idCliente.valueChanges.subscribe(() => this.sugerirMoneda());
     forkJoin({
-      promedios: this.ventaService.promediosDisponibles(),
+      lotes: this.loteService.listar({ estado: 'disponible', limit: 200 }),
       clientes: this.parametricasService.getAllClientes(),
       kardex: this.kardexService.listar({
         tipo: 'CLIENTE',
-        estado: 'ABIERTO',
+        estado: 'ABIERTO', soloActivos: true,
         limit: 1000,
       }),
     }).subscribe({
-      next: ({ promedios, clientes, kardex }) => {
+      next: ({ lotes, clientes, kardex }) => {
+        this.lotes.set(lotes.data ?? []);
+        if (this.data?.idLote && this.lotes().some((l) => l.id === this.data!.idLote)) {
+          this.f.idLoteMineral.setValue(this.data.idLote);
+        }
         const conKardex = new Set(
           (kardex.data ?? [])
             .map((k) => String(k.idCliente ?? k.cliente?.id ?? ''))
             .filter(Boolean),
         );
-        this.promedios.set(promedios);
         this.clientes.set(
           (clientes ?? []).filter(
             (c) => c.activo !== false && conKardex.has(String(c.id)),
@@ -190,12 +265,21 @@ export class VentaLoteFormDialogComponent implements OnInit {
     tc.updateValueAndValidity({ emitEvent: false });
   }
 
-  promedioSeleccionado(): PromedioMineral | undefined {
-    return this.promedios().find((p) => p.id === this.f.idPromedioMineral.value);
+  etiquetaLote(l: LoteMineral): string {
+    const proms = (l.promedios ?? []).map((p) => p.codigo).join(', ');
+    return `${l.codigo}${proms ? ' · ' + proms : ''}`;
   }
 
-  etiquetaPromedio(p: PromedioMineral): string {
-    return `${p.codigoLote || p.codigo}${p.codigoLote ? ' · ' + p.codigo : ''}`;
+  leyesTexto(l: LoteMineral): string {
+    return (l.leyes ?? [])
+      .map((x) => `${x.mineral ?? ''} ${Number(x.leyPromedio).toLocaleString('es-BO', { maximumFractionDigits: 3 })}`)
+      .join(' · ');
+  }
+
+  /** Los lotes se arman en Promedios › Lotes. */
+  armarLote(): void {
+    this.dialogRef.close();
+    this.router.navigate(['/ui-components/lotes/nuevo']);
   }
 
   guardar(): void {
@@ -205,22 +289,28 @@ export class VentaLoteFormDialogComponent implements OnInit {
     }
     const v = this.form.getRawValue();
     const req: CrearVentaLoteRequest = {
-      idPromedioMineral: v.idPromedioMineral!,
+      idLoteMineral: v.idLoteMineral!,
       idCliente: v.idCliente!,
       fechaVenta: formatFechaIso(v.fechaVenta!),
       moneda: v.moneda,
       observaciones: v.observaciones?.trim() || undefined,
     };
     if (v.moneda === 'USD') req.tipoCambio = Number(v.tipoCambio);
+    const montoVenta = Number(v.montoVenta);
+    if (!this.reservar && v.montoVenta && montoVenta > 0) req.montoVenta = montoVenta;
 
     this.guardando.set(true);
     this.ventaService.crear(req).subscribe({
       next: (venta) => {
         this.guardando.set(false);
-        this.snackBar.open(`Lote ${venta.codigoLote ?? ''} vendido`, 'Cerrar', {
+        this.snackBar.open(`Lote ${venta.codigoLote ?? ''} ${this.reservar ? 'reservado' : 'vendido'}`, 'Cerrar', {
           duration: 3000,
         });
-        this.dialogRef.close(venta);
+        const resultado: ResultadoVenderLote = {
+          venta,
+          cobrarAhora: !!req.montoVenta && v.cobrarAhora,
+        };
+        this.dialogRef.close(resultado);
       },
       error: (err) => {
         this.guardando.set(false);

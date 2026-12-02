@@ -3,6 +3,7 @@
 // back, no guarda) y luego "Emitir y pagar" con los mismos datos. Cada rubro
 // sale de la configuración de sueldos de la persona: lo que no tiene marcado
 // no se calcula, y el back explica qué omitió y por qué.
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -273,6 +274,7 @@ export class BoletaEspecialDialogComponent implements OnInit {
   calcular(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const body = this.cuerpo();
@@ -336,6 +338,7 @@ export class BoletaEspecialDialogComponent implements OnInit {
     if (this.form.invalid || this.pago.invalid) {
       this.form.markAllAsTouched();
       this.pago.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const error = this.errorResumen() ?? errorDatosPago(this.pago, neto);

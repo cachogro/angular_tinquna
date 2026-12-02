@@ -114,7 +114,7 @@
         </ng-container>
         <ng-container matColumnDef="estado">
           <th mat-header-cell *matHeaderCellDef>Estado</th>
-          <td mat-cell *matCellDef="let b"><span class="bl-badge" [class.bl-badge--anulada]="b.estado === 'ANULADA'">{{ b.estado }}</span></td>
+          <td mat-cell *matCellDef="let b"><span class="bl-badge" [class.bl-badge--anulada]="b.estado === 'ANULADA'">{{ b.estado }}</span>@if (b.estado === 'ANULADA') {<div class="anulacion-info"><mat-icon>block</mat-icon>{{ b | anulacion: 'Anulada' }}</div>}</td>
         </ng-container>
         <ng-container matColumnDef="acciones">
           <th mat-header-cell *matHeaderCellDef>Acciones</th>
@@ -135,7 +135,7 @@
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="columnas"></tr>
-        <tr mat-row *matRowDef="let b; columns: columnas" [class.bl-row-anulada]="b.estado === 'ANULADA'"></tr>
+        <tr mat-row *matRowDef="let b; columns: columnas" [class.fila-anulada]="b.estado === 'ANULADA'"></tr>
       </table>
     </div>
     <mat-paginator [length]="total()" [pageSize]="pageSize" [pageIndex]="pageIndex" [pageSizeOptions]="[10, 25, 50]"

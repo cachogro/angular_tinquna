@@ -30,7 +30,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>{{ esCompra ? 'Dólares comprados ($us)' : 'Monto' + (simbolo ? ' (' + simbolo + ')' : '') }}</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="!esUsd" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -46,7 +46,7 @@
     <div class="tf-form__row2">
       @if (!compraDesdeCaja) {
       <mat-form-field appearance="outline">
-        <mat-label>{{ esCompra ? 'Cuenta en Bs con que se pagó' : 'Cuenta bancaria' }}</mat-label>
+        <mat-label>{{ esCompra ? 'Cuenta en Bs con que se pagó' : esEntreBancos ? 'Cuenta que entrega (sale)' : 'Cuenta bancaria' }}</mat-label>
         <mat-select formControlName="idCuentaBancaria">
           @for (c of cuentasVisibles(); track c.idCuenta) {
           <mat-option [value]="c.idCuenta">{{ etiquetaCuenta(c) }}</mat-option>
@@ -61,6 +61,26 @@
       </mat-form-field>
       }
 
+      @if (esEntreBancos) {
+      <mat-form-field appearance="outline">
+        <mat-label>Cuenta que recibe (entra)</mat-label>
+        <mat-select formControlName="idCuentaBancariaDestino">
+          @for (c of cuentasDestino(); track c.idCuenta) {
+          <mat-option [value]="c.idCuenta">{{ etiquetaCuenta(c) }}</mat-option>
+          } @empty {
+          <mat-option disabled>Elige primero la cuenta que entrega</mat-option>
+          }
+        </mat-select>
+        @if (f.idCuentaBancariaDestino.hasError('required') && f.idCuentaBancariaDestino.touched) {
+        <mat-error>Obligatorio</mat-error>
+        }
+        @if (esEdicion) {
+        <mat-hint>No se puede cambiar en edición</mat-hint>
+        } @else {
+        <mat-hint>Misma moneda; no toca la caja de flujo</mat-hint>
+        }
+      </mat-form-field>
+      }
       <mat-form-field appearance="outline">
         <mat-label>N° de comprobante o transacción (opcional)</mat-label>
         <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte" />
@@ -88,7 +108,7 @@
       <div class="tf-equivalente">
         <small>Costo total en Bs</small>
         <strong>Bs {{ costoBs() | number:'1.2-2' }}</strong>
-        <small>{{ (f.monto.value || 0) | number:'1.2-2' }} $us × {{ tipoCambio() | number:'1.2-4' }}{{ compraDesdeCaja ? ' · en décimos (efectivo)' : '' }}</small>
+        <small>{{ (f.monto.value || 0) | number:'1.2-2' }} $us × {{ tipoCambio() | number:'1.2-4' }}</small>
       </div>
       } @else {
       <div class="tf-equivalente">
@@ -102,14 +122,14 @@
 
     <mat-form-field appearance="outline" class="tf-form__full">
       <mat-label>Concepto</mat-label>
-      <input matInput appMayusculas formControlName="concepto" maxlength="255" />
+      <input matInput appMayusculas formControlName="concepto" maxlength="255"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="f.concepto" />
       @if (f.concepto.hasError('required') && f.concepto.touched) {
       <mat-error>Obligatorio</mat-error>
       }
     </mat-form-field>
-
-    <app-plan-cuentas-field class="tf-form__full" [control]="f.idPlanCuentas"
-      [opciones]="cuentasPlanFiltrados" />
 
     <mat-form-field appearance="outline" class="tf-form__full">
       <mat-label>Autorizó</mat-label>
@@ -127,6 +147,9 @@
       <mat-hint>Traspaso registrado sin autorizador: elige quién lo autorizó</mat-hint>
       }
     </mat-form-field>
+
+    <app-plan-cuentas-field class="tf-form__full" [control]="f.idPlanCuentas"
+      [opciones]="cuentasPlanFiltrados" />
   </form>
   }
 </mat-dialog-content>

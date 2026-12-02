@@ -1,0 +1,136 @@
+<h2 mat-dialog-title>{{ editando ? 'Editar' : 'Agregar' }} valorización sin registro</h2>
+
+<mat-dialog-content class="psr">
+  <p class="psr-hint">
+    Solo para armar el lote y saber cuánto se invirtió: no toca ningún kardex, caja ni banco.
+  </p>
+
+  <mat-button-toggle-group [formControl]="tipo" class="psr-tipo">
+    <mat-button-toggle value="historica">
+      <mat-icon>history</mat-icon> Histórica (a mano)
+    </mat-button-toggle>
+    <mat-button-toggle value="anterior">
+      <mat-icon>receipt_long</mat-icon> Valorización anterior registrada
+    </mat-button-toggle>
+  </mat-button-toggle-group>
+
+  @if (tipoActual() === 'historica') {
+  <div class="psr-grid" [formGroup]="form">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Código del lote</mat-label>
+      <input matInput formControlName="codigoOperacion" maxlength="30" [placeholder]="'Ej. ' + (data.codificacion ?? 'ICC') + '-1850'" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="psr-ancho">
+      <mat-label>Nombre de referencia</mat-label>
+      <input appMayusculas matInput formControlName="nombreReferencia" maxlength="150" placeholder="Proveedor o referencia" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Monto pagado (Bs)</mat-label>
+      <input matInput appMonto="2" formControlName="montoPagado" />
+    </mat-form-field>
+  </div>
+  } @else {
+  <div class="psr-anterior">
+    @if (anteriorElegido(); as a) {
+    <div class="psr-elegido">
+      <mat-icon>check_circle</mat-icon>
+      <div>
+        <strong>{{ a.codigoOperacion }}</strong> · {{ a.titular }}
+        @if (a.kardex) { <span class="psr-sub">({{ a.kardex }})</span> }
+        <div class="psr-sub">
+          Líquido pagable Bs {{ a.montoLiquido | number:'1.2-2' }}
+          @if (a.fechaValorizacion) { · {{ a.fechaValorizacion | date:'dd/MM/yyyy' }} }
+        </div>
+      </div>
+    </div>
+    }
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="psr-buscar">
+      <mat-icon matPrefix>search</mat-icon>
+      <mat-label>Buscar por código, titular o kardex</mat-label>
+      <input matInput [formControl]="busquedaAnterior" />
+    </mat-form-field>
+    <div class="psr-lista">
+      @if (cargandoAnteriores()) {
+      <div class="psr-msg"><mat-spinner diameter="22"></mat-spinner></div>
+      } @else {
+      @for (a of anterioresOfrecidos(); track a.idPagoValorizacion) {
+      <button type="button" class="psr-item"
+        [class.psr-item--sel]="anteriorElegido()?.idPagoValorizacion === a.idPagoValorizacion"
+        (click)="elegirAnterior(a)">
+        <span class="psr-cod">{{ a.codigoOperacion }}</span>
+        <span class="psr-tit">{{ a.titular }}</span>
+        <span class="psr-monto">Bs {{ a.montoLiquido | number:'1.2-2' }}</span>
+      </button>
+      } @empty {
+      <div class="psr-msg">No hay valorizaciones anteriores disponibles.</div>
+      }
+      }
+    </div>
+  </div>
+  }
+
+  <h4>Opcional</h4>
+  <div class="psr-grid" [formGroup]="form">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label># Sacos</mat-label>
+      <input matInput appEntero formControlName="numeroSacos" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Peso neto seco (kg)</mat-label>
+      <input matInput appMonto="2" formControlName="pesoKilogramos" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Humedad %</mat-label>
+      <input matInput appMonto="2" formControlName="humedadPorcentaje" />
+    </mat-form-field>
+  </div>
+
+  <div class="psr-leyes-head">
+    <span>Leyes <span class="psr-sub">(necesitan el peso para promediarse)</span></span>
+    <button mat-stroked-button type="button" (click)="agregarLey()">
+      <mat-icon>add</mat-icon> Ley
+    </button>
+  </div>
+  @for (g of leyes.controls; track g; let i = $index) {
+  <div class="psr-ley" [formGroup]="g">
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="psr-mineral">
+      <mat-label>Mineral</mat-label>
+      <mat-select formControlName="idMineral">
+        @for (m of minerales(); track m.id) {
+        <mat-option [value]="'' + m.id">{{ nombreMineral(m) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="psr-valor">
+      <mat-label>Ley</mat-label>
+      <input matInput appMonto="4" formControlName="ley" />
+    </mat-form-field>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic" class="psr-unidad">
+      <mat-label>Unidad</mat-label>
+      <mat-select formControlName="unidad">
+        <mat-option value="%">%</mat-option>
+        <mat-option value="g/TM">g/TM</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <button mat-icon-button color="warn" type="button" (click)="quitarLey(i)" aria-label="Quitar ley">
+      <mat-icon>close</mat-icon>
+    </button>
+  </div>
+  }
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic" class="psr-obs" [formGroup]="form">
+    <mat-label>Observaciones</mat-label>
+    <input appMayusculas matInput formControlName="observaciones" maxlength="255" />
+  </mat-form-field>
+
+  @if (error()) {
+  <p class="psr-error">{{ error() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-button (click)="cancelar()">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="aceptar()">
+    <mat-icon>check</mat-icon> {{ editando ? 'Aplicar' : 'Agregar' }}
+  </button>
+</mat-dialog-actions>

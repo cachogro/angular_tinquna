@@ -1,0 +1,44 @@
+<div class="ev" [attr.data-tipo]="evento().tipo" [class.ev--hecho]="evento().completado"
+  [class.ev--cancelado]="cancelado()" [class.ev--atrasado]="atrasado()">
+
+  @if (cancelado()) {
+  <mat-icon class="ev__cancelado" matTooltip="Cancelada">event_busy</mat-icon>
+  } @else {
+  <mat-checkbox class="ev__check" [checked]="evento().completado" [disabled]="ocupado()"
+    (change)="alternarHecho.emit(evento())" [matTooltip]="textoCasilla()" [attr.aria-label]="textoCasilla()">
+  </mat-checkbox>
+  }
+
+  <button type="button" class="ev__cuerpo" (click)="abrir.emit(evento())">
+    <span class="ev__hora">
+      @if (mostrarDia()) { <b>{{ dia() }}</b> · }
+      {{ horario() }}
+      @if (atrasado()) { <span class="ev__atrasado">· atrasada</span> }
+    </span>
+    <span class="ev__titulo">
+      <mat-icon class="ev__tipo">{{ tipo().icono }}</mat-icon>
+      <span class="ev__texto">{{ evento().titulo }}</span>
+    </span>
+    <span class="ev__meta">
+      @if (evento().prioridad === 'ALTA' && !cancelado()) {
+      <span class="ev-chip ev-chip--alta"><mat-icon>priority_high</mat-icon>Importante</span>
+      }
+      @if (cancelado()) {
+      <span class="ev-chip ev-chip--cancelado">Cancelada</span>
+      }
+      @if (evento().destinatarios) {
+      <span class="ev-chip ev-chip--equipo"><mat-icon>groups</mat-icon>{{ evento().destinatarios }}</span>
+      } @else {
+      <span class="ev-chip"><mat-icon>person</mat-icon>Personal</span>
+      }
+      @if (!evento().esMio) {
+      <span class="ev__dato">De {{ evento().creador.nombre }}</span>
+      }
+      @if (evento().lugar) {
+      <span class="ev__dato"><mat-icon>place</mat-icon>{{ evento().lugar }}</span>
+      }
+    </span>
+  </button>
+
+  <mat-icon class="ev__ir" aria-hidden="true">chevron_right</mat-icon>
+</div>

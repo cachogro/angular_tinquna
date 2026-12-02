@@ -127,6 +127,16 @@ export class ValorizacionMineralService {
     );
   }
 
+  /** Última valorización de la misma codificación (ej. BZL) con gastos
+   *  cargados, para precargar sus condiciones. null si no hay ninguna. */
+  obtenerAnteriorMismaCodificacion(
+    id: string,
+  ): Observable<ValorizacionMineral | null> {
+    return this.http.get<ValorizacionMineral | null>(
+      `${this.baseUrl}/valorizacion_mineral/${id}/anterior-misma-codificacion`,
+    );
+  }
+
   /** PDF de la valorización (generado por el backend). El nombre del
    *  "Liquidador" en el PDF sale del usuario autenticado (token). */
   obtenerPdf(id: string): Observable<Blob> {

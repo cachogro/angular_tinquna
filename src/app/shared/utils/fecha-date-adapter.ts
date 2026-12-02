@@ -6,7 +6,7 @@ import {
   MatDateFormats,
   NativeDateAdapter,
 } from '@angular/material/core';
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { fechaPropuesta } from 'src/app/services/hora-servidor.service';
 
 /** Formato de fecha de los inputs de datepicker: dd/mm/aaaa. */
 const FORMATO_DD_MM_AAAA = 'DD/MM/AAAA';
@@ -18,9 +18,10 @@ const FORMATO_DD_MM_AAAA = 'DD/MM/AAAA';
  */
 @Injectable()
 export class FechaDdMmAaaaAdapter extends NativeDateAdapter {
-  /** "Hoy" del calendario según la hora del servidor, no la de la PC. */
+  /** "Hoy" del calendario según la hora del servidor, no la de la PC; en
+   *  migración, la fecha de trabajo elegida (el calendario se abre ahí). */
   override today(): Date {
-    return ahoraServidor();
+    return fechaPropuesta();
   }
 
   override format(date: Date, displayFormat: object | string): string {

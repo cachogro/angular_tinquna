@@ -5,6 +5,7 @@
 //
 // El back calcula con los parámetros globales de planilla (valor sugerido de
 // la hora extra y del dominical) y los descuentos de ley de la persona.
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -46,7 +47,7 @@ import {
   nombrePersona,
   num,
 } from '../../components/personal-interno.util';
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 
 export interface PagoComplementarioDialogData {
   idPersona?: string | null;
@@ -103,8 +104,8 @@ export class PagoComplementarioDialogComponent implements OnInit {
     idPersona: new FormControl<string | null>(null, [Validators.required]),
     tipoIngreso: new FormControl<TipoIngresoComplementario>('HORAS_EXTRA', { nonNullable: true }),
     fechaDesde: new FormControl<Date | null>(null, [Validators.required]),
-    fechaHasta: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
-    fechaPago: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fechaHasta: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
+    fechaPago: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     // Horas extra (hasta 2 decimales) o domingos trabajados (enteros, 0-31).
     cantidad: new FormControl<number | string | null>(null, [montoDosDecimales, Validators.min(0)]),
     // Valor de cada hora / dominical: se completa solo con el de los
@@ -237,6 +238,7 @@ export class PagoComplementarioDialogComponent implements OnInit {
     if (this.form.invalid || this.pago.invalid) {
       this.form.markAllAsTouched();
       this.pago.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const v = this.form.getRawValue();

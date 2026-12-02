@@ -33,8 +33,11 @@
 
       <!-- Cotización en dólares -->
       <mat-form-field appearance="outline">
-        <mat-label>Cotización (USD)</mat-label>
-        <input matInput appMonto="5" min="0" formControlName="cotizacionMineralDolares" />
+        <mat-label>{{ cotizaPorLibra ? 'Cotización (USD/lb)' : 'Cotización (USD)' }}</mat-label>
+        <input matInput appMonto="7" min="0" formControlName="cotizacionMineralDolares" />
+        @if (cotizaPorLibra) {
+        <mat-hint>Se guarda por libra fina; puedes escribirla en USD/t abajo</mat-hint>
+        }
         <mat-error *ngIf="form.get('cotizacionMineralDolares')?.hasError('required')">
           La cotización es obligatoria
         </mat-error>
@@ -42,9 +45,18 @@
           Debe ser mayor o igual a 0
         </mat-error>
         <mat-error *ngIf="form.get('cotizacionMineralDolares')?.hasError('maxDecimales')">
-          Máximo 5 decimales
+          Máximo 7 decimales
         </mat-error>
       </mat-form-field>
+
+      @if (cotizaPorLibra) {
+      <!-- Zn/Pb: la hoja LME trae USD por tonelada (ej. 3.858); aquí se convierte a USD/lb -->
+      <mat-form-field appearance="outline">
+        <mat-label>Equivalente (USD/t, como la hoja)</mat-label>
+        <input matInput appMonto="2" min="0" [formControl]="toneladaCtrl" />
+        <mat-hint>Ej. 3.858 $/t = 1,7499596 $/lb</mat-hint>
+      </mat-form-field>
+      }
 
       @if (modoEdicion) {
       <!-- Edición: el inicio no cambia, solo se ajusta hasta cuándo rige -->

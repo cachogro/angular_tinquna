@@ -61,7 +61,7 @@
       @if (data.modo === 'REGISTRAR' || data.modo === 'VENDER') {
       <mat-form-field appearance="outline">
         <mat-label>{{ data.modo === 'REGISTRAR' ? 'Valor acordado (Bs)' : 'Precio de venta (Bs)' }}</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="data.modo === 'VENDER' && pago.controls.enEfectivo.value" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -183,7 +183,7 @@
   }
 
   @if (data.modo === 'VENDER') {
-  <h3 class="bd-sub">Datos del cobro</h3>
+  <h3 class="bd-sub">Datos del cobro (entra a caja o banco)</h3>
   <app-datos-pago-fields [form]="pago" [esEgreso]="false" />
   <p class="bd-nota">No se genera recibo: el ingreso se registra directamente en la caja de flujo o en la libreta
     bancaria, según la forma de pago.</p>

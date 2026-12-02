@@ -1,0 +1,74 @@
+<mat-card class="cardWithShadow ap">
+  <div class="ap-cabecera">
+    <div class="ap-cabecera__texto">
+      <h2><mat-icon>event_note</mat-icon> Tu agenda</h2>
+      <p>{{ hoyTexto }}@if (datos()) { · {{ saludo() }} }</p>
+    </div>
+    <div class="ap-cabecera__acciones">
+      <button mat-flat-button color="primary" (click)="nueva()"><mat-icon>add</mat-icon> Nueva</button>
+      <a mat-stroked-button routerLink="/agenda">Ver agenda</a>
+    </div>
+  </div>
+
+  <!-- Lo que te programaron (sin leer) -->
+  @if (novedades().length) {
+  <div class="ap-novedades">
+    <div class="ap-novedades__cabecera">
+      <strong><mat-icon>campaign</mat-icon> Novedades del equipo ({{ totalNovedades() }})</strong>
+      <button mat-button (click)="marcarNovedadesLeidas()">Marcar como leídas</button>
+    </div>
+    @for (n of novedades(); track n.idEvento) {
+    <button type="button" class="ap-novedad" [attr.data-clase]="n.clase" (click)="abrir(n.idEvento)">
+      <mat-icon>{{ iconoNovedad(n) }}</mat-icon>
+      <span class="ap-novedad__texto">
+        <b>{{ n.titulo }}</b>
+        <small>{{ textoNovedad(n) }}</small>
+      </span>
+      <mat-icon class="ap-novedad__ir">chevron_right</mat-icon>
+    </button>
+    }
+  </div>
+  }
+
+  @if (error()) {
+  <div class="ap-vacio">
+    <mat-icon>cloud_off</mat-icon>
+    <p>No se pudo cargar tu agenda.</p>
+    <button mat-button (click)="cargar()">Reintentar</button>
+  </div>
+  } @else if (datos(); as d) {
+  <div class="ap-pestanas" role="tablist">
+    <button type="button" role="tab" [class.activa]="pestana() === 'hoy'" [attr.aria-selected]="pestana() === 'hoy'"
+      (click)="pestana.set('hoy')">
+      Hoy <span class="ap-cuenta">{{ d.hoy.length }}</span>
+    </button>
+    <button type="button" role="tab" [class.activa]="pestana() === 'proximos'"
+      [attr.aria-selected]="pestana() === 'proximos'" (click)="pestana.set('proximos')">
+      Próximos 7 días <span class="ap-cuenta">{{ d.proximos.length }}</span>
+    </button>
+    @if (d.atrasados.length) {
+    <button type="button" role="tab" class="ap-pestana--alerta" [class.activa]="pestana() === 'atrasados'"
+      [attr.aria-selected]="pestana() === 'atrasados'" (click)="pestana.set('atrasados')">
+      Atrasadas <span class="ap-cuenta">{{ d.atrasados.length }}</span>
+    </button>
+    }
+  </div>
+
+  @if (lista().length) {
+  <div class="ap-lista">
+    @for (e of lista(); track e.id) {
+    <app-agenda-evento-item [evento]="e" [mostrarDia]="pestana() !== 'hoy'" [marcarAtrasado]="true"
+      [ocupado]="marcando() === e.id" (abrir)="abrir($event.id)" (alternarHecho)="alternarHecho($event)" />
+    }
+  </div>
+  } @else {
+  <div class="ap-vacio">
+    <mat-icon>{{ pestana() === 'hoy' ? 'wb_sunny' : 'event_available' }}</mat-icon>
+    <p>{{ pestana() === 'hoy' ? 'Nada programado para hoy.' : 'Nada programado en los próximos días.' }}</p>
+    <button mat-button color="primary" (click)="nueva()">Agregar una actividad</button>
+  </div>
+  }
+  } @else {
+  <div class="ap-vacio"><mat-spinner diameter="28"></mat-spinner></div>
+  }
+</mat-card>

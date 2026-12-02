@@ -1,4 +1,6 @@
 // src/app/pages/contabilidad/caja-flujo/caja-flujo.component.ts
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,12 +9,13 @@ import { MatCardModule } from '@angular/material/card';
 import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { Observable } from 'rxjs';
 import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 import {
@@ -32,11 +35,24 @@ import {
   MovimientoCaja,
   PeriodoCaja,
   ReflejoBancoCaja,
+  ReflejoDeudaCaja,
 } from '../models/movimiento-caja.models';
 
-/** Fila de la tabla: un movimiento de caja o un reflejo bancario. */
-type FilaCaja = MovimientoCaja & { reflejoBanco?: ReflejoBancoCaja };
+/** Fila de la tabla: un movimiento de caja, un reflejo bancario o lo que una
+ *  valorización dejó a pago de deuda (estos dos no mueven el saldo). */
+type FilaCaja = MovimientoCaja & {
+  reflejoBanco?: ReflejoBancoCaja;
+  reflejoDeuda?: ReflejoDeudaCaja;
+};
+type Reflejo =
+  | { tipo: 'BANCO'; b: ReflejoBancoCaja }
+  | { tipo: 'DEUDA'; d: ReflejoDeudaCaja };
 import { MovimientoCajaService } from '../services/movimiento-caja.service';
+import {
+  TraspasoFormDialogComponent,
+  TraspasoFormDialogData,
+} from '../traspasos/traspaso-form-dialog/traspaso-form-dialog.component';
+import { TipoTraspaso } from '../models/traspaso.models';
 import {
   MovimientoCajaFormDialogComponent,
   MovimientoCajaFormDialogData,
@@ -49,7 +65,14 @@ import {
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { fechaPropuesta, fechaTrabajoIso } from 'src/app/services/hora-servidor.service';
+import { textoKardexDestino } from 'src/app/shared/utils/kardex-destino.util';
+import {
+  filtrarPorBusqueda,
+  kardexBuscable,
+  montoBuscable,
+  textoBuscable,
+} from 'src/app/shared/utils/buscador.util';
 const MESES = [
   'Enero',
   'Febrero',
@@ -69,10 +92,12 @@ const MESES = [
   selector: 'app-caja-flujo',
   standalone: true,
   imports: [
+    AnulacionPipe,
     CommonModule,
     FormsModule,
     MatCardModule,
     MatFormFieldModule,
+    MatInputModule,
     MatSelectModule,
     MatButtonModule,
     MatIconModule,
@@ -96,10 +121,11 @@ export class CajaFlujoComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly router = inject(Router);
+  private readonly ruta = inject(ActivatedRoute);
 
   // La columna de tipo de cambio solo existe en la caja en dólares.
   readonly columnas = computed(() => [
-    'idRegistro', 'folio',
+    'idRegistro',
     'fecha',
     'nroComprobante',
     'entregaFondosA',
@@ -190,8 +216,17 @@ export class CajaFlujoComponent implements OnInit {
         String(a.fecha).localeCompare(String(b.fecha)) ||
         (Number(a.folio) || 0) - (Number(b.folio) || 0),
     );
-    const banco = [...(resp?.movimientosBanco ?? [])];
-    if (banco.length === 0) {
+    const registro = (r?: string | null) => (r ? new Date(r).getTime() : 0);
+    const datosDe = (r: Reflejo) => (r.tipo === 'BANCO' ? r.b : r.d);
+    const reflejos: Reflejo[] = [
+      ...(resp?.movimientosBanco ?? []).map((b) => ({ tipo: 'BANCO' as const, b })),
+      ...(resp?.movimientosDeuda ?? []).map((d) => ({ tipo: 'DEUDA' as const, d })),
+    ].sort(
+      (x, y) =>
+        String(datosDe(x).fecha).slice(0, 10).localeCompare(String(datosDe(y).fecha).slice(0, 10)) ||
+        registro(datosDe(x).fechaRegistro) - registro(datosDe(y).fechaRegistro),
+    );
+    if (reflejos.length === 0) {
       return [...caja].sort((a, b) => (Number(b.folio) || 0) - (Number(a.folio) || 0));
     }
 
@@ -202,8 +237,8 @@ export class CajaFlujoComponent implements OnInit {
     const periodo = this.periodos().find(
       (p) => p.tipo === 'MENSUAL' && p.gestion === this.gestionSel() && p.mes === this.mesSel(),
     );
-    const registro = (r?: string | null) => (r ? new Date(r).getTime() : 0);
-    const posteriorA = (m: MovimientoCaja, b: ReflejoBancoCaja) => {
+    const posteriorA = (m: MovimientoCaja, r: Reflejo) => {
+      const b = datosDe(r);
       const porFecha = String(m.fecha).slice(0, 10).localeCompare(String(b.fecha).slice(0, 10));
       return (
         porFecha > 0 ||
@@ -213,16 +248,67 @@ export class CajaFlujoComponent implements OnInit {
     let saldo = Number(periodo?.saldoInicial ?? resp?.caja.saldoInicial ?? 0);
     const filas: FilaCaja[] = [];
     let i = 0;
-    for (const b of banco) {
-      while (i < caja.length && !posteriorA(caja[i], b)) {
+    for (const r of reflejos) {
+      while (i < caja.length && !posteriorA(caja[i], r)) {
         if (caja[i].activo !== false) saldo = Number(caja[i].saldo);
         filas.push(caja[i++]);
       }
-      filas.push(this.filaReflejo(b, saldo));
+      filas.push(r.tipo === 'BANCO' ? this.filaReflejo(r.b, saldo) : this.filaReflejoDeuda(r.d, saldo));
     }
     filas.push(...caja.slice(i));
     return filas.reverse();
   });
+
+  /** Buscador universal sobre la lista ya cargada (recibo, comprobante,
+   *  código de kardex, cheque, n° de transacción, persona, concepto, monto,
+   *  fecha...). Varias palabras = todas deben aparecer. */
+  readonly busqueda = signal('');
+
+  readonly movimientosFiltrados = computed<FilaCaja[]>(() =>
+    filtrarPorBusqueda(this.movimientos(), this.busqueda(), (m) => this.textoFila(m)),
+  );
+
+  /** Suma de lo filtrado (solo movimientos de caja activos: los reflejos de
+   *  banco y deuda no mueven la caja). */
+  readonly totalesFiltrados = computed(() => {
+    let ingreso = 0, egreso = 0;
+    for (const m of this.movimientosFiltrados()) {
+      if (m.reflejoBanco || m.reflejoDeuda || m.activo === false) continue;
+      ingreso += Number(m.ingreso) || 0;
+      egreso += Number(m.egreso) || 0;
+    }
+    return { ingreso, egreso, neto: ingreso - egreso };
+  });
+
+  private textoFila(m: FilaCaja): string {
+    const plan = (p: unknown) =>
+      !p ? '' : typeof p === 'string' ? p : textoPlanCuentas(p as never);
+    const b = m.reflejoBanco;
+    const d = m.reflejoDeuda;
+    const persona = m.persona as unknown as Record<string, unknown> | null | undefined;
+    return textoBuscable([
+      m.id, m.folio, m.fecha, this.fechaFmt(m.fecha),
+      m.concepto, m.entregaFondosA, m.facturaRecibo, m.nroComprobante,
+      kardexBuscable(m.kardexDestino), kardexBuscable(m.kardexReferencia),
+      persona ? Object.values(persona).join(' ') : '',
+      plan(m.planCuentas), plan(m.planCuentasMedio),
+      m.origen?.etiqueta, montoBuscable(m.ingreso), montoBuscable(m.egreso),
+      b ? `${b.cuenta} ${b.medio ?? ''} ${b.nroComprobante ?? ''} ${montoBuscable(b.ingresoBanco)} ${montoBuscable(b.egresoBanco)}` : '',
+      d ? `${d.codigo ?? ''} ${d.facturaRecibo ?? ''} ${montoBuscable(d.monto)}` : '',
+      m.usuarioUltimaModificacion,
+    ]);
+  }
+
+  /** "KA-005 TOQA KASA": kardex al que fue dirigido ('' si ninguno). */
+  kardexDestino(m: { entregaFondosA?: string | null; kardexDestino?: { codigo: string; titular: string }[] }): string {
+    return textoKardexDestino(m.entregaFondosA, m.kardexDestino);
+  }
+
+  /** Sin kardex destino: el kardex de la persona, solo de referencia. */
+  kardexReferencia(m: { entregaFondosA?: string | null; kardexDestino?: unknown[]; kardexReferencia?: { codigo: string; titular: string }[] }): string {
+    if (m.kardexDestino?.length) return '';
+    return textoKardexDestino(m.entregaFondosA, m.kardexReferencia);
+  }
 
   /** Fila de la tabla para un movimiento bancario reflejado en la caja. */
   private filaReflejo(b: ReflejoBancoCaja, saldoCaja: number): FilaCaja {
@@ -232,6 +318,8 @@ export class CajaFlujoComponent implements OnInit {
       fecha: b.fecha,
       concepto: b.concepto,
       entregaFondosA: b.entregaFondosA,
+      kardexDestino: b.kardexDestino ?? [],
+      kardexReferencia: b.kardexReferencia ?? [],
       facturaRecibo: b.facturaRecibo,
       nroComprobante: b.nroComprobante,
       planCuentas: b.planCuentas,
@@ -244,6 +332,30 @@ export class CajaFlujoComponent implements OnInit {
       egreso: '0',
       saldo: String(saldoCaja),
       reflejoBanco: b,
+    } as unknown as FilaCaja;
+  }
+
+  /** Fila para lo que una valorización dejó a pago de deuda (sin importes). */
+  private filaReflejoDeuda(d: ReflejoDeudaCaja, saldoCaja: number): FilaCaja {
+    return {
+      id: d.id,
+      folio: null,
+      fecha: d.fecha,
+      concepto: d.concepto,
+      entregaFondosA: d.entregaFondosA,
+      kardexDestino: d.kardexDestino ?? [],
+      facturaRecibo: d.facturaRecibo,
+      nroComprobante: d.codigo,
+      planCuentas: null,
+      idPlanCuentas: null,
+      planCuentasMedio: null,
+      idPlanCuentasMedio: null,
+      idRecibo: null,
+      idTraspaso: null,
+      ingreso: '0',
+      egreso: '0',
+      saldo: String(saldoCaja),
+      reflejoDeuda: d,
     } as unknown as FilaCaja;
   }
 
@@ -265,7 +377,20 @@ export class CajaFlujoComponent implements OnInit {
 
   // ---------- Ciclo de vida ----------
 
+  /** Enlace desde el buscador global: ?gestion=2026&mes=10&buscar=C-12. */
+  private periodoPedido: { gestion: number; mes: number | null } | null = null;
+
   ngOnInit(): void {
+    const q = this.ruta.snapshot.queryParamMap;
+    const gestion = Number(q.get('gestion'));
+    if (gestion) {
+      this.periodoPedido = { gestion, mes: Number(q.get('mes')) || null };
+    }
+    if (q.get('buscar')) this.busqueda.set(q.get('buscar') ?? '');
+    if (q.keys.length) {
+      this.router.navigate([], { queryParams: {}, replaceUrl: true });
+    }
+
     this.cargandoCajas.set(true);
     this.parametricasService.obtenerCajas().subscribe({
       next: (cajas) => {
@@ -301,8 +426,9 @@ export class CajaFlujoComponent implements OnInit {
     this.periodos.set([]);
     this.resp.set(null);
     if (!this.saldoInicialConfigurado()) return;
+    // La lista se pide una sola vez, ya con el mes elegido (antes se pedía
+    // también la gestión entera mientras llegaban los períodos).
     this.cargarPeriodos(true);
-    this.cargarCajaFlujo();
   }
 
   private cargarPeriodos(autoSeleccionarGestion = false): void {
@@ -311,15 +437,25 @@ export class CajaFlujoComponent implements OnInit {
     this.movimientoCajaService.listarPeriodos(id, this.monedaSel()).subscribe({
       next: (periodos) => {
         this.periodos.set(periodos);
-        if (autoSeleccionarGestion && periodos.length) {
-          const nuevaGestion = Math.max(...periodos.map((p) => p.gestion));
-          this.gestionSel.set(nuevaGestion);
-          this.autoSeleccionarMes(periodos, nuevaGestion);
+        if (autoSeleccionarGestion && !periodos.length) {
+          this.cargarCajaFlujo();
+        } else if (autoSeleccionarGestion && periodos.length) {
+          const pedido = this.periodoPedido;
+          this.periodoPedido = null;
+          if (pedido && periodos.some((p) => p.gestion === pedido.gestion)) {
+            this.gestionSel.set(pedido.gestion);
+            this.mesSel.set(pedido.mes);
+          } else {
+            const nuevaGestion = Math.max(...periodos.map((p) => p.gestion));
+            this.gestionSel.set(nuevaGestion);
+            this.autoSeleccionarMes(periodos, nuevaGestion);
+          }
           this.cargarCajaFlujo();
         }
       },
       error: () => {
         this.periodos.set([]);
+        this.cargarCajaFlujo();
       },
     });
   }
@@ -335,7 +471,7 @@ export class CajaFlujoComponent implements OnInit {
       this.mesSel.set(null);
       return;
     }
-    const hoy = ahoraServidor();
+    const hoy = fechaPropuesta();
     const mesActual = hoy.getMonth() + 1;
     this.mesSel.set(
       gestion === hoy.getFullYear() && meses.includes(mesActual)
@@ -344,6 +480,8 @@ export class CajaFlujoComponent implements OnInit {
     );
   }
 
+  private consultaCaja = 0;
+
   private cargarCajaFlujo(): void {
     const id = this.cajaSelId();
     if (id == null || !this.saldoInicialConfigurado()) {
@@ -351,6 +489,9 @@ export class CajaFlujoComponent implements OnInit {
       return;
     }
     this.cargando.set(true);
+    // Al abrir se piden "todo" y el mes elegido casi a la vez: solo vale la
+    // última consulta (si la anterior llega después, no pisa el mes).
+    const consulta = ++this.consultaCaja;
     this.movimientoCajaService
       .listar({
         idCaja: id,
@@ -360,10 +501,12 @@ export class CajaFlujoComponent implements OnInit {
       })
       .subscribe({
         next: (data) => {
+          if (consulta !== this.consultaCaja) return;
           this.resp.set(data);
           this.cargando.set(false);
         },
         error: (err) => {
+          if (consulta !== this.consultaCaja) return;
           this.cargando.set(false);
           this.resp.set(null);
           this.snackBar.open(
@@ -394,6 +537,9 @@ export class CajaFlujoComponent implements OnInit {
   // ---------- Movimientos ----------
 
   private get fechaSugerida(): string | undefined {
+    // Migración: la fecha de trabajo elegida en la barra superior.
+    const trabajo = fechaTrabajoIso();
+    if (trabajo) return trabajo;
     const g = this.gestionSel();
     const m = this.mesSel();
     if (g != null && m != null) {
@@ -413,10 +559,26 @@ export class CajaFlujoComponent implements OnInit {
     this.dialog
       .open(MovimientoCajaFormDialogComponent, {
         data,
-        width: '720px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
+      .afterClosed()
+      .subscribe((r) => {
+        if (r?.abrirTraspaso) {
+          this.abrirTraspasoSugerido(r.abrirTraspaso);
+          return;
+        }
+        if (r) this.recargar();
+      });
+  }
+
+  /** El aviso del formulario sugirió registrarlo como traspaso (retiro del
+   *  banco, depósito o compra de USD): se abre ese formulario con lo escrito. */
+  private abrirTraspasoSugerido(p: { tipo: TipoTraspaso; prefill: TraspasoFormDialogData['prefill'] }): void {
+    const data: TraspasoFormDialogData = { tipo: p.tipo, prefill: p.prefill };
+    this.dialog
+      .open(TraspasoFormDialogComponent, { data, width: ANCHO_DIALOGO_PAGO, maxWidth: '95vw', autoFocus: false })
       .afterClosed()
       .subscribe((r) => {
         if (r) this.recargar();
@@ -434,7 +596,7 @@ export class CajaFlujoComponent implements OnInit {
     this.dialog
       .open(MovimientoCajaFormDialogComponent, {
         data,
-        width: '720px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -452,12 +614,35 @@ export class CajaFlujoComponent implements OnInit {
     if (!m.origen) return '';
     const referencia = m.facturaRecibo ? ` ${m.facturaRecibo}` : '';
     const { pantalla } = DESTINO_ORIGEN_MOVIMIENTO[m.origen.tipo];
+    if (m.origen.tipo === 'FONDO_RENDIR') {
+      return `${m.origen.etiqueta}: clic para ver su rendición (gastos y devolución) aquí mismo.`;
+    }
     return `${m.origen.etiqueta}${referencia}: se anula o corrige desde ${pantalla}. Clic para ir.`;
   }
 
-  irAOrigen(m: MovimientoCaja): void {
+  async irAOrigen(m: MovimientoCaja): Promise<void> {
     if (!m.origen) return;
-    this.router.navigateByUrl(DESTINO_ORIGEN_MOVIMIENTO[m.origen.tipo].ruta);
+    // Fondo a rendir: su rendición (gastos, devolución) se ve acá mismo.
+    if (m.origen.tipo === 'FONDO_RENDIR') {
+      const { FondoRendirDetalleDialogComponent } = await import(
+        '../fondo-rendir/fondo-rendir-detalle-dialog/fondo-rendir-detalle-dialog.component'
+      );
+      this.dialog
+        .open(FondoRendirDetalleDialogComponent, {
+          data: { id: m.origen.id },
+          width: '820px',
+          maxWidth: '95vw',
+          autoFocus: false,
+        })
+        .afterClosed()
+        .subscribe((huboCambios: boolean) => {
+          if (huboCambios) this.recargar();
+        });
+      return;
+    }
+    // Recibo: abre su detalle en la bandeja (?ver=<id>).
+    const queryParams = m.origen.tipo === 'RECIBO' ? { ver: m.origen.id } : {};
+    this.router.navigate([DESTINO_ORIGEN_MOVIMIENTO[m.origen.tipo].ruta], { queryParams });
   }
 
   desactivarMovimiento(m: MovimientoCaja): void {

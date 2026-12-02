@@ -1,0 +1,89 @@
+<h2 mat-dialog-title>Devolución del saldo · Fondo N° {{ data.fondo.id }}</h2>
+
+<mat-dialog-content>
+  <p class="frr-resumen">
+    <strong>{{ data.destinatario }}</strong> · {{ data.fondo.concepto }}<br />
+    No gastó todo lo entregado. Saldo pendiente:
+    <strong class="frr-monto">Bs {{ saldoPendiente | number: '1.2-2' }}</strong>
+  </p>
+
+  <form [formGroup]="form" class="frr-form">
+    <mat-form-field appearance="outline">
+      <mat-label>Fecha de la devolución</mat-label>
+      <input matInput class="input-fecha" [matDatepicker]="picker" [max]="hoy" formControlName="fecha" />
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+      @if (form.controls.fecha.hasError('matDatepickerParse') && form.controls.fecha.touched) {
+      <mat-error>Fecha inválida (dd/mm/aaaa)</mat-error>
+      } @else if (form.controls.fecha.hasError('required') && form.controls.fecha.touched) {
+      <mat-error>Obligatorio (dd/mm/aaaa)</mat-error>
+      } @else if (form.controls.fecha.hasError('matDatepickerMax') && form.controls.fecha.touched) {
+      <mat-error>No puede ser una fecha futura</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline">
+      <mat-label>Monto devuelto</mat-label>
+      <input matInput appMonto="2" formControlName="monto" />
+      @if (form.controls.monto.hasError('max') && form.controls.monto.touched) {
+      <mat-error>No puede superar el saldo pendiente</mat-error>
+      } @else if (form.controls.monto.invalid && form.controls.monto.touched) {
+      <mat-error>Monto mayor a 0, hasta 2 decimales</mat-error>
+      } @else {
+      <mat-hint>Por defecto, todo el saldo pendiente</mat-hint>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="frr-full">
+      <mat-label>Concepto</mat-label>
+      <input matInput appMayusculas formControlName="concepto" maxlength="255"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="form.controls.concepto" />
+      @if (form.controls.concepto.hasError('required') && form.controls.concepto.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="frr-full">
+      <mat-label>Recibí fondos de</mat-label>
+      <input matInput appMayusculas formControlName="nombreFisico" maxlength="255" />
+      <mat-hint>Quien devolvió la plata (por defecto, el destinatario)</mat-hint>
+      @if (form.controls.nombreFisico.hasError('required') && form.controls.nombreFisico.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+
+    <div class="frr-recibo frr-full">
+      <mat-slide-toggle formControlName="emitirRecibo">Emitir recibo de ingreso</mat-slide-toggle>
+      <small class="frr-nota">
+        @if (form.controls.emitirRecibo.value) {
+        Se genera un recibo de ingreso (serie R) y con él el ingreso a caja/banco.
+        } @else {
+        Sin recibo: el ingreso va directo a la caja de flujo (o a la libreta, si es bancario).
+        }
+      </small>
+    </div>
+  </form>
+
+  <h3 class="frr-sub">Datos del cobro (entra a caja o banco)</h3>
+  <app-datos-pago-fields [form]="pago" [esEgreso]="false" [idDestinoPorDefecto]="data.fondo.idPlanCuentas"
+    [pedirNumeroRecibo]="form.controls.emitirRecibo.value" />
+
+  <p class="frr-nota">
+    Queda como una línea de descargo del fondo ("DEVOLUCIÓN"). Si cubre todo el saldo, el fondo pasa a rendido
+    total. Se anula desde el detalle del fondo, lo que revierte el ingreso.
+  </p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-stroked-button (click)="cancelar()" [disabled]="guardando()">Cancelar</button>
+  <button mat-flat-button color="primary" (click)="guardar()" [disabled]="guardando()">
+    @if (guardando()) {
+    <mat-spinner diameter="18" class="btn-spinner"></mat-spinner>
+    <span>Guardando...</span>
+    } @else {
+    <span>Registrar devolución Bs {{ monto | number: '1.2-2' }}</span>
+    }
+  </button>
+</mat-dialog-actions>

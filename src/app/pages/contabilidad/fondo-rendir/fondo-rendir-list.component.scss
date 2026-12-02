@@ -166,3 +166,43 @@
     flex-wrap: wrap;
   }
 }
+
+.fr-id-sistema {
+  margin-left: 4px;
+  opacity: 0.55;
+  font-size: 11px;
+}
+
+.fl-recibo {
+  white-space: nowrap;
+
+  small {
+    display: block;
+    font-size: 11px;
+  }
+}
+
+.fl-recibo__sin {
+  color: var(--mat-sys-on-surface-variant);
+  font-style: italic;
+}
+
+.fl-recibo__anulado {
+  color: var(--tk-rojo, #c62828);
+}
+
+.fl-recibo__repo {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.fl-estado--anulado {
+  background: color-mix(in srgb, var(--tk-gris, #757575) 18%, transparent);
+  color: var(--tk-gris, #616161);
+  text-decoration: line-through;
+}
+.fl-anulado {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+  max-width: 220px;
+}

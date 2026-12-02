@@ -29,9 +29,14 @@ export const PERMISO = {
   PRESTAMOS: 'contabilidad.prestamos',
   BOLETAS_PAGO: 'contabilidad.boletas_pago',
   REPORTE_PLAN_CUENTAS: 'contabilidad.reporte_plan_cuentas',
+  /** Bandeja de revisión contable: revisar y corregir el plan de cuentas de
+   *  lo que registran otros roles; recibe el aviso en la campana y el inicio. */
+  REVISION_CONTABLE: 'contabilidad.revision_contable',
   /** Descargar los reportes de Contabilidad en EXCEL (el PDF es libre). Es
    *  de acción, no de pantalla: no da entrada al módulo por sí solo. */
   DESCARGAR_EXCEL_CONTABILIDAD: 'contabilidad.descargar_excel',
+  /** Corregir recibos ya procesados y cambiar su N° del talonario. De acción. */
+  CORREGIR_RECIBOS: 'contabilidad.corregir_recibos',
 
   // Configuraciones
   ACTORES_CLIENTES: 'config.actores_clientes',
@@ -39,6 +44,15 @@ export const PERMISO = {
   USUARIOS: 'config.usuarios',
   HISTORIAL_ACCESOS: 'config.historial_accesos',
   ROLES_PERMISOS: 'config.roles_permisos',
+
+  // Agenda (cada usuario tiene la suya sin permiso). Este deja programar
+  // actividades para todos, por rol o para personas elegidas. Es de acción:
+  // no va en PERMISOS_MODULO.
+  AGENDA_PROGRAMAR_EQUIPO: 'agenda.programar_equipo',
+
+  // Panel principal: qué bloques ve cada rol. De acción: no van en PERMISOS_MODULO.
+  INICIO_COMERCIO: 'inicio.comercio',
+  INICIO_CONTABILIDAD: 'inicio.contabilidad',
 } as const;
 
 /**
@@ -63,6 +77,7 @@ export const PERMISOS_MODULO = {
     PERMISO.PRESTAMOS,
     PERMISO.BOLETAS_PAGO,
     PERMISO.REPORTE_PLAN_CUENTAS,
+    PERMISO.REVISION_CONTABLE,
   ],
   configuraciones: [
     PERMISO.ACTORES_CLIENTES,

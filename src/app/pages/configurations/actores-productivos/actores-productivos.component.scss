@@ -62,17 +62,17 @@
 
 .actor-cell__nombre {
   font-weight: 600;
-  font-size: 14px;
+  font-size: 12px;
 }
 
 .actor-cell__telefono {
-  font-size: 12px;
+  font-size: 10.5px;
   color: rgb(var(--tk-ink, 0 0 0) / 0.55);
 
   mat-icon {
-    font-size: 14px;
-    width: 14px;
-    height: 14px;
+    font-size: 12px;
+    width: 12px;
+    height: 12px;
     vertical-align: middle;
   }
 }
@@ -81,7 +81,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #28c76f;
 }
@@ -137,7 +137,7 @@
   background: none;
   color: var(--mat-sys-primary, #1e88e5);
   font: inherit;
-  font-size: 13px;
+  font-size: 11.5px;
   text-align: left;
   cursor: pointer;
 

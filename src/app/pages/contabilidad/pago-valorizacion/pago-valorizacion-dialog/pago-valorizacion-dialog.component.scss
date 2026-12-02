@@ -20,9 +20,44 @@
   color: rgb(var(--tk-ink, 0 0 0) / 0.7);
 }
 
+.pv-fechas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+
+.pv-dia {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  border: 1px solid rgb(var(--tk-ink, 0 0 0) / 0.12);
+
+  mat-icon {
+    font-size: 16px;
+    color: rgb(var(--tk-ink, 0 0 0) / 0.5);
+  }
+
+  small {
+    color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+  }
+
+  &--pago {
+    border-color: var(--mat-sys-primary);
+    background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+
+    mat-icon {
+      color: var(--mat-sys-primary);
+    }
+  }
+}
+
 .pv-tiles {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
   gap: 10px;
   margin-bottom: 14px;
 }
@@ -86,8 +121,22 @@
 
 .pv-fila {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px;
+}
+
+/* N° del talonario, detalle y cuenta (abonos y descuentos, como el libro). */
+.pv-fila__nro {
+  flex: 0 0 150px;
+}
+
+.pv-fila__detalle {
+  flex: 1 1 240px;
+}
+
+.pv-fila__cuenta {
+  flex: 1 1 260px;
 }
 
 .pv-fila__kardex {
@@ -174,4 +223,106 @@
   .pv-fila__monto {
     flex: 1 1 120px;
   }
+}
+
+/* Reorden 2026-11-16: datos del pago primero, kardex, descuentos plegados. */
+/* Fecha en su fila; "Entregué fondos a" debajo, a todo el ancho (como en recibos). */
+.pv-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.pv-grid .pv-fecha { width: 220px; max-width: 100%; }
+.pv-grid .pv-entrega { width: 100%; }
+.pv-tile--pagar {
+  border: 1.5px solid #2e7d32;
+  background: color-mix(in srgb, #2e7d32 8%, transparent);
+}
+.pv-tile--pagar strong { color: #2e7d32; }
+.pv-tile--error {
+  border-color: var(--mat-sys-error);
+  background: color-mix(in srgb, var(--mat-sys-error) 8%, transparent);
+}
+.pv-tile--error strong { color: var(--mat-sys-error); }
+.pv-linea--info {
+  padding: 6px 0;
+  font-size: 13px;
+}
+.pv-sin-kardex {
+  font-size: 13px;
+}
+.pv-bloque--opcional {
+  padding-top: 4px;
+}
+.pv-plegable {
+  padding-left: 0;
+  font-weight: 600;
+}
+.pv-contador {
+  display: inline-block;
+  margin-left: 6px;
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 20px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+}
+.pv-sub h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Kardex debajo de "Entregué fondos a", igual que en recibos. */
+.pv-contraparte {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 6px;
+}
+.pv-contraparte__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+}
+.pv-contraparte__tipo {
+  align-self: flex-start;
+  flex-wrap: wrap;
+}
+.pv-contraparte__aviso {
+  margin: 0;
+  font-size: 12.5px;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.7);
+}
+
+.pv-monto {
+  text-align: right;
+  font-weight: 600;
+}
+.pv-candado {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  opacity: 0.55;
+}
+
+.pv-origen-otros {
+  flex-wrap: wrap;
+}
+.pv-ayuda {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Reconocimiento de transporte: monto · forma de pago · cuenta · comprobante.
+.pv-transporte {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px 12px;
+}
+.pv-transporte + .pv-nota {
+  margin-top: 14px;
 }

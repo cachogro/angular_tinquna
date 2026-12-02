@@ -10,9 +10,21 @@
   <!-- --------------------------------------------------------------- -->
 
 
+  <!-- Buscador global (Ctrl+K): recibos, kardex, valorizaciones, caja, banco, fondos -->
+  <app-buscador-global></app-buscador-global>
+
   <span class="flex-1-auto"></span>
 
+  <!-- Migración: día que se está cargando -->
+  <app-fecha-trabajo></app-fecha-trabajo>
+
+  <!-- Tipo de cambio oficial (BCB) vigente hoy: lo ven todos; en rojo si falta -->
+  <app-tipo-cambio-header></app-tipo-cambio-header>
+
   <app-reloj-servidor></app-reloj-servidor>
+
+  <!-- Notificaciones de la agenda -->
+  <app-notificaciones-agenda></app-notificaciones-agenda>
   <!-- <button mat-icon-button (click)="toggleTheme.emit()">
     <mat-icon>{{ isDark ? 'light_mode' : 'dark_mode' }}</mat-icon>
   </button> -->

@@ -63,6 +63,9 @@ export interface ValorizacionMineral {
    *  código de operación (ICC-xxx) no cambia. Ver codificacionEfectiva. */
   idCodificacionValorizacion?: string | null;
   codificacionValorizacion?: CodificacionCatalogo | null;
+  /** Solo BCL: false = hoja corta (P/KL de plata × peso neto, como ICC);
+   *  true = hoja extendida con maquila (contrato de fundición). Sql 168. */
+  hojaExtendida?: boolean;
   idLaboratorio?: string | null;
   laboratorio?: unknown | null; // TODO: tipar cuando exista catálogo de laboratorios
   idEstadoValorizacion: number;
@@ -89,6 +92,10 @@ export interface ValorizacionMineral {
   /** Ajuste manual de transporte que teclea el operador: positivo suma al
    *  saldo a pagar, negativo resta. 0 si no se ingresó nada. */
   ajusteTransporte?: string | null;
+  /** Migración: LP que dice el papel (null = se usa el calculado). */
+  liquidoPagablePapelBs?: string | null;
+  /** Migración: LP del papel − LP calculado ("Ajuste de migración"). */
+  ajusteMigracionBs?: string | null;
   /** Otro anticipo aparte del de la recepción: siempre resta al saldo a
    *  pagar. 0 si no se ingresó nada. */
   otrosAnticipo?: string | null;
@@ -181,6 +188,15 @@ export interface DetalleValorizacionRequest {
   /** Estándar/ICC y AC: P/KL tecleado a mano (etapa de migración). null = se usa el
    *  calculado (precio por kilo truncado). */
   pKlManual?: number | null;
+  /** BCL/BZL: cotización con la que se calcula la regalía de este mineral
+   *  (la oficial; por defecto la misma de la fila). sql 156. */
+  cotizacionRegalia?: number | null;
+  /** BCL/BZL: alícuota (%) de regalía del mineral (por defecto su
+   *  alícuota externa). */
+  alicuotaRegalia?: number | null;
+  /** BCL/BZL: regalía del mineral en USD = contenido fino × cotización de
+   *  regalía × alícuota. */
+  importeRegalia?: number | null;
 }
 
 /**
@@ -242,12 +258,14 @@ export interface ActualizarValorizacionRequest {
    *  o el mismo id de la recepción vuelve a la original. El back lo rechaza
    *  si la valorización ya está en un promedio. */
   idCodificacionValorizacion?: string | null;
+  /** Solo BCL: cambia entre hoja corta (false) y extendida con maquila (true). */
+  hojaExtendida?: boolean;
   idEstadoValorizacion?: number;
   fechaValorizacion?: string; // 'YYYY-MM-DD'
   pesoBrutoHumedoKilogramos?: number;
   pesoNetoHumedoKilogramos?: number;
   /** Solo BCL (ver ValorizacionFormComponent.recalcularPesoNetoSecoBcl). */
-  pesoBrutoSecoKilogramos?: number;
+  pesoBrutoSecoKilogramos?: number | null;
   pesoNetoSecoKilogramos?: number;
   taraKilogramos?: number;
   humedadPorcentaje?: number;
@@ -266,6 +284,10 @@ export interface ActualizarValorizacionRequest {
   tipoCambio?: number;
   /** Positivo suma al saldo a pagar, negativo resta; 0 si no se ingresó nada. */
   ajusteTransporte?: number;
+  /** Migración: LP del papel; null lo quita y vuelve el calculado. */
+  liquidoPagablePapelBs?: number | null;
+  /** Migración: LP del papel − LP calculado (0 sin LP del papel). */
+  ajusteMigracionBs?: number;
   /** 0 o mayor; siempre resta al saldo a pagar. */
   otrosAnticipo?: number;
   liquidoPagableBs?: number;

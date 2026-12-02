@@ -1,5 +1,6 @@
 // src/app/pages/contabilidad/prestamos/prestamo-list.component.ts
 // Bandeja de préstamos al personal interno (/contabilidad/prestamos).
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -145,7 +146,7 @@ export class PrestamoListComponent implements OnInit {
   otorgar(): void {
     const data: PrestamoFormDialogData = { idPersona: this.personaFiltro() };
     this.dialog
-      .open(PrestamoFormDialogComponent, { data, width: '720px', maxWidth: '95vw', autoFocus: false })
+      .open(PrestamoFormDialogComponent, { data, width: ANCHO_DIALOGO_PAGO, maxWidth: '95vw', autoFocus: false })
       .afterClosed()
       .subscribe((r) => {
         if (r) this.reiniciar();
@@ -167,7 +168,7 @@ export class PrestamoListComponent implements OnInit {
     this.dialog
       .open(PrestamoOperacionDialogComponent, {
         data,
-        width: modo === 'ABONO' ? '680px' : '560px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })

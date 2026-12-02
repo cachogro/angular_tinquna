@@ -1,0 +1,138 @@
+:host {
+  display: block;
+}
+
+.cb {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mat-sys-primary) 15%, transparent);
+}
+
+.cb--editando {
+  background: color-mix(in srgb, var(--tk-ambar, #f9a825) 10%, transparent);
+  border-color: color-mix(in srgb, var(--tk-ambar, #f9a825) 40%, transparent);
+}
+
+.cb__titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+
+  mat-icon {
+    font-size: 18px;
+    width: 18px;
+    height: 18px;
+  }
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.cb__fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cb__fecha {
+  flex: 0 0 150px;
+}
+
+.cb__concepto {
+  flex: 1 1 auto;
+  min-width: 160px;
+}
+
+.cb__cpte {
+  flex: 0 0 140px;
+}
+
+.cb__monto {
+  flex: 0 0 120px;
+}
+
+.cb__monto input {
+  text-align: right;
+}
+
+.cb__btn {
+  flex: none;
+  height: 44px;
+
+  mat-spinner {
+    display: inline-block;
+    margin-right: 6px;
+  }
+}
+
+.cb__fila--opciones {
+  align-items: flex-start;
+}
+
+.cb__kardex,
+.cb__cuenta,
+.cb__kardex-elegido {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.cb__lupa {
+  margin: 0 4px 0 8px;
+  opacity: 0.6;
+}
+
+.cb__opcion b {
+  color: var(--mat-sys-primary);
+  margin-right: 4px;
+}
+
+.cb__kardex-elegido {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+
+  span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.cb__mas {
+  align-self: flex-start;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .cb__fila {
+    flex-wrap: wrap;
+  }
+
+  .cb__fecha,
+  .cb__cpte,
+  .cb__monto,
+  .cb__concepto,
+  .cb__kardex,
+  .cb__cuenta,
+  .cb__kardex-elegido {
+    flex: 1 1 100%;
+  }
+}

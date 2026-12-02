@@ -76,6 +76,8 @@ export interface PersonaCI {
   /** true si puede figurar como "autorizó" en un recibo (ver
    *  `GET /comercio_interno/persona_ci/autorizadas`). */
   autorizado?: boolean;
+  /** Solo en GET persona_ci/autorizadas: es la representante legal (autoriza todo pago por banco). */
+  representanteLegal?: boolean;
 }
 
 /** id presente = actualizar (solo se mandan los campos a cambiar); sin id = crear (todos requeridos) */

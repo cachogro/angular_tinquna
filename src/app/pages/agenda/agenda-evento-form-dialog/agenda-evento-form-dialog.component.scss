@@ -1,0 +1,221 @@
+.af {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.af-full {
+  width: 100%;
+}
+
+.af-fila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+
+  &--centro {
+    align-items: center;
+    gap: 12px 24px;
+    margin: -4px 0 14px;
+  }
+}
+
+.af-fecha {
+  flex: 1 1 170px;
+}
+
+.af-hora {
+  flex: 1 1 120px;
+}
+
+.af-crece {
+  flex: 1 1 220px;
+}
+
+.af-sub {
+  margin: 8px 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+// Opciones grandes y fáciles de tocar (tipo y destinatarios).
+.af-opciones {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+
+  &--3 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  &--4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.af-opcion {
+  --color-opcion: var(--mat-sys-primary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 1.5px solid rgb(var(--tk-ink, 0 0 0) / 0.14);
+  border-radius: 12px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+
+  &[data-tipo='ACTIVIDAD'] {
+    --color-opcion: var(--tk-azul, #1565c0);
+  }
+
+  &[data-tipo='REUNION'] {
+    --color-opcion: var(--tk-violeta, #6a1b9a);
+  }
+
+  &[data-tipo='RECORDATORIO'] {
+    --color-opcion: var(--tk-ambar, #b26a00);
+  }
+
+  mat-icon {
+    color: var(--color-opcion);
+  }
+
+  &:hover:not(:disabled) {
+    background: rgb(var(--tk-ink, 0 0 0) / 0.04);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-opcion);
+    outline-offset: 2px;
+  }
+
+  &--activa {
+    border-color: var(--color-opcion);
+    background: color-mix(in srgb, var(--color-opcion) 10%, transparent) !important;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  &--chica {
+    flex-direction: row;
+    justify-content: center;
+    gap: 6px;
+    padding: 8px 6px;
+  }
+}
+
+.af-opcion__titulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.af-opcion__ayuda {
+  font-size: 11px;
+  line-height: 1.3;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.55);
+}
+
+.af-destino {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(var(--tk-ink, 0 0 0) / 0.08);
+}
+
+.af-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.af-rol {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border: 1.5px solid rgb(var(--tk-ink, 0 0 0) / 0.14);
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+    color: rgb(var(--tk-ink, 0 0 0) / 0.4);
+  }
+
+  small {
+    color: rgb(var(--tk-ink, 0 0 0) / 0.5);
+  }
+
+  &--activo {
+    border-color: var(--mat-sys-primary);
+    background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+
+    mat-icon {
+      color: var(--mat-sys-primary);
+    }
+  }
+}
+
+.af-rol-usuario {
+  color: rgb(var(--tk-ink, 0 0 0) / 0.5);
+}
+
+.af-cargando,
+.af-aviso,
+.af-resumen {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.65);
+
+  mat-icon {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}
+
+.af-resumen {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgb(var(--tk-ink, 0 0 0) / 0.04);
+
+  &--equipo {
+    background: color-mix(in srgb, var(--tk-teal, #00796b) 10%, transparent);
+    color: var(--tk-teal, #00796b);
+  }
+}
+
+.af-spinner {
+  display: inline-block;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+@media (max-width: 599px) {
+  .af-opciones--3 .af-opcion__ayuda {
+    display: none;
+  }
+
+  .af-opciones--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

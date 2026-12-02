@@ -1,0 +1,108 @@
+.lf-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lf-msg {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 8px;
+}
+.lf-aviso {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  margin: 16px 0 4px;
+  border-radius: 8px;
+  font-size: 13px;
+  background: color-mix(in srgb, #ed6c02 12%, transparent);
+  color: #92400e;
+}
+.lf-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+.lf-cod { flex: 0 0 240px; }
+.lf-fecha { flex: 0 0 180px; }
+.lf-desc { flex: 1 1 240px; }
+h3 {
+  margin: 18px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.lf-minerales {
+  flex-wrap: wrap;
+}
+.lf-guia {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 16px;
+  margin: 14px 0 6px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--mat-sys-primary) 40%, transparent);
+}
+.lf-guia mat-icon { color: var(--mat-sys-primary); flex: 0 0 auto; }
+.lf-guia p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+.lf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.lf-buscar { flex: 0 1 320px; }
+.lf-hint {
+  font-size: 13px;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+}
+.lf-scroll {
+  overflow-x: auto;
+  max-height: 420px;
+}
+.lf-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.lf-tabla th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  text-align: left;
+  font-weight: 600;
+  padding: 8px;
+  background: var(--mat-sys-primary);
+  color: var(--mat-sys-on-primary);
+  white-space: nowrap;
+}
+.lf-tabla td {
+  padding: 6px 8px;
+  border-bottom: 1px solid rgb(var(--tk-ink, 0 0 0) / 0.08);
+}
+.lf-tabla tfoot td {
+  position: sticky;
+  bottom: 0;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--mat-sys-primary) 10%, var(--mat-sys-surface, #fff));
+  border-top: 2px solid var(--mat-sys-primary);
+}
+.lf-fila { cursor: pointer; }
+.lf-fila:hover td { background: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent); }
+.lf-fila--sel td { background: color-mix(in srgb, var(--mat-sys-primary) 9%, transparent); }
+.lf-check { width: 44px; }
+.lf-num { text-align: right !important; white-space: nowrap; }
+.lf-nowrap { white-space: nowrap; }
+.lf-ley { margin-right: 8px; }
+.lf-sel-titulo { margin-top: 22px; }
+.lf-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+}

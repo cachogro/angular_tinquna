@@ -13,14 +13,25 @@
     @if (origen; as o) {
     <div class="mc-aviso">
       <mat-icon>info</mat-icon>
+      @if (esPagoValorizacion) {
+      <span>Este movimiento lo generó: <strong>{{ o.etiqueta }}</strong>. Acá se puede cambiar la fecha (se mueve el
+        pago entero: caja o banco y sus líneas de kardex, y se recalculan los saldos), el concepto y el plan de
+        cuentas; el monto y el beneficiario se corrigen anulando el pago.</span>
+      } @else if (esTraspaso) {
+      <span>Este movimiento lo generó: <strong>{{ o.etiqueta }}</strong>. Acá se puede cambiar el concepto, el plan
+        de cuentas y el N° de cheque o comprobante (también se corrige en la libreta del banco); el monto, la fecha y
+        la cuenta se corrigen anulando el traspaso.</span>
+      } @else {
       <span>Este movimiento lo generó: <strong>{{ o.etiqueta }}</strong>. Acá solo se puede cambiar el concepto y
         el plan de cuentas; el monto, la fecha y el beneficiario se corrigen anulando ese documento.</span>
+      }
     </div>
     } @else if (cargadoDesdeKardex) {
     <div class="mc-aviso">
       <mat-icon>info</mat-icon>
       <span>Este movimiento está cargado en un kardex: al guardar también se actualiza su línea y se recalcula el
-        saldo del kardex. La persona no se puede cambiar.</span>
+        saldo del kardex. Si se cargó al kardex equivocado, elegí el correcto (se pasa la línea y se recalculan los
+        dos) o dejá el kardex vacío para sacarlo del kardex (queda solo en la caja).</span>
     </div>
     }
     <div class="mc-form__row3">
@@ -48,7 +59,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ data.moneda }})</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -59,6 +70,37 @@
         <mat-error>Debe ser mayor a 0</mat-error>
         }
       </mat-form-field>
+    </div>
+
+    <div class="mc-form__row2">
+      <mat-form-field appearance="outline">
+        <mat-label>Forma de pago (opcional)</mat-label>
+        <mat-select formControlName="idFormaPago">
+          <mat-option [value]="null">— Sin especificar —</mat-option>
+          @for (fp of formasPago(); track fp.id) {
+          <mat-option [value]="fp.id">{{ fp.nombre }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      @if (puedeElegirCuenta) {
+      <mat-form-field appearance="outline">
+        <mat-label>Cuenta bancaria (opcional)</mat-label>
+        <mat-select formControlName="idCuentaBancaria">
+          <mat-option [value]="null">— Ninguna: sale de caja —</mat-option>
+          @for (c of cuentasBancarias(); track c.id) {
+          <mat-option [value]="c.id">{{ c.texto }}</mat-option>
+          } @empty {
+          <mat-option disabled>No hay cuentas en {{ data.moneda }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>
+          @if (f.idCuentaBancaria.value) {
+            {{ esEdicion ? 'Se pasa a la libreta de esa cuenta (el de caja se anula)' : 'Se registra en la libreta de esa cuenta, no en caja' }}
+          } @else { Sin cuenta: efectivo depositado, sale de caja }
+        </mat-hint>
+      </mat-form-field>
+      }
     </div>
 
     @if (esUsd) {
@@ -79,14 +121,14 @@
 
     <mat-form-field appearance="outline" class="mc-form__full">
       <mat-label>Concepto</mat-label>
-      <input matInput appMayusculas formControlName="concepto" maxlength="255" />
+      <input matInput appMayusculas formControlName="concepto" maxlength="255"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="f.concepto" />
       @if (f.concepto.hasError('required') && f.concepto.touched) {
       <mat-error>Obligatorio</mat-error>
       }
     </mat-form-field>
-
-    <app-plan-cuentas-field class="mc-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlanFiltrados"
-      [label]="f.tipo.value === 'INGRESO' ? 'Origen del ingreso (opcional)' : 'Plan de cuentas (opcional)'" />
 
     <!-- Un solo campo: comprobante, transacción, factura o recibo (ver unirComprobante). -->
     <mat-form-field appearance="outline" class="mc-form__full">
@@ -98,26 +140,22 @@
       }
     </mat-form-field>
 
-    <div class="mc-form__row2">
-      <mat-form-field appearance="outline">
-        <mat-label>Forma de pago (opcional)</mat-label>
-        <mat-select formControlName="idFormaPago">
-          <mat-option [value]="null">— Sin especificar —</mat-option>
-          @for (fp of formasPago(); track fp.id) {
-          <mat-option [value]="fp.id">{{ fp.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
-    </div>
+    <!-- Buscador único de kardex (como en recibos y fondos): elige el kardex y,
+         si no hay nombre, completa a quién se entregó con su titular. -->
+    @if (f.kardex.enabled) {
+    <app-kardex-buscador class="mc-form__full" [opciones]="opcionesBuscadorKardex()"
+      (elegido)="alElegirKardexBuscador($any($event))" />
+    }
 
     <mat-form-field appearance="outline" class="mc-form__full">
-      <mat-label>Nombres y apellidos (opcional)</mat-label>
+      <!-- Quien físicamente entregó / recibió la plata (texto libre o persona registrada). -->
+      <mat-label>{{ f.tipo.value === 'INGRESO' ? 'Recibí fondos de' : 'Entregué fondos a' }}{{ esEdicion ? ' (opcional)' : '' }}</mat-label>
       <input matInput formControlName="beneficiario" maxlength="255" [matAutocomplete]="autoBenef"
         #benefTrigger="matAutocompleteTrigger" (focus)="benefTrigger.openPanel()"
         placeholder="Buscar persona registrada o escribir libremente" />
       <mat-autocomplete #autoBenef="matAutocomplete" [displayWith]="displayBeneficiario">
         @for (p of personasFiltradas$ | async; track p.id) {
-        <mat-option [value]="p">
+        <mat-option [value]="p" (onSelectionChange)="$event.isUserInput && alElegirPersona(p)">
           <span>{{ nombreCompleto(p) }}</span>
           <small class="mc-doc"> · {{ p.numeroDocumento }}</small>
         </mat-option>
@@ -133,6 +171,44 @@
         @else { No está en la lista: se guarda el texto libre }
       </mat-hint>
     </mat-form-field>
+
+    <!-- Opcional: kardex abierto de cualquier tipo (persona, actor, cliente,
+         laboratorio, inversión) al que también se carga el movimiento. -->
+    <mat-form-field appearance="outline" class="mc-form__full">
+      <mat-label>A cuenta del kardex de (opcional)</mat-label>
+      <input matInput formControlName="kardex" [matAutocomplete]="autoKardex"
+        #kardexTrigger="matAutocompleteTrigger" (focus)="kardexTrigger.openPanel()"
+        placeholder="Buscar por código, titular o tipo (ej. KL, laboratorio)" />
+      <mat-autocomplete #autoKardex="matAutocomplete" [displayWith]="displayKardex">
+        @for (k of kardexFiltrados$ | async; track k.id) {
+        <mat-option [value]="k" [disabled]="kardexInactivo(k)">
+          <span>{{ k.codigo }} {{ titularKardex(k) }}</span>
+          <small class="mc-doc"> · {{ k.tipo }}{{ k.subKardex ? ' · ' + (k.descripcion || 'sub-kardex') : '' }}{{ kardexInactivo(k) ? ' · INACTIVO' : '' }}</small>
+        </mat-option>
+        } @empty {
+        <mat-option disabled>Ningún kardex abierto coincide</mat-option>
+        }
+      </mat-autocomplete>
+      @if (kardexElegido() && f.kardex.enabled) {
+      <button mat-icon-button matSuffix type="button" (click)="quitarKardex()" aria-label="Quitar kardex">
+        <mat-icon>close</mat-icon>
+      </button>
+      }
+      <mat-hint>
+        @if (f.kardex.disabled && data.movimiento?.idMovimientoKardex) { Ya cargado en este kardex: no se puede cambiar }
+        @else if (kardexCambiado) { Se pasa del kardex {{ kardexOriginal?.codigo }} a este: se recalculan los dos }
+        @else if (kardexQuitado) { Se saca del kardex {{ kardexOriginal?.codigo }}: queda solo en la caja }
+        @else if (kardexElegido()) {
+          {{ f.tipo.value === 'INGRESO' ? 'También se registra en el HABER (pago) de su kardex' : 'También se registra en el DEBE (anticipo) de su kardex' }}
+        }
+        @else { Ninguno: solo se registra en la caja }
+      </mat-hint>
+    </mat-form-field>
+
+    <app-plan-cuentas-field class="mc-form__full" [control]="f.idPlanCuentas" [opciones]="cuentasPlanFiltrados" />
+
+    <app-advertencias-registro class="mc-form__full" [datos]="datosAdvertencias()"
+      (usarTraspaso)="usarTraspaso($event)" />
   </form>
   }
 </mat-dialog-content>

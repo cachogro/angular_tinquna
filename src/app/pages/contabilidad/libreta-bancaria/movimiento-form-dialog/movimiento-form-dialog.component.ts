@@ -1,8 +1,17 @@
 // src/app/pages/contabilidad/libreta-bancaria/movimiento-form-dialog/movimiento-form-dialog.component.ts
+import { coincideBusqueda, descripcionBuscable } from '../../utils/busqueda.util';
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  KardexBuscadorComponent,
+  OpcionBuscadorKardex,
+  opcionesDesdeKardex,
+} from '../../components/kardex-buscador/kardex-buscador.component';
+import { AdvertenciasRegistroComponent } from '../../components/advertencias-registro/advertencias-registro.component';
+import { AdvertenciasRegistroRequest } from '../../services/asistente-registro.service';
 import { ChequeHintComponent } from '../../components/cheque-hint/cheque-hint.component';
-import { toObservable } from '@angular/core/rxjs-interop';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -15,7 +24,6 @@ import {
 } from '../../../../shared/utils/numero.util';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
   MAT_DIALOG_DATA,
@@ -28,15 +36,11 @@ import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { combineLatest, map, Observable, startWith } from 'rxjs';
-import {
-  ActorProductivoMinero,
-  PersonaCI,
-} from '../../../configurations/models/persona.models';
+import { catchError, combineLatest, map, Observable, of, startWith } from 'rxjs';
+import { PersonaCI } from '../../../configurations/models/persona.models';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import {
-  Cliente,
   FormaPago,
   MonedaCuenta,
   PlanCuentas,
@@ -45,16 +49,18 @@ import {
 import {
   GuardarMovimientoBancoRequest,
   MovimientoBanco,
-  PersonaMovimientoRef,
   TipoMovimientoBanco,
 } from '../../models/libreta-banco.models';
 import { LibretaBancoService } from '../../services/libreta-banco.service';
-import { ReciboService } from '../../services/recibo.service';
+import { KardexService } from '../../services/kardex.service';
+import { Kardex } from '../../models/kardex.models';
+import { kardexPorDefectoDePersona, titularDeKardex } from '../../utils/kardex-sugerido.util';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
 import { unirComprobante } from 'src/app/shared/utils/comprobante.util';
+import { ConceptoAutocompleteComponent } from '../../components/concepto-autocomplete/concepto-autocomplete.component';
 
 export interface MovimientoFormDialogData {
   idCuentaBancaria: number;
@@ -66,15 +72,19 @@ export interface MovimientoFormDialogData {
   fechaSugerida?: string;
 }
 
-type Beneficiario = PersonaCI | PersonaMovimientoRef | string | null;
-
-/** Mismo selector de contraparte que "Recibí de / Entregué a" del recibo. */
-type ContraparteTipo = 'PERSONA' | 'ACTOR' | 'CLIENTE' | 'TEXTO';
-
+/**
+ * Igual que la caja de flujo: "Entregué fondos a / Recibí fondos de" es el
+ * nombre físico (texto libre, con sugerencias de personas registradas) y,
+ * aparte, opcionalmente el kardex (de cualquier tipo, sub-kardex incluidos)
+ * al que también se carga el movimiento.
+ */
 @Component({
   selector: 'app-movimiento-form-dialog',
   standalone: true,
   imports: [
+    KardexBuscadorComponent,
+    ConceptoAutocompleteComponent,
+    AdvertenciasRegistroComponent,
     FechaInputDirective,
     MontoInputDirective,
     MayusculasDirective,
@@ -87,7 +97,6 @@ type ContraparteTipo = 'PERSONA' | 'ACTOR' | 'CLIENTE' | 'TEXTO';
     MatInputModule,
     MatSelectModule,
     MatButtonModule,
-    MatButtonToggleModule,
     MatIconModule,
     MatAutocompleteModule,
     MatDatepickerModule,
@@ -104,21 +113,20 @@ export class MovimientoFormDialogComponent implements OnInit {
   private readonly libretaService = inject(LibretaBancoService);
   private readonly personaService = inject(PersonaService);
   private readonly parametricasService = inject(ParametricasService);
-  private readonly reciboService = inject(ReciboService);
+  private readonly kardexService = inject(KardexService);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly guardando = signal(false);
+  /** Personas registradas: sugerencias del texto libre (y de su kardex). */
   readonly personas = signal<PersonaCI[]>([]);
-  /** Sugerencias de concepto: cuentas del plan de cuentas + conceptos de recibos procesados. */
-  readonly sugerenciasConcepto = signal<string[]>([]);
   /** Cuentas imputables del plan de cuentas (catálogo). */
   readonly cuentasPlan = signal<PlanCuentas[]>([]);
   /** Mismo catálogo de "Forma de pago" que usa Recibos, reutilizado acá como
    *  "Tipo de transacción" (el back no valida contra ningún catálogo, pero
    *  el front sí ofrece opciones fijas en vez de texto libre). */
   readonly formasPago = signal<FormaPago[]>([]);
-  readonly actores = signal<ActorProductivoMinero[]>([]);
-  readonly clientes = signal<Cliente[]>([]);
+  /** Todos los kardex abiertos, de cualquier tipo (sub-kardex incluidos). */
+  readonly kardexAbiertos = signal<Kardex[]>([]);
 
   /** Tipos de transacción del banco: sin EFECTIVO (el efectivo no pasa por
    *  la libreta). Si un movimiento viejo ya lo tenía, se conserva al editar
@@ -135,6 +143,26 @@ export class MovimientoFormDialogComponent implements OnInit {
 
   get esEdicion(): boolean {
     return !!this.data.movimiento;
+  }
+
+  /** Kardex en el que ya estaba cargado (al editar), si se puede corregir:
+   *  para avisar del cambio y, si se deja vacío, sacarlo del kardex. */
+  kardexOriginal: Kardex | null = null;
+
+  /** Al editar: el kardex elegido es distinto del que tenía (se pasa la línea). */
+  get kardexCambiado(): boolean {
+    const k = this.f.kardex.value;
+    return !!this.kardexOriginal && !!k && typeof k === 'object' && String(k.id) !== String(this.kardexOriginal.id);
+  }
+
+  /** Al editar: se dejó vacío el kardex que tenía (se saca del kardex). */
+  get kardexQuitado(): boolean {
+    return !!this.kardexOriginal && this.f.kardex.enabled && !this.kardexElegido();
+  }
+
+  /** Ya cargado en un kardex (al editar). */
+  get yaCargadoEnKardex(): boolean {
+    return !!this.data.movimiento?.kardexDestino?.length;
   }
 
   // ---------- Moneda y tipo de cambio ----------
@@ -183,14 +211,35 @@ export class MovimientoFormDialogComponent implements OnInit {
     tipoTransaccion: new FormControl<string | null>(null, [Validators.required]),
     nroTransaccion: new FormControl('', [Validators.maxLength(30)]),
     facturaRecibo: new FormControl('', [Validators.maxLength(30)]),
-    // Beneficiario ("Nombres y apellidos"): una de persona / actor / cliente
-    // / texto libre, como la contraparte del recibo.
-    contraparteTipo: new FormControl<ContraparteTipo>('PERSONA'),
-    personaContraparte: new FormControl<Beneficiario>(null),
-    idActorContraparte: new FormControl<string | null>(null),
-    idClienteContraparte: new FormControl<string | null>(null),
-    textoContraparte: new FormControl<string | null>(null, [Validators.maxLength(255)]),
+    // Nombre físico de quien recibió / entregó la plata (texto libre).
+    beneficiario: new FormControl<string | null>(null, [Validators.maxLength(255)]),
+    // Opcional: kardex al que también se carga. Texto sin elegir = sin kardex.
+    kardex: new FormControl<Kardex | string | null>(null),
     idPlanCuentas: new FormControl<number | null>(null),
+  });
+
+  private readonly valoresAviso = toSignal(this.form.valueChanges, {
+    initialValue: this.form.getRawValue(),
+  });
+
+  /** Para los avisos antes de guardar (duplicado, N° de transacción ya
+   *  usado, monto = N° de factura). */
+  readonly datosAdvertencias = computed<AdvertenciasRegistroRequest | null>(() => {
+    const v = this.valoresAviso();
+    if (!v) return null;
+    const monto = Number(String(v.monto ?? '').replace(/,/g, ''));
+    const k = v.kardex;
+    return {
+      origen: 'BANCO',
+      idExcluir: this.data.movimiento?.id ?? null,
+      fecha: v.fecha ? this.formatFecha(v.fecha) : null,
+      monto: monto > 0 ? monto : null,
+      ingreso: v.tipo ? v.tipo === 'HABER' : null,
+      nombre: [v.beneficiario, k && typeof k === 'object' ? k.codigo : null].filter(Boolean).join(' ') || null,
+      nroComprobante: v.nroTransaccion || null,
+      facturaRecibo: v.facturaRecibo || null,
+      concepto: v.concepto || null,
+    };
   });
 
   /** Egreso nuevo con cheque: consume un cheque del talonario de la cuenta. */
@@ -206,60 +255,66 @@ export class MovimientoFormDialogComponent implements OnInit {
     return this.form.controls;
   }
 
-  get contraparteTipo(): ContraparteTipo {
-    return this.f.contraparteTipo.value ?? 'PERSONA';
-  }
-
-  /** Lista de personas filtrada según lo tecleado en el autocomplete. */
+  /** Personas sugeridas según lo tecleado (se guarda solo el nombre). */
   readonly personasFiltradas$: Observable<PersonaCI[]> = combineLatest([
-    this.form.controls.personaContraparte.valueChanges.pipe(startWith('')),
+    this.form.controls.beneficiario.valueChanges.pipe(startWith('')),
     toObservable(this.personas),
-  ]).pipe(map(([valor, lista]) => this.filtrarPersonas(valor, lista)));
-
-  /** Sugerencias de concepto filtradas según lo tecleado; si no coincide con
-   *  ninguna, se guarda el texto libre igual que antes. */
-  readonly conceptoSugerido$: Observable<string[]> = combineLatest([
-    this.form.controls.concepto.valueChanges.pipe(startWith('')),
-    toObservable(this.sugerenciasConcepto),
   ]).pipe(
     map(([valor, lista]) => {
       const texto = (valor ?? '').trim().toLowerCase();
-      const filtradas = texto
-        ? lista.filter((s) => s.toLowerCase().includes(texto))
-        : lista;
-      return filtradas.slice(0, 50);
+      return (texto
+        ? lista.filter((p) => this.nombrePersona(p).toLowerCase().includes(texto) ||
+            (p.numeroDocumento ?? '').toLowerCase().includes(texto))
+        : lista
+      ).slice(0, 50);
     }),
   );
 
+  /** Kardex abiertos filtrados por lo tecleado (código, titular, descripción o tipo). */
+  readonly kardexFiltrados$: Observable<Kardex[]> = combineLatest([
+    this.form.controls.kardex.valueChanges.pipe(startWith('')),
+    toObservable(this.kardexAbiertos),
+  ]).pipe(map(([valor, lista]) => this.filtrarKardex(valor, lista)));
+
+  /** true cuando se eligió un kardex de la lista. */
+  readonly kardexElegido = toSignal(
+    this.form.controls.kardex.valueChanges.pipe(
+      startWith(this.form.controls.kardex.value),
+      map((v) => !!v && typeof v === 'object' && 'id' in v),
+    ),
+    { initialValue: false },
+  );
+
   ngOnInit(): void {
-    // Concepto siempre en mayúsculas.
-    this.f.concepto.valueChanges.subscribe((v) => {
-      if (typeof v !== 'string') return;
-      const up = v.toUpperCase();
-      if (up !== v) this.f.concepto.setValue(up, { emitEvent: false });
-    });
-    // Beneficiario externo (texto libre) siempre en mayúsculas.
-    this.f.textoContraparte.valueChanges.subscribe((v) => {
-      if (typeof v !== 'string') return;
-      const up = v.toUpperCase();
-      if (up !== v) this.f.textoContraparte.setValue(up, { emitEvent: false });
-    });
-    // Al cambiar el tipo de beneficiario, se limpia lo que ya no aplica.
-    this.f.contraparteTipo.valueChanges.subscribe(() => {
-      this.f.personaContraparte.setValue(null, { emitEvent: false });
-      this.f.idActorContraparte.setValue(null, { emitEvent: false });
-      this.f.idClienteContraparte.setValue(null, { emitEvent: false });
-      this.f.textoContraparte.setValue(null, { emitEvent: false });
+    // Siempre hay alguien que entrega o recibe la plata: obligatorio al
+    // registrar (al editar no, para no trabar movimientos viejos sin nombre).
+    if (!this.esEdicion) {
+      this.f.beneficiario.addValidators(Validators.required);
+      this.f.beneficiario.updateValueAndValidity({ emitEvent: false });
+    }
+    // Concepto y nombre siempre en mayúsculas.
+    for (const control of [this.f.concepto, this.f.beneficiario]) {
+      control.valueChanges.subscribe((v) => {
+        if (typeof v !== 'string') return;
+        const up = v.toUpperCase();
+        if (up !== v) control.setValue(up, { emitEvent: false });
+      });
+    }
+
+    // Kardex elegido sin nombre escrito: el nombre se completa con su titular.
+    this.f.kardex.valueChanges.subscribe((k) => {
+      if (k && typeof k === 'object' && !(this.f.beneficiario.value ?? '').trim()) {
+        this.f.beneficiario.setValue(this.titularKardex(k));
+      }
     });
 
-    this.personaService.getAllActoresMineros().subscribe({
-      next: (data) => this.actores.set(data ?? []),
-      error: () => this.actores.set([]),
-    });
-    this.parametricasService.getAllClientes().subscribe({
-      next: (data) => this.clientes.set(data ?? []),
-      error: () => this.clientes.set([]),
-    });
+    this.kardexService
+      .listar({ estado: 'ABIERTO', soloActivos: true, limit: 1000, orderBy: 'codigo', orderDirection: 'ASC' })
+      .pipe(catchError(() => of({ data: [] as Kardex[] })))
+      .subscribe((r) => {
+        this.kardexAbiertos.set((r.data ?? []).filter((k) => k.activo !== false));
+        this.habilitarCambioDeKardex();
+      });
 
     this.personaService
       .listarPersonas({ page: 1, limit: 1000, activo: true })
@@ -290,136 +345,104 @@ export class MovimientoFormDialogComponent implements OnInit {
         nroTransaccion: unirComprobante(m.nroTransaccion, m.facturaRecibo).comprobante,
         facturaRecibo: unirComprobante(m.nroTransaccion, m.facturaRecibo).facturaConservada,
         idPlanCuentas: m.idPlanCuentas ?? null,
+        beneficiario: m.nombresApellidos ?? (m.persona ? this.nombrePersona(m.persona) : null),
       });
-      this.precargarContraparte(m);
+      // Ya cargado en un kardex: se muestra cuál y no se cambia.
+      if (this.yaCargadoEnKardex) {
+        const destino = (m.kardexDestino ?? [])
+          .map((d) => `${d.codigo} ${d.titular}`.trim())
+          .join(', ');
+        this.f.kardex.setValue(destino, { emitEvent: false });
+        this.f.kardex.disable({ emitEvent: false });
+      }
     } else if (this.data.fechaSugerida) {
       this.form.controls.fecha.setValue(this.parseFecha(this.data.fechaSugerida));
     }
   }
 
+  /**
+   * Al editar uno ya cargado en un kardex (abierto): se muestra ese kardex y
+   * se deja corregir: elegir otro (otro titular, el principal o un
+   * sub-kardex) o dejarlo vacío para sacarlo del kardex. Si el kardex ya no
+   * está abierto, queda fijo.
+   */
+  private habilitarCambioDeKardex(): void {
+    const codigos = (this.data.movimiento?.kardexDestino ?? []).map((d) => d.codigo);
+    if (codigos.length !== 1) return;
+    const actual = this.kardexAbiertos().find((k) => k.codigo === codigos[0]);
+    if (!actual) return;
+    this.kardexOriginal = actual;
+    this.f.kardex.enable({ emitEvent: false });
+    this.f.kardex.setValue(actual, { emitEvent: false });
+  }
+
   // ---------- Autocomplete concepto ----------
 
-  /** Catálogo del plan de cuentas y, como sugerencias de concepto, los
-   *  conceptos de recibos ya procesados; el concepto sigue siendo texto libre. */
+  /** Catálogo del plan de cuentas. Los conceptos ya usados los sugiere
+   *  <app-concepto-autocomplete> (busca en todos los movimientos). */
   private cargarSugerenciasConcepto(): void {
-    combineLatest([
-      this.parametricasService.obtenerCuentasPlan(),
-      this.reciboService.listar({ estado: 'PROCESADO', limit: 500 }),
-    ]).subscribe({
-      next: ([destinos, recibos]) => {
-        this.cuentasPlan.set(destinos.filter((d) => d.activo !== false));
-        const set = new Set<string>();
-        for (const r of recibos.data ?? []) {
-          const concepto = r.concepto?.trim();
-          if (concepto) set.add(concepto);
-        }
-        this.sugerenciasConcepto.set([...set].sort((a, b) => a.localeCompare(b)));
-      },
-      error: () => this.sugerenciasConcepto.set([]),
+    this.parametricasService.obtenerCuentasPlan().subscribe({
+      next: (destinos) => this.cuentasPlan.set(destinos.filter((d) => d.activo !== false)),
+      error: () => this.cuentasPlan.set([]),
     });
   }
 
-  // ---------- Beneficiario (contraparte) ----------
+  // ---------- Nombre y kardex ----------
 
-  /** En edición: elige el tipo según lo que ya tiene el movimiento. */
-  private precargarContraparte(m: MovimientoBanco): void {
-    const opts = { emitEvent: false };
-    if (m.idActorProductivoMinero || m.actorProductivoMinero) {
-      this.f.contraparteTipo.setValue('ACTOR', opts);
-      this.f.idActorContraparte.setValue(
-        String(m.idActorProductivoMinero ?? m.actorProductivoMinero?.id),
-        opts,
-      );
-    } else if (m.idCliente || m.cliente) {
-      this.f.contraparteTipo.setValue('CLIENTE', opts);
-      this.f.idClienteContraparte.setValue(
-        String(m.idCliente ?? m.cliente?.id),
-        opts,
-      );
-    } else if (m.persona) {
-      this.f.contraparteTipo.setValue('PERSONA', opts);
-      this.f.personaContraparte.setValue(m.persona, opts);
-    } else if (m.nombresApellidos) {
-      this.f.contraparteTipo.setValue('TEXTO', opts);
-      this.f.textoContraparte.setValue(m.nombresApellidos, opts);
-    }
-  }
-
-  /** Arma la parte de beneficiario del request, o un mensaje de error. Es
-   *  opcional: sin nada elegido se guarda sin beneficiario. */
-  private resolverContraparte():
-    | Pick<
-        GuardarMovimientoBancoRequest,
-        'idPersona' | 'idActorProductivoMinero' | 'idCliente' | 'nombresApellidos'
-      >
-    | string {
-    const v = this.form.getRawValue();
-    switch (v.contraparteTipo) {
-      case 'ACTOR': {
-        const a = this.actores().find((x) => String(x.id) === String(v.idActorContraparte));
-        return v.idActorContraparte
-          ? { idActorProductivoMinero: String(v.idActorContraparte), nombresApellidos: a?.nombre?.toUpperCase() }
-          : {};
-      }
-      case 'CLIENTE': {
-        const c = this.clientes().find((x) => String(x.id) === String(v.idClienteContraparte));
-        return v.idClienteContraparte
-          ? { idCliente: String(v.idClienteContraparte), nombresApellidos: c?.nombre?.toUpperCase() }
-          : {};
-      }
-      case 'TEXTO': {
-        const texto = (v.textoContraparte ?? '').trim();
-        return texto ? { nombresApellidos: texto } : {};
-      }
-      default: {
-        const p = v.personaContraparte;
-        if (p && typeof p === 'object' && 'id' in p) {
-          return { idPersona: String(p.id), nombresApellidos: this.nombreCompleto(p) };
-        }
-        if (typeof p === 'string' && p.trim()) {
-          return 'Elige la persona de la lista, o usa "Otro (Externo)" para escribir el nombre';
-        }
-        return {};
-      }
-    }
-  }
-
-  // ---------- Autocomplete persona ----------
-
-  nombreCompleto(
-    p: PersonaCI | PersonaMovimientoRef,
-  ): string {
-    return `${p.nombres} ${p.apellidoPaterno} ${p.apellidoMaterno ?? ''}`
+  private nombrePersona(p: Pick<PersonaCI, 'nombres' | 'apellidoPaterno'> & { apellidoMaterno?: string | null }): string {
+    return `${p.nombres ?? ''} ${p.apellidoPaterno ?? ''} ${p.apellidoMaterno ?? ''}`
       .trim()
-      .replace(/\s+/g, ' ');
+      .replace(/\s+/g, ' ')
+      .toUpperCase();
   }
 
-  displayBeneficiario = (valor: Beneficiario): string => {
+  nombreDePersona(p: PersonaCI): string {
+    return this.nombrePersona(p);
+  }
+
+  /** Buscador único de kardex (el mismo de recibos y fondos). */
+  readonly opcionesBuscadorKardex = computed(() =>
+    opcionesDesdeKardex(this.kardexAbiertos(), (k) => this.titularKardex(k)),
+  );
+
+  /** Elegido en el buscador: queda como kardex del movimiento (el nombre se
+   *  completa solo si estaba vacío, ver valueChanges de kardex). */
+  alElegirKardexBuscador(o: OpcionBuscadorKardex<Kardex>): void {
+    if (this.f.kardex.enabled) this.f.kardex.setValue(o.dato);
+  }
+
+  titularKardex(k: Kardex): string {
+    return titularDeKardex(k);
+  }
+
+  /** Persona elegida de las sugerencias: si todavía no hay kardex, se
+   *  propone el suyo (o el de su actor si lo representa, ej. un Puma ->
+   *  TOQA KASA). El nombre no obliga al kardex: se puede cambiar o quitar. */
+  alElegirPersona(p: PersonaCI): void {
+    if (!this.f.kardex.enabled || this.kardexElegido()) return;
+    const k = kardexPorDefectoDePersona(p, this.kardexAbiertos());
+    if (k) this.f.kardex.setValue(k);
+  }
+
+  kardexInactivo(k: Kardex): boolean {
+    return k.actividad?.estado === 'INACTIVO';
+  }
+
+  displayKardex = (valor: Kardex | string | null): string => {
     if (!valor) return '';
     if (typeof valor === 'string') return valor;
-    const doc = (valor as PersonaCI).numeroDocumento;
-    return doc
-      ? `${this.nombreCompleto(valor)} — ${doc}`
-      : this.nombreCompleto(valor);
+    return `${valor.codigo} ${this.titularKardex(valor)}`.trim();
   };
 
-  private filtrarPersonas(
-    valor: Beneficiario,
-    lista: PersonaCI[],
-  ): PersonaCI[] {
-    const texto = (
-      typeof valor === 'string' ? valor : valor ? this.nombreCompleto(valor) : ''
-    )
-      .trim()
-      .toLowerCase();
-    if (!texto) return lista.slice(0, 50);
+  private filtrarKardex(valor: Kardex | string | null, lista: Kardex[]): Kardex[] {
+    const texto = typeof valor === 'string' ? valor : valor ? this.displayKardex(valor) : '';
     return lista
-      .filter(
-        (p) =>
-          this.nombreCompleto(p).toLowerCase().includes(texto) ||
-          (p.numeroDocumento ?? '').toLowerCase().includes(texto),
-      )
+      .filter((k) => coincideBusqueda(texto, k.codigo, this.titularKardex(k), descripcionBuscable(k), k.tipo))
       .slice(0, 50);
+  }
+
+  quitarKardex(): void {
+    this.f.kardex.setValue(null);
   }
 
   // ---------- Guardar ----------
@@ -431,15 +454,18 @@ export class MovimientoFormDialogComponent implements OnInit {
   guardar(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
-    const contraparte = this.resolverContraparte();
-    if (typeof contraparte === 'string') {
-      this.snackBar.open(contraparte, 'Cerrar', { duration: 4000 });
+    const v = this.form.getRawValue();
+    const k = this.f.kardex.enabled ? v.kardex : null;
+    if (typeof k === 'string' && k.trim()) {
+      this.snackBar.open('Elige el kardex de la lista, o déjalo vacío para no cargarlo a ningún kardex', 'Cerrar', {
+        duration: 4000,
+      });
       return;
     }
     this.guardando.set(true);
-    const v = this.form.getRawValue();
 
     const request: GuardarMovimientoBancoRequest = {
       ...(this.data.movimiento ? { id: this.data.movimiento.id } : {}),
@@ -462,9 +488,17 @@ export class MovimientoFormDialogComponent implements OnInit {
     const facturaRecibo = (v.facturaRecibo ?? '').trim();
     if (facturaRecibo || this.esEdicion) request.facturaRecibo = facturaRecibo;
 
-    // Sin vínculo mandado, el back deja persona/actor/cliente en null (en
-    // edición eso limpia el vínculo anterior).
-    Object.assign(request, contraparte);
+    const nombre = (v.beneficiario ?? '').trim() ||
+      (k && typeof k === 'object' ? this.titularKardex(k) : '');
+    if (nombre) request.nombresApellidos = nombre;
+    // Kardex elegido: el back toma su titular como contraparte. Ya cargado
+    // en un kardex (edición): no se manda y el back conserva el mismo.
+    if (k && typeof k === 'object' && 'id' in k) {
+      request.idKardex = String(k.id);
+    } else if (this.esEdicion && this.kardexOriginal && this.f.kardex.enabled) {
+      // Se dejó vacío el kardex que tenía: se saca del kardex.
+      request.quitarKardex = true;
+    }
 
     this.libretaService.guardarMovimiento(request).subscribe({
       next: (movimiento) => {

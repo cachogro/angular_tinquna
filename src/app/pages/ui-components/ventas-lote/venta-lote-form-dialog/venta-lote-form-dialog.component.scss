@@ -33,6 +33,50 @@
 .vf-resumen strong {
   font-size: 13px;
 }
+.vf-promedios {
+  margin: 4px 0 12px;
+  overflow-x: auto;
+}
+.vf-promedios table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.vf-promedios th {
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+  padding: 4px 6px;
+  border-bottom: 1px solid rgb(var(--tk-ink, 0 0 0) / 0.12);
+}
+.vf-promedios td {
+  padding: 2px 6px;
+  border-bottom: 1px solid rgb(var(--tk-ink, 0 0 0) / 0.06);
+}
+.vf-promedios tfoot td {
+  font-weight: 700;
+  border-bottom: none;
+  padding-top: 6px;
+}
+.vf-num {
+  text-align: right !important;
+  white-space: nowrap;
+}
+.vf-quitar {
+  width: 32px;
+  height: 32px;
+  padding: 4px;
+}
+.vf-resumen--ganancia strong {
+  font-size: 15px;
+}
+.vf-negativo {
+  color: var(--mat-sys-error);
+}
+.vf-positivo {
+  color: #2e7d32;
+}
 .vf-ley {
   margin-right: 8px;
   white-space: nowrap;
@@ -46,4 +90,26 @@
     grid-template-columns: 1fr;
     min-width: 0;
   }
+}
+.vf-desc { color: rgb(var(--tk-ink, 0 0 0) / 0.55); font-size: 11px; }
+
+.vf-lote-fila {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.vf-lote-sel {
+  flex: 1 1 auto;
+}
+.vf-armar {
+  margin-top: 8px;
+  flex: 0 0 auto;
+}
+.vf-nota-reserva {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  background: color-mix(in srgb, #ed6c02 10%, transparent);
 }

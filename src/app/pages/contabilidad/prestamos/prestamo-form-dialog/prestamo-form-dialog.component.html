@@ -42,7 +42,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Monto del préstamo (Bs)</mat-label>
-      <input matInput appMonto="2" formControlName="monto" [aDecimos]="pago.controls.enEfectivo.value" />
+      <input matInput appMonto="2" formControlName="monto" />
       @if (f.monto.hasError('required') && f.monto.touched) {
       <mat-error>Obligatorio</mat-error>
       } @else if (f.monto.hasError('pattern') && f.monto.touched) {
@@ -78,7 +78,7 @@
     </mat-form-field>
   </form>
 
-  <h3 class="pf-sub">Datos de pago (sale de caja o banco)</h3>
+  <h3 class="pf-sub">Datos del pago</h3>
   <app-datos-pago-fields [form]="pago" [esEgreso]="true" [pedirNumeroRecibo]="true" />
 </mat-dialog-content>
 

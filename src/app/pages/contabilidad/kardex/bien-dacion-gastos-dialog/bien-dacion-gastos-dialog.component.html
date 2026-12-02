@@ -61,7 +61,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto (Bs)</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="pago.controls.enEfectivo.value" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (form.controls.monto.hasError('required') && form.controls.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -76,14 +76,17 @@
       <mat-form-field appearance="outline" class="bg-form__full">
         <mat-label>Concepto del gasto</mat-label>
         <input matInput appMayusculas formControlName="concepto" maxlength="255"
-          placeholder="Ej: ARREGLO DE LLANTA, CAMBIO DE NOMBRE, PINTURA" />
+          placeholder="Ej: ARREGLO DE LLANTA, CAMBIO DE NOMBRE, PINTURA"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="form.controls.concepto" />
         @if (form.controls.concepto.hasError('required') && form.controls.concepto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
       </mat-form-field>
     </form>
 
-    <h3 class="bg-sub">Datos de pago (sale de caja o banco)</h3>
+    <h3 class="bg-sub">Datos del pago</h3>
     <app-datos-pago-fields [form]="pago" [esEgreso]="true" />
 
     <div class="bg-alta__acciones">
@@ -114,7 +117,7 @@
 
       <ng-container matColumnDef="concepto">
         <th mat-header-cell *matHeaderCellDef>Concepto</th>
-        <td mat-cell *matCellDef="let g">{{ g.concepto }}</td>
+        <td mat-cell *matCellDef="let g">{{ g.concepto }}@if (g.activo === false) {<div class="anulacion-info">{{ g | anulacion }}</div>}</td>
       </ng-container>
 
       <ng-container matColumnDef="destino">

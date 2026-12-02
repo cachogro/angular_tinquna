@@ -3,7 +3,16 @@
     <mat-icon>{{ data.icon ?? (data.tone === 'danger' ? 'warning_amber' : 'help_outline') }}</mat-icon>
   </div>
   <h2 mat-dialog-title>{{ data.title }}</h2>
-  <mat-dialog-content>{{ data.message }}</mat-dialog-content>
+  <mat-dialog-content>
+    {{ data.message }}
+    @if (data.input; as campo) {
+    <mat-form-field appearance="outline" class="confirm-dialog__campo">
+      <mat-label>{{ campo.label }}</mat-label>
+      <input matInput [ngModel]="valor()" (ngModelChange)="onInput($event)" [placeholder]="campo.placeholder ?? ''"
+        [attr.maxlength]="campo.maxLength ?? null" (keydown.enter)="confirmar()" cdkFocusInitial />
+    </mat-form-field>
+    }
+  </mat-dialog-content>
   <mat-dialog-actions align="end">
     <button mat-stroked-button [mat-dialog-close]="false">
       {{ data.cancelLabel ?? 'Cancelar' }}
@@ -11,8 +20,9 @@
     <button
       mat-flat-button
       [color]="data.tone === 'danger' ? 'warn' : 'primary'"
-      [mat-dialog-close]="true"
-      cdkFocusInitial
+      [disabled]="!puedeConfirmar"
+      (click)="confirmar()"
+      [attr.cdkFocusInitial]="data.input ? null : ''"
     >
       {{ data.confirmLabel ?? 'Confirmar' }}
     </button>

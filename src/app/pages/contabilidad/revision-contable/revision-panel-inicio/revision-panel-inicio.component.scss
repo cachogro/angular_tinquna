@@ -1,0 +1,158 @@
+:host {
+  display: block;
+}
+
+:host:empty {
+  display: none;
+}
+
+.rp {
+  margin-bottom: 0 !important;
+  padding: 18px 20px;
+  border-left: 5px solid var(--mat-sys-primary);
+
+  &--al-dia {
+    padding: 14px 20px;
+    border-left-color: var(--tk-verde, #2e7d32);
+  }
+}
+
+.rp-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+
+  h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+
+    mat-icon {
+      color: var(--mat-sys-primary);
+    }
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: rgb(var(--tk-ink, 0 0 0) / 0.65);
+  }
+}
+
+.rp-cabecera__texto {
+  flex: 1;
+  min-width: 220px;
+}
+
+.rp-falta {
+  color: var(--tk-ambar, #b26a00);
+  font-weight: 600;
+}
+
+.rp-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rp-item {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 4px;
+  border-radius: 10px;
+  border-left: 4px solid var(--mat-sys-primary);
+  background: rgb(var(--tk-ink, 0 0 0) / 0.03);
+
+  &:hover {
+    background: rgb(var(--tk-ink, 0 0 0) / 0.06);
+  }
+
+  &--sin {
+    border-left-color: var(--tk-ambar, #b26a00);
+  }
+}
+
+.rp-item__cuerpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rp-item__icono {
+  flex: none;
+  color: var(--mat-sys-primary);
+}
+
+.rp-item__texto {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+
+  b {
+    font-size: 14px;
+  }
+
+  small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+  }
+}
+
+.rp-item__meta {
+  color: rgb(var(--tk-ink, 0 0 0) / 0.55);
+}
+
+.rp-item__ok {
+  color: var(--tk-verde, #2e7d32);
+}
+
+.rp-mas {
+  margin-top: 6px;
+}
+
+.rp-ok {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  > mat-icon {
+    color: var(--tk-verde, #2e7d32);
+  }
+
+  div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  small {
+    color: rgb(var(--tk-ink, 0 0 0) / 0.6);
+  }
+}
+
+@media (max-width: 599px) {
+  .rp {
+    padding: 14px;
+  }
+
+  .rp-cabecera > a {
+    width: 100%;
+  }
+}

@@ -14,6 +14,10 @@ import { RouterModule } from '@angular/router';
 import { NgScrollbarModule } from 'ngx-scrollbar';
 import { MatDialog } from '@angular/material/dialog';
 import { RelojServidorComponent } from './reloj-servidor/reloj-servidor.component';
+import { FechaTrabajoComponent } from './fecha-trabajo/fecha-trabajo.component';
+import { NotificacionesAgendaComponent } from './notificaciones-agenda/notificaciones-agenda.component';
+import { BuscadorGlobalComponent } from './buscador-global/buscador-global.component';
+import { TipoCambioHeaderComponent } from './tipo-cambio-header/tipo-cambio-header.component';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import {
   confirmarCerrarSesion,
@@ -28,6 +32,10 @@ import {
     TablerIconsModule,
     MaterialModule,
     RelojServidorComponent,
+    FechaTrabajoComponent,
+    NotificacionesAgendaComponent,
+    BuscadorGlobalComponent,
+    TipoCambioHeaderComponent,
   ],
   templateUrl: './header.component.html',
   encapsulation: ViewEncapsulation.None,

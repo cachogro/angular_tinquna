@@ -167,3 +167,10 @@
   color: rgb(var(--tk-ink, 0 0 0) / 0.55);
   margin-right: 2px;
 }
+
+/* Kardex al que fue dirigido, debajo de la persona. */
+.rl-kardex-destino {
+  display: block;
+  font-weight: 600;
+  color: var(--mat-sys-primary, #1e88e5);
+}

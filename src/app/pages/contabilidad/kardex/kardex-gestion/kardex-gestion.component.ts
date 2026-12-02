@@ -3,6 +3,11 @@
 // página propia (/contabilidad/kardex/gestionar), igual que el formulario de
 // recepción de mineral: se entra desde la bandeja de Kardex o desde el botón
 // "Kardex" de actores/clientes/personal, y se sale con la flecha de volver.
+import { EntregaAlmacenDialogComponent, EntregaAlmacenDialogData } from '../entrega-almacen-dialog/entrega-almacen-dialog.component';
+import { AlmacenService } from '../../services/almacen.service';
+import { EntregaAlmacenResponse, ResumenAlmacen } from '../../models/almacen.models';
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule, Location } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -65,9 +70,14 @@ import {
   KardexInteresDialogData,
 } from '../kardex-interes-dialog/kardex-interes-dialog.component';
 import {
+  CondonacionDeudaDialogComponent,
+  CondonacionDeudaDialogData,
+} from '../condonacion-deuda-dialog/condonacion-deuda-dialog.component';
+import {
   MovimientoKardexFormDialogComponent,
   MovimientoKardexFormDialogData,
 } from '../movimiento-kardex-form-dialog/movimiento-kardex-form-dialog.component';
+import { CambiarKardexLineaDialogComponent } from '../cambiar-kardex-linea-dialog/cambiar-kardex-linea-dialog.component';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import {
@@ -80,8 +90,20 @@ import {
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
+
+/** Conceptos habituales por tipo de kardex, para no abrir con nombres
+ *  genéricos ("APERTURA DE KARDEX"). Se puede escribir otro. */
+const CONCEPTOS_KARDEX: Record<string, string[]> = {
+  ACTOR: ['ANTICIPO A CTA SACOS DE MINERAL', 'ANTICIPO A CTA CONCENTRADO', 'ANTICIPO A CTA CARGAS DE MINERAL', 'ANTICIPO A CTA CARGA DE COMPLEJO', 'ANTICIPO A CTA INGENIO', 'ANTICIPO A CTA PERSONAL', 'PRESTAMO PARA VOLQUETA', 'ANTICIPO A CTA COMPRESORA', 'DEUDA ANTERIOR'],
+  ASOCIADO: ['ANTICIPO A CTA SACOS DE MINERAL', 'ANTICIPO A CTA CONCENTRADO', 'ANTICIPO A CTA CARGAS DE MINERAL', 'ANTICIPO A CTA CARGA DE COMPLEJO', 'ANTICIPO A CTA PERSONAL', 'PRESTAMO DE DINERO', 'ANTICIPO A CTA COMPRA DE MAQUINARIA', 'DEUDA ANTERIOR'],
+  PERSONAL: ['ANTICIPO A CTA SUELDO Y SALARIO', 'ANTICIPO A CTA PERSONAL', 'PRESTAMO PERSONAL'],
+  CLIENTE: ['VENTA DE LOTES DE CONCENTRADO - CUENTA CORRIENTE DEL CLIENTE', 'VENTAS INTERNAS - ANTICIPOS RECIBIDOS POR SACOS DE MINERAL'],
+  LABORATORIO: ['SERVICIO DE ANALISIS QUIMICO', 'TOMA DE MUESTRA Y SUPERVISION'],
+  INVERSION: ['CONSTRUCCION', 'COMPRA DE VEHICULO', 'COMPRA DE MAQUINARIA', 'COMPRA DE TERRENO', 'INSTALACION ELECTRICA', 'INSTALACION DE AGUA', 'GASTOS DE ORGANIZACION'],
+};
 export interface KardexGestionData {
   tipo: TipoKardex;
   idActorProductivoMinero?: string;
@@ -120,6 +142,7 @@ export function irAGestionKardex(router: Router, d: KardexGestionData): void {
   selector: 'app-kardex-gestion',
   standalone: true,
   imports: [
+    AnulacionPipe,
     MontoInputDirective,
     FechaInputDirective,
     MayusculasDirective,
@@ -137,6 +160,7 @@ export function irAGestionKardex(router: Router, d: KardexGestionData): void {
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatDatepickerModule,
+    MatAutocompleteModule,
   ],
   templateUrl: './kardex-gestion.component.html',
   styleUrl: './kardex-gestion.component.scss',
@@ -171,6 +195,7 @@ export class KardexGestionComponent implements OnInit {
   private readonly reciboService = inject(ReciboService);
   private readonly valorizacionService = inject(ValorizacionMineralService);
   private readonly dialog = inject(MatDialog);
+  private readonly almacenService = inject(AlmacenService);
 
   /** Migración: botón para corregir el plan de cuentas de una línea. */
   readonly editarPlanCuentas = APP_CONFIG.migracion.editarPlanCuentasMovimiento;
@@ -215,18 +240,91 @@ export class KardexGestionComponent implements OnInit {
 
   private cargarResumenInversion(): void {
     const alguno = this.todos()[0];
-    if (!this.esInversion || !alguno) {
+    // Inversión siempre; cualquier otro titular solo si tiene sub-kardex.
+    const conSubKardex = this.todos().some((k) => !!k.subKardex);
+    if (!alguno || (!this.esInversion && !conSubKardex)) {
       this.resumenInversion.set(null);
       return;
     }
     this.kardexService.resumenInversion(alguno.id).subscribe({
-      next: (r) => this.resumenInversion.set(r),
+      next: (r) => {
+        this.resumenInversion.set(r);
+        // Los sub-kardex van plegados; desde un sub-kardex se abren para
+        // que se vea su fila.
+        this.resumenDesplegado.set(this.subActual() != null);
+        this.cargarResumenAlmacen();
+      },
       error: () => this.resumenInversion.set(null),
     });
   }
 
+  // ------------------------------------------------------------ almacén (sql 236)
+  /** El kardex es el del almacén (inversión tipo ALMACEN): muestra compras,
+   *  entregas, costo y ganancia. */
+  readonly esAlmacen = computed(() => this.resumenInversion()?.inversion?.tipo === 'ALMACEN');
+  readonly resumenAlmacen = signal<ResumenAlmacen | null>(null);
+  /** A los deudores (actor, asociado, personal) se les puede entregar algo del almacén. */
+  readonly puedeRecibirDeAlmacen = ['ACTOR', 'ASOCIADO', 'PERSONAL'].includes(this.data.tipo);
+
+  private cargarResumenAlmacen(): void {
+    const ka = this.kardexAbierto();
+    if (!this.esAlmacen() || !ka) {
+      this.resumenAlmacen.set(null);
+      return;
+    }
+    this.almacenService.resumen(ka.id).subscribe({
+      next: (r) => this.resumenAlmacen.set(r),
+      error: () => this.resumenAlmacen.set(null),
+    });
+  }
+
+  /** Entrega algo del almacén a este deudor (DEBE aquí, HABER en el almacén). */
+  entregaDeAlmacen(): void {
+    const ka = this.kardexAbierto();
+    if (!ka) return;
+    const data: EntregaAlmacenDialogData = { kardex: ka };
+    this.dialog
+      .open(EntregaAlmacenDialogComponent, { data, width: '620px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .subscribe((r?: EntregaAlmacenResponse) => {
+        if (!r) return;
+        this.snackBar.open(
+          `Entrega registrada: Bs ${r.monto.toFixed(2)} en ${r.deudor.codigo} y en el almacén ${r.almacen.codigo} (ganancia Bs ${r.ganancia.toFixed(2)}).`,
+          'Cerrar',
+          { duration: 6000 },
+        );
+        this.cargar();
+      });
+  }
+
+  /** Línea del almacén con costo: "Costo Bs 5.000,00 · ganancia Bs 3.000,00". */
+  costoAlmacenTexto(m: MovimientoKardex): string {
+    const costo = Number(m.costoAlmacen ?? 0);
+    const ganancia = Number(m.haber ?? 0) - costo;
+    const fmt = (n: number) => n.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return `Costo Bs ${fmt(costo)} · ganancia Bs ${fmt(ganancia)}`;
+  }
+
+  /** Resumen: los sub-kardex se muestran recién al tocar el principal. */
+  readonly resumenDesplegado = signal(false);
+
+  cantidadSubsResumen(ri: ResumenInversion): number {
+    return ri.kardex.filter((f) => !f.principal).length;
+  }
+
+  /** Clic en una fila del resumen: el principal despliega / pliega sus
+   *  sub-kardex; un sub-kardex se abre. */
+  clicFilaResumen(fila: FilaResumenInversion, ri: ResumenInversion): void {
+    if (fila.principal && this.cantidadSubsResumen(ri) > 0) {
+      this.resumenDesplegado.update((v) => !v);
+      return;
+    }
+    this.irAKardexDelResumen(fila);
+  }
+
   /** Clic en una fila del resumen: abre ese kardex (principal o sub-kardex). */
-  irAKardexDelResumen(fila: FilaResumenInversion): void {
+  irAKardexDelResumen(fila: FilaResumenInversion, ev?: Event): void {
+    ev?.stopPropagation();
     const actual = this.subActual();
     if ((fila.subKardex ?? null) === actual) return;
     this.irASubKardex(fila.subKardex ?? undefined);
@@ -289,7 +387,7 @@ export class KardexGestionComponent implements OnInit {
   movPageSize = 10;
 
   readonly columnasMovimientos = [
-    'idRegistro', 'numeroLinea',
+    'idRegistro',
     'fecha',
     'nroComprobante',
     'detalle',
@@ -333,7 +431,6 @@ export class KardexGestionComponent implements OnInit {
 
   readonly columnas = [
     'idKardex', 'codigo',
-    'numero',
     'gestion',
     'descripcion',
     'estado',
@@ -389,11 +486,17 @@ export class KardexGestionComponent implements OnInit {
     return regs.length === 1 && regs[0].numero === 1;
   });
 
+  /** Conceptos sugeridos para el tipo de este kardex, filtrados por lo escrito. */
+  conceptosSugeridos(): string[] {
+    const texto = (this.form?.controls.descripcion.value ?? '').toUpperCase().trim();
+    return (CONCEPTOS_KARDEX[this.data.tipo] ?? []).filter((c) => !texto || c.includes(texto));
+  }
+
   readonly form = new FormGroup({
     descripcion: new FormControl('', [Validators.maxLength(150)]),
     /** Fecha de apertura (día/mes/año): hoy, o una pasada al cargar un
      *  kardex histórico. Su año es la gestión del kardex. */
-    fechaApertura: new FormControl<Date | null>(ahoraServidor(), [
+    fechaApertura: new FormControl<Date | null>(fechaPropuesta(), [
       Validators.required,
     ]),
     /** DEBE: el titular nos debe (saldo positivo). HABER: la empresa le
@@ -431,7 +534,7 @@ export class KardexGestionComponent implements OnInit {
       this.movPageIndex = 0;
       this.form.reset({
         descripcion: '',
-        fechaApertura: ahoraServidor(),
+        fechaApertura: fechaPropuesta(),
         sentidoSaldo: 'DEBE',
         saldoInicial: null,
       });
@@ -683,6 +786,22 @@ export class KardexGestionComponent implements OnInit {
       .subscribe((huboCambios) => {
         // Vender un bien postea un HABER en el kardex: recargar saldo y
         // movimientos, no solo el resumen de bienes (cargar() incluye ambos).
+        if (huboCambios) this.cargar();
+      });
+  }
+
+  /** Condonar deuda por acuerdo (representante legal) y ver su historial. */
+  abrirCondonacion(k: Kardex): void {
+    const data: CondonacionDeudaDialogData = {
+      idKardex: k.id,
+      codigoKardex: k.codigo,
+      nombreDestinatario: this.data.nombreDestinatario,
+      saldoActual: Number(k.saldoActual),
+    };
+    this.dialog
+      .open(CondonacionDeudaDialogComponent, { data, width: '900px', maxWidth: '95vw', autoFocus: false })
+      .afterClosed()
+      .subscribe((huboCambios) => {
         if (huboCambios) this.cargar();
       });
   }
@@ -948,7 +1067,7 @@ export class KardexGestionComponent implements OnInit {
     this.dialog
       .open(MovimientoKardexFormDialogComponent, {
         data,
-        width: '760px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -975,13 +1094,28 @@ export class KardexGestionComponent implements OnInit {
     this.dialog
       .open(MovimientoKardexFormDialogComponent, {
         data,
-        width: '760px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
       .afterClosed()
       .subscribe((r) => {
         if (r) this.cargar();
+      });
+  }
+
+  /** Línea cargada al kardex equivocado: se pasa a otro (o se saca del kardex). */
+  cambiarKardexLinea(m: MovimientoKardex): void {
+    this.dialog
+      .open(CambiarKardexLineaDialogComponent, {
+        data: { linea: m, codigoActual: this.kardexAbierto()?.codigo ?? 'este kardex' },
+        width: '640px',
+        maxWidth: '95vw',
+        autoFocus: false,
+      })
+      .afterClosed()
+      .subscribe((ok) => {
+        if (ok) this.cargar();
       });
   }
 

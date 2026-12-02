@@ -1,0 +1,61 @@
+<h2 mat-dialog-title>Tipo de cambio oficial (BCB)</h2>
+
+<mat-dialog-content>
+  <p class="elegir-tc__nota">
+    Elige con qué tipo de cambio se valoriza. Por defecto se usa el que regía la fecha de recepción@if (data.fechaRecepcion) { (<strong>{{ fechaRecepcionTexto() }}</strong>)}.
+    Solo se copia el valor al campo; también puedes escribirlo a mano.
+  </p>
+
+  @if (cargando()) {
+  <div class="elegir-tc__cargando">
+    <mat-spinner diameter="28"></mat-spinner>
+    <span>Cargando tipos de cambio...</span>
+  </div>
+  } @else if (error()) {
+  <p class="elegir-tc__vacio">No se pudieron cargar los tipos de cambio.</p>
+  } @else if (lista().length === 0) {
+  <p class="elegir-tc__vacio">No hay tipos de cambio registrados (Paramétricas &gt; Contabilidad).</p>
+  } @else {
+  <div class="elegir-tc__tabla-wrap">
+    <table class="elegir-tc__tabla">
+      <thead>
+        <tr>
+          <th class="elegir-tc__num">Bs por USD</th>
+          <th>Vigencia</th>
+          <th></th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of lista(); track t.id) {
+        <tr [class.elegir-tc__fila--en-uso]="deLaRecepcion(t)">
+          <td class="elegir-tc__num"><strong>{{ valor(t.valorBolivianos) }}</strong></td>
+          <td>{{ vigencia(t) }}</td>
+          <td>
+            @if (deLaRecepcion(t)) {
+            <span class="elegir-tc__estado elegir-tc__estado--recepcion"
+              matTooltip="El que regía la fecha de recepción (el que se usa por defecto)">De la recepción</span>
+            }
+            @if (esActual(t)) {
+            <span class="elegir-tc__estado elegir-tc__estado--vigente"
+              matTooltip="El último registrado">Actual</span>
+            }
+          </td>
+          <td class="elegir-tc__accion">
+            @if (enUso(t)) {
+            <span class="elegir-tc__en-uso"><mat-icon inline>check_circle</mat-icon> En uso</span>
+            } @else {
+            <button mat-stroked-button color="primary" type="button" (click)="elegir(t)">Usar este</button>
+            }
+          </td>
+        </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button mat-flat-button color="primary" (click)="cerrar()">Cerrar</button>
+</mat-dialog-actions>

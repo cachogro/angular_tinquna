@@ -52,15 +52,15 @@
     @if (pideNumeroRecibo) {
     <!-- Migración: el N° del talonario físico manda -->
     <div class="mk-form__row3">
-      <mat-form-field appearance="outline">
+      <!-- <mat-form-field appearance="outline">
         <mat-label>N° de recibo (talonario) — R</mat-label>
-        <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
+        <input matInput appEntero formControlName="numeroRecibo" />
         @if (f.numeroRecibo.invalid) {
         <mat-error>Número entero mayor a 0</mat-error>
         } @else {
         <mat-hint>Vacío = lo asigna el sistema</mat-hint>
         }
-      </mat-form-field>
+      </mat-form-field> -->
     </div>
     }
 
@@ -102,7 +102,7 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Monto ({{ simbolo }})</mat-label>
-        <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo" />
+        <input matInput appMonto="2" formControlName="monto" />
         @if (f.monto.hasError('required') && f.monto.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -148,7 +148,10 @@
     <mat-form-field appearance="outline" class="mk-form__full">
       <mat-label>Detalle</mat-label>
       <input matInput appMayusculas formControlName="detalle" maxlength="255"
-        placeholder="Ej: ANTICIPO A CTA COMPRESORA" />
+        placeholder="Ej: ANTICIPO A CTA COMPRESORA"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="f.detalle" />
       @if (f.detalle.hasError('required') && f.detalle.touched) {
       <mat-error>Obligatorio</mat-error>
       }
@@ -165,11 +168,10 @@
 
       @if (muestraAutorizo) {
       <mat-form-field appearance="outline">
-        <mat-label>Autorizó (aprobado por)</mat-label>
+        <mat-label>Autorizó</mat-label>
         <mat-select formControlName="idPersonaAutorizo">
-          <mat-option [value]="null">— Sin especificar —</mat-option>
           @for (p of personasAutorizadas(); track p.id) {
-          <mat-option [value]="'' + p.id">{{ nombreCompleto(p) }} — {{ p.numeroDocumento }}</mat-option>
+          <mat-option [value]="'' + p.id">{{ nombreCompleto(p) }}</mat-option>
           } @empty {
           <mat-option disabled>Sin personas autorizadas</mat-option>
           }
@@ -184,7 +186,7 @@
     <!-- Un solo campo: comprobante, transacción, factura o recibo (ver unirComprobante). -->
     <mat-form-field appearance="outline" class="mk-form__full">
       <mat-label>{{ chequeRecibido ? 'N° de cheque' : esLiquidacionCliente ? 'N° de liquidación o factura' : 'N° de comprobante, transacción, factura o recibo' }}{{ requiereComprobante ? '' : ' (opcional)' }}</mat-label>
-      <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" class="nro-cpte"
+      <input matInput appMayusculas formControlName="nroComprobante" maxlength="100" class="nro-cpte"
         placeholder="Ej: N° transferencia / QR, FACT:19877, REC:C-406" />
       @if (f.nroComprobante.hasError('required') && f.nroComprobante.touched) {
       <mat-error>Obligatorio con forma de pago bancaria</mat-error>
@@ -213,7 +215,7 @@
       }
 
       <mat-form-field appearance="outline">
-        <mat-label>Plan de cuentas{{ esReconocimiento ? '' : ' (opcional)' }}</mat-label>
+        <mat-label>Plan de cuentas (opcional)</mat-label>
         <input matInput formControlName="planCuentas" [matAutocomplete]="autoDg"
           #dgTrigger="matAutocompleteTrigger" (focus)="dgTrigger.openPanel()"
           placeholder="Código, nombre o grupo" />
@@ -272,7 +274,7 @@
     }
 
     <mat-form-field appearance="outline" class="mk-form__full">
-      <mat-label>Cobrador (opcional)</mat-label>
+      <mat-label>{{ f.tipo.value === 'HABER' ? 'Recibí fondos de' : 'Entregué fondos a' }} (opcional)</mat-label>
       <input matInput formControlName="cobrador" [matAutocomplete]="autoCobrador"
         #cobradorTrigger="matAutocompleteTrigger" (focus)="cobradorTrigger.openPanel()"
         placeholder="Persona que cobró / entregó" />
@@ -292,7 +294,7 @@
         <mat-option disabled>Sin coincidencias: se guarda lo que escribas</mat-option>
         }
       </mat-autocomplete>
-      <mat-hint>Por defecto, el titular del kardex; puedes elegir a otra persona registrada o escribir el nombre</mat-hint>
+      <mat-hint>Quien físicamente entregó o recibió la plata. Por defecto el titular del kardex; puedes elegir a otra persona o escribir el nombre</mat-hint>
     </mat-form-field>
   </form>
   }

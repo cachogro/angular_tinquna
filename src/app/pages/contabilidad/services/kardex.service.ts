@@ -46,6 +46,8 @@ export class KardexService {
     if (filtros.orderBy) params = params.set('orderBy', filtros.orderBy);
     if (filtros.orderDirection)
       params = params.set('orderDirection', filtros.orderDirection);
+    if (filtros.agruparSubKardex) params = params.set('agruparSubKardex', 'true');
+    if (filtros.soloActivos) params = params.set('soloActivos', 'true');
     return this.http.get<KardexPaginado>(this.baseUrl, { params });
   }
 
@@ -101,6 +103,11 @@ export class KardexService {
 
   /** Reactiva un kardex INACTIVO (solo ADMINISTRADOR / OPERADOR); reinicia
    *  el conteo de días de inactividad desde hoy. */
+  /** Inactiva a mano un kardex abierto (hasta reactivarlo); el saldo no cambia. */
+  inactivar(id: string, motivo?: string): Observable<Kardex> {
+    return this.http.patch<Kardex>(`${this.baseUrl}/${id}/inactivar`, motivo ? { motivo } : {});
+  }
+
   reactivar(id: string): Observable<Kardex> {
     return this.http.patch<Kardex>(`${this.baseUrl}/${id}/reactivar`, {});
   }
@@ -134,6 +141,21 @@ export class KardexService {
     let params = new HttpParams().set('formato', formato);
     if (filtro.tipo) params = params.set('tipo', filtro.tipo);
     return this.http.get(`${this.baseUrl}/reporte/deudas-totales/excel`, {
+      params,
+      responseType: 'blob',
+    });
+  }
+
+  /** Excel (o PDF) con el saldo de TODOS los kardex abiertos (nos debe /
+   *  le debemos / saldado), agrupados: principal, sub-kardex, asociados y
+   *  quienes entregan a nombre del actor. Sin `tipo` salen todos. */
+  descargarSaldosKardex(
+    filtro: FiltroResumenDeudas,
+    formato: FormatoReporte = 'EXCEL',
+  ): Observable<Blob> {
+    let params = new HttpParams().set('formato', formato);
+    if (filtro.tipo) params = params.set('tipo', filtro.tipo);
+    return this.http.get(`${this.baseUrl}/reporte/saldos/excel`, {
       params,
       responseType: 'blob',
     });

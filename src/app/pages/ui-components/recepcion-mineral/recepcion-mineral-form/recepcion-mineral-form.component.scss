@@ -256,3 +256,53 @@
 .btn-spinner ::ng-deep circle {
   stroke: currentColor;
 }
+/* Aviso: el externo escrito se parece a alguien ya registrado. */
+.rm-parecidos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  background: color-mix(in srgb, #f59e0b 14%, transparent);
+  border: 1px solid color-mix(in srgb, #f59e0b 40%, transparent);
+}
+
+// Código de la recepción en edición (ej. ICC-2285), junto al título.
+.codigo-operacion {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 2px 12px;
+  border-radius: 14px;
+  background: var(--mat-sys-primary-container, #e3f2fd);
+  color: var(--mat-sys-on-primary-container, #0d47a1);
+  font-weight: 600;
+  font-size: 0.9em;
+  letter-spacing: 0.5px;
+  vertical-align: middle;
+}
+
+/* Fecha (calendario del sistema) + hora de la recepción. */
+.fecha-hora-grupo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+
+  .fecha-hora-field {
+    flex: 1 1 170px;
+  }
+}
+
+.fecha-hora-field__hora {
+  flex: 0 0 120px;
+}
+
+.fecha-hora-grupo__error {
+  flex-basis: 100%;
+  margin-top: -16px;
+  padding-left: 16px;
+  font-size: 12px;
+  color: var(--mat-sys-error);
+}

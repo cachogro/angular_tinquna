@@ -34,6 +34,9 @@ import {
 import { PlanillaService } from '../../../contabilidad/services/planilla.service';
 import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { fechaBoliviaAInputDate, fechaInputAIso } from 'src/app/shared/utils/fecha-bolivia.util';
 
 interface DiaEditable {
   diaSemana: number;
@@ -69,6 +72,8 @@ const AYUDA_PARAMETROS: Record<string, string> = {
   selector: 'app-planilla-config-dialog',
   standalone: true,
   imports: [
+    FechaInputDirective,
+    MatDatepickerModule,
     EnteroInputDirective,
     MontoInputDirective,
     CommonModule,
@@ -532,8 +537,8 @@ export class PlanillaConfigDialogComponent implements OnInit {
       descripcion: '',
       temporada: false,
       idHorarioReemplaza: null as number | null,
-      vigenciaDesde: '',
-      vigenciaHasta: '',
+      vigenciaDesde: null as Date | null,
+      vigenciaHasta: null as Date | null,
       observaciones: '',
       // Lunes a viernes discontinuo; sábado medio día (continuo); domingo libre.
       dias: [1, 2, 3, 4, 5, 6, 7].map(
@@ -561,8 +566,8 @@ export class PlanillaConfigDialogComponent implements OnInit {
       descripcion: h.descripcion,
       temporada: !!h.idHorarioReemplaza,
       idHorarioReemplaza: h.idHorarioReemplaza ?? null,
-      vigenciaDesde: (h.vigenciaDesde ?? '').slice(0, 10),
-      vigenciaHasta: (h.vigenciaHasta ?? '').slice(0, 10),
+      vigenciaDesde: fechaBoliviaAInputDate(h.vigenciaDesde),
+      vigenciaHasta: fechaBoliviaAInputDate(h.vigenciaHasta),
       observaciones: h.observaciones ?? '',
       dias: base.dias.map((d) => {
         const x = h.dias.find((y) => y.diaSemana === d.diaSemana);
@@ -622,8 +627,8 @@ export class PlanillaConfigDialogComponent implements OnInit {
         id: this.horarioEditando?.id,
         descripcion: h.descripcion.trim(),
         idHorarioReemplaza: h.temporada ? h.idHorarioReemplaza : null,
-        vigenciaDesde: h.temporada ? h.vigenciaDesde || null : null,
-        vigenciaHasta: h.temporada ? h.vigenciaHasta || null : null,
+        vigenciaDesde: h.temporada ? fechaInputAIso(h.vigenciaDesde) || null : null,
+        vigenciaHasta: h.temporada ? fechaInputAIso(h.vigenciaHasta) || null : null,
         observaciones: h.observaciones.trim() || undefined,
         dias: dias.map((d) => ({
           diaSemana: d.diaSemana,

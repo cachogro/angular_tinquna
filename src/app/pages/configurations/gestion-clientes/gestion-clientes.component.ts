@@ -45,10 +45,15 @@ interface OpcionOrden {
 const ID_ACTOR_EMPRESA = '1';
 
 import { nombrePersona } from 'src/app/pages/contabilidad/components/personal-interno.util';
+import { KardexCodigosComponent } from '../../contabilidad/components/kardex-codigos/kardex-codigos.component';
+import { kardexAbiertosPorTitular } from '../../contabilidad/components/kardex-codigos/kardex-por-titular.util';
+import { Kardex } from '../../contabilidad/models/kardex.models';
+import { KardexService } from '../../contabilidad/services/kardex.service';
 
 @Component({
   selector: 'app-gestion-clientes',
   imports: [
+    KardexCodigosComponent,
     MatFormFieldModule,
     MatSelectModule,
     ReactiveFormsModule,
@@ -77,6 +82,7 @@ export class GestionClientesComponent implements OnInit {
 
   readonly displayedColumns = [
     'idRegistro', 'persona',
+    'kardex',
     'documento',
     'tipos',
     'estado',
@@ -114,7 +120,32 @@ export class GestionClientesComponent implements OnInit {
     return this.personasTodas().slice(inicio, inicio + this.pageSize());
   });
 
+  private readonly kardexService = inject(KardexService);
+  /** Kardex abiertos de cada titular: principal y sub-kardex (columna Kardex). */
+  readonly kardexPorTitular = signal(new Map<string, Kardex[]>());
+
+  /** Kardex del actor, para quien entrega a nombre de su actor (kardexEnActor). */
+  readonly kardexPorActor = signal(new Map<string, Kardex[]>());
+
+  kardexDe(persona: PersonaCI): Kardex[] {
+    const actor = persona.actorProductivoMinero;
+    if (persona.kardexEnActor && actor) {
+      return this.kardexPorActor().get(String(actor.id)) ?? [];
+    }
+    return this.kardexPorTitular().get(String(persona.id)) ?? [];
+  }
+
+  private cargarKardexTitulares(): void {
+    kardexAbiertosPorTitular(this.kardexService, 'ASOCIADO', 'idPersona').subscribe((mapa) =>
+      this.kardexPorTitular.set(mapa),
+    );
+    kardexAbiertosPorTitular(this.kardexService, 'ACTOR', 'idActorProductivoMinero').subscribe((mapa) =>
+      this.kardexPorActor.set(mapa),
+    );
+  }
+
   ngOnInit(): void {
+    this.cargarKardexTitulares();
     this.personaService.getAllPersonaTipo().subscribe({
       next: (tipos) => this.tiposPersona.set(tipos),
       error: () => this.tiposPersona.set([]),
@@ -234,7 +265,7 @@ export class GestionClientesComponent implements OnInit {
       });
   }
 
-  abrirKardex(persona: PersonaCI): void {
+  abrirKardex(persona: PersonaCI, kardex?: Kardex): void {
     // Esta bandeja ("Compras (Internos)") excluye al personal de TINKURIKUNA
     // (ver GestionClientesComponent.cargarPersonas): todo lo que se lista
     // acá es, por definición, tipo ASOCIADO en el kardex. Quien entrega a
@@ -245,6 +276,7 @@ export class GestionClientesComponent implements OnInit {
         tipo: 'ACTOR',
         idActorProductivoMinero: String(actor.id),
         nombreDestinatario: actor.nombre,
+        subKardex: kardex?.subKardex ?? undefined,
       });
       return;
     }
@@ -252,6 +284,7 @@ export class GestionClientesComponent implements OnInit {
       tipo: 'ASOCIADO',
       idPersona: persona.id,
       nombreDestinatario: this.nombreCompleto(persona),
+      subKardex: kardex?.subKardex ?? undefined,
     };
     irAGestionKardex(this.router, data);
   }

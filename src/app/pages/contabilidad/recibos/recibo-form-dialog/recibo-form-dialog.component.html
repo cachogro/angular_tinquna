@@ -46,9 +46,9 @@
     @if (pideNumeroRecibo) {
     <!-- Migración: el N° del talonario físico manda -->
     <div class="rf-form__row3">
-      <mat-form-field appearance="outline">
+      <!-- <mat-form-field appearance="outline">
         <mat-label>N° de recibo (talonario) — {{ esIngreso ? 'R' : 'C' }}</mat-label>
-        <input matInput type="number" min="1" step="1" formControlName="numeroRecibo" />
+        <input matInput appEntero formControlName="numeroRecibo" />
         @if (f.numeroRecibo.invalid) {
         <mat-error>Número entero mayor a 0</mat-error>
         } @else if (esCorregir) {
@@ -56,9 +56,11 @@
         } @else {
         <mat-hint>Vacío = lo asigna el sistema</mat-hint>
         }
-      </mat-form-field>
+      </mat-form-field> -->
     </div>
     }
+
+    <app-advertencias-registro [datos]="datosAdvertencias()" (usarNumero)="usarNumeroRecibo($event)" />
 
     <div class="rf-form__row3">
       <mat-form-field appearance="outline">
@@ -85,7 +87,7 @@
 
       <mat-form-field appearance="outline" class="rf-monto-total">
         <mat-label>Monto total ({{ simbolo }})</mat-label>
-        <input matInput appMonto="2" formControlName="montoTotal" [aDecimos]="redondeaEfectivo" />
+        <input matInput appMonto="2" formControlName="montoTotal" />
         @if (f.montoTotal.hasError('required') && f.montoTotal.touched) {
         <mat-error>Obligatorio</mat-error>
         } @else if (f.montoTotal.hasError('pattern') && f.montoTotal.touched) {
@@ -133,7 +135,10 @@
 
     <mat-form-field appearance="outline" class="rf-form__full">
       <mat-label>Concepto</mat-label>
-      <input matInput appMayusculas formControlName="concepto" maxlength="255" placeholder="Ej: A CUENTA PAGO DE DEUDA" />
+      <input matInput appMayusculas formControlName="concepto" maxlength="255" placeholder="Ej: A CUENTA PAGO DE DEUDA"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" #trgConcepto="matAutocompleteTrigger"
+        (focus)="trgConcepto.openPanel()" />
+      <app-concepto-autocomplete #sugConcepto [control]="f.concepto" />
       @if (f.concepto.hasError('required') && f.concepto.touched) {
       <mat-error>Obligatorio</mat-error>
       }
@@ -143,7 +148,7 @@
       <mat-label>Autorizó</mat-label>
       <mat-select formControlName="idPersonaAutorizo">
         @for (p of personasAutorizadas(); track p.id) {
-        <mat-option [value]="p.id">{{ nombreCompleto(p) }} — {{ p.numeroDocumento }}</mat-option>
+        <mat-option [value]="p.id">{{ nombreCompleto(p) }}</mat-option>
         } @empty {
         <mat-option disabled>Sin personas autorizadas</mat-option>
         }
@@ -153,74 +158,75 @@
       }
     </mat-form-field>
 
+    <!-- Quien físicamente recibió / entregó la plata (texto libre). Es lo que
+         sale impreso y va en caja/banco; el kardex se elige aparte, abajo. -->
+    <mat-form-field appearance="outline" class="rf-form__full">
+      <mat-label>{{ labelNombreFisico }}</mat-label>
+      <input matInput appMayusculas formControlName="nombreFisico" maxlength="255"
+        placeholder="Ej: MARTHA MARCA RAMOS" [matAutocomplete]="autoNombreFisico"
+        #nombreFisicoTrigger="matAutocompleteTrigger" (focus)="nombreFisicoTrigger.openPanel()" />
+      <mat-autocomplete #autoNombreFisico="matAutocomplete">
+        @for (p of (personasNombreFisico$ | async); track p.id) {
+        <mat-option [value]="nombreCompleto(p).toUpperCase()"
+          (onSelectionChange)="$event.isUserInput && alElegirNombreFisico(p)">
+          <span>{{ nombreCompleto(p) }}</span>
+          <small class="rf-doc"> · {{ p.numeroDocumento }}</small>
+        </mat-option>
+        }
+      </mat-autocomplete>
+      <mat-hint>Nombre tal cual de quien {{ esIngreso ? 'entregó' : 'recibió' }} la plata (texto libre). Con kardex y sin nombre, va el titular</mat-hint>
+      @if (f.nombreFisico.hasError('required') && f.nombreFisico.touched) {
+      <mat-error>Obligatorio</mat-error>
+      }
+    </mat-form-field>
+    }
+
+    @if (!esCobroVentaLote || !esBorrador) {
     <div class="rf-contraparte">
-      <span class="rf-contraparte__label">{{ labelContraparte }}</span>
+      <span class="rf-contraparte__label">A cuenta del kardex de (opcional)</span>
+      @if (f.contraparteTipo.enabled) {
+      <app-kardex-buscador [opciones]="opcionesBuscador()" (elegido)="alElegirDelBuscador($event)" />
+      }
       <mat-button-toggle-group formControlName="contraparteTipo" class="rf-contraparte__tipo">
         <mat-button-toggle value="PERSONA">Persona CI</mat-button-toggle>
         <mat-button-toggle value="ACTOR">Actor productivo</mat-button-toggle>
         <mat-button-toggle value="CLIENTE">Cliente</mat-button-toggle>
         <mat-button-toggle value="LABORATORIO">Laboratorio</mat-button-toggle>
         <mat-button-toggle value="INVERSION">Inversión</mat-button-toggle>
-        <mat-button-toggle value="TEXTO">Otro (Externo)</mat-button-toggle>
+        <mat-button-toggle value="TEXTO">Ninguno (sin kardex)</mat-button-toggle>
       </mat-button-toggle-group>
       @if (contrapartePendiente(); as nombre) {
       <p class="rf-contraparte__aviso">
         <mat-icon inline>info</mat-icon>
-        A nombre de <strong>{{ nombre }}</strong>, sin kardex abierto: elige la persona o el actor cuyo kardex
-        afecta este recibo, o "Otro (Externo)" si no va a ningún kardex.
+        <strong>{{ nombre }}</strong> no tiene kardex abierto: elige la persona o el actor cuyo kardex
+        afecta este recibo, o "Ninguno (sin kardex)" si solo afecta la caja.
       </p>
       }
 
       @switch (contraparteTipo) {
       @case ('ACTOR') {
-      <mat-form-field appearance="outline" class="rf-form__full">
-        <mat-label>Actor productivo</mat-label>
-        <mat-select formControlName="idActorContraparte">
-          @for (a of actores(); track a.id) {
-          <mat-option [value]="a.id">{{ a.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-select-buscable class="rf-form__full" formControlName="idActorContraparte"
+        label="Actor productivo" placeholder="Escribe código o nombre" [opciones]="opcionesActor()" />
       }
       @case ('CLIENTE') {
-      <mat-form-field appearance="outline" class="rf-form__full">
-        <mat-label>Cliente</mat-label>
-        <mat-select formControlName="idClienteContraparte">
-          @for (c of clientes(); track c.id) {
-          <mat-option [value]="c.id">{{ c.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-select-buscable class="rf-form__full" formControlName="idClienteContraparte"
+        label="Cliente" placeholder="Escribe código o nombre" [opciones]="opcionesCliente()" />
       }
       @case ('LABORATORIO') {
-      <mat-form-field appearance="outline" class="rf-form__full">
-        <mat-label>Laboratorio (con kardex)</mat-label>
-        <mat-select formControlName="idLaboratorioContraparte">
-          @for (l of laboratorios(); track l.id) {
-          <mat-option [value]="l.id">{{ l.nombre }}</mat-option>
-          }
-        </mat-select>
-      </mat-form-field>
+      <app-select-buscable class="rf-form__full" formControlName="idLaboratorioContraparte"
+        label="Laboratorio (con kardex)" placeholder="Escribe código o nombre" [opciones]="opcionesLaboratorio()" />
       }
       @case ('INVERSION') {
-      <mat-form-field appearance="outline" class="rf-form__full">
-        <mat-label>Inversión (con kardex)</mat-label>
-        <mat-select formControlName="idInversionContraparte"
-          (selectionChange)="f.idKardexInversion.setValue(null)">
-          @for (inv of inversiones(); track inv.id) {
-          <mat-option [value]="inv.id">{{ inv.nombre }}</mat-option>
-          } @empty {
-          <mat-option disabled>Ninguna inversión tiene kardex abierto</mat-option>
-          }
-        </mat-select>
-        <mat-hint>El efectivo del recibo se registra como lo invertido en su kardex</mat-hint>
-      </mat-form-field>
+      <app-select-buscable class="rf-form__full" formControlName="idInversionContraparte"
+        label="Inversión (con kardex)" placeholder="Escribe código o nombre" [opciones]="opcionesInversion()"
+        vacio="Ninguna inversión tiene kardex abierto"
+        hint="El efectivo del recibo se registra como lo invertido en su kardex" />
       }
       @case ('TEXTO') {
-      <mat-form-field appearance="outline" class="rf-form__full">
-        <mat-label>Nombre / referencia</mat-label>
-        <input matInput appMayusculas formControlName="textoContraparte" maxlength="255" placeholder="Ej: JUANITA PÉREZ" />
-      </mat-form-field>
+      <p class="rf-contraparte__aviso">
+        <mat-icon inline>info</mat-icon>
+        Sin kardex: el recibo solo afecta la caja de flujo o el banco.
+      </p>
       }
       @default {
       <mat-form-field appearance="outline" class="rf-form__full">
@@ -231,6 +237,7 @@
         <mat-autocomplete #autoCp="matAutocomplete" [displayWith]="displayPersona">
           @for (p of (personasContraparte$ | async); track p.id) {
           <mat-option [value]="p">
+            @if (codigoKardex('PERSONAL', p.id); as cod) {<span class="rf-kcod">{{ cod }}</span>}
             <span>{{ nombreCompleto(p) }}</span>
             <small class="rf-doc"> · {{ p.numeroDocumento }}</small>
           </mat-option>
@@ -244,16 +251,16 @@
     </div>
     }
 
-    <!-- Inversión con sub-kardex: a cuál de sus kardex va lo invertido -->
-    @if (pideDetalles && kardexDeInversion().length > 1) {
-    <mat-form-field appearance="outline" class="rf-form__full">
-      <mat-label>Kardex de la inversión</mat-label>
-      <mat-select formControlName="idKardexInversion">
-        @for (k of kardexDeInversion(); track k.id) {
+    <!-- Titular con sub-kardex: a cuál de sus kardex va el efectivo -->
+    @if (pideDetalles && kardexDeContraparte().length > 1) {
+    <mat-form-field appearance="outline" class="rf-form__full" floatLabel="always">
+      <mat-label>Kardex (principal o sub-kardex)</mat-label>
+      <mat-select formControlName="idKardexContraparte" [placeholder]="kardexDeContraparte()[0].label">
+        @for (k of kardexDeContraparte(); track k.id) {
         <mat-option [value]="k.id">{{ k.label }}</mat-option>
         }
       </mat-select>
-      <mat-hint>Principal o sub-kardex (instalación eléctrica, agua, bomba…): ahí se registra lo invertido</mat-hint>
+      <mat-hint>Sin elegir, va al principal. Un sub-kardex (compra de camión, instalación eléctrica…) lleva su propia cuenta</mat-hint>
     </mat-form-field>
     }
 
@@ -334,7 +341,7 @@
           <input matInput formControlName="destinatario" [matAutocomplete]="autoDest"
             #destTrigger="matAutocompleteTrigger" (focus)="destTrigger.openPanel()" placeholder="Escribe para buscar" />
           <mat-autocomplete #autoDest="matAutocomplete" [displayWith]="displayDestinatario">
-            @for (d of destinatariosFiltrados(fila); track d.tipo + d.id) {
+            @for (d of destinatariosFiltrados(fila); track d.tipo + d.id + (d.idKardex ?? '')) {
             <mat-option [value]="d">{{ d.label }}</mat-option>
             } @empty {
             <mat-option disabled>Sin coincidencias</mat-option>
@@ -358,7 +365,7 @@
 
         <mat-form-field appearance="outline" class="rf-fila__monto">
           <mat-label>Monto ({{ simbolo }})</mat-label>
-          <input matInput appMonto="2" formControlName="monto" [aDecimos]="redondeaEfectivo && esIngreso" />
+          <input matInput appMonto="2" formControlName="monto" />
           @if (fila.get('monto')?.hasError('pattern')) {
           <mat-error>Máx. 2 decimales</mat-error>
           }

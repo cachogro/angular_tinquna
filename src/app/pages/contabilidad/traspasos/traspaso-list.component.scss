@@ -162,6 +162,11 @@
   color: var(--tk-verde, #2e7d32);
 }
 
+.tl-tipo--bancos {
+  background: color-mix(in srgb, #6a1b9a 14%, transparent);
+  color: #6a1b9a;
+}
+
 .tl-row-inactiva {
   opacity: 0.5;
   text-decoration: line-through;

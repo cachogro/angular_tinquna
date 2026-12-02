@@ -1,0 +1,95 @@
+<mat-card class="cardWithShadow theme-card">
+  <mat-card-header>
+    <div>
+      <mat-card-title class="m-b-0">Valorizaciones anteriores al sistema</mat-card-title>
+      <mat-card-subtitle class="m-b-0">Lotes sin recepción ni valorización cargadas: solo su líquido pagable</mat-card-subtitle>
+    </div>
+  </mat-card-header>
+
+  <mat-card-content class="b-t-1">
+    <div class="vl-acciones">
+      <button mat-flat-button color="primary" (click)="nueva()">
+        <mat-icon>add</mat-icon> Registrar valorización anterior
+      </button>
+    </div>
+
+    <div class="vl-toolbar">
+      <mat-form-field appearance="outline" class="vl-toolbar__search" subscriptSizing="dynamic">
+        <mat-icon matPrefix>search</mat-icon>
+        <input matInput placeholder="Buscar por código, kardex o titular" [ngModel]="busqueda()"
+          (ngModelChange)="onBusqueda($event)" />
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="vl-toolbar__sel" subscriptSizing="dynamic">
+        <mat-label>Estado</mat-label>
+        <mat-select [ngModel]="estado()" (ngModelChange)="onEstado($event)">
+          <mat-option value="REGISTRADO">Registradas</mat-option>
+          <mat-option value="ANULADO">Anuladas</mat-option>
+          <mat-option value="">Todas</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+
+    @if (cargando()) {
+    <div class="vl-vacio"><mat-spinner diameter="28"></mat-spinner> Cargando...</div>
+    } @else if (filas().length === 0) {
+    <div class="vl-vacio">
+      <mat-icon>history_edu</mat-icon>
+      No hay valorizaciones anteriores {{ busqueda() ? 'que coincidan' : 'registradas' }}.
+    </div>
+    } @else {
+    <div class="vl-tabla-wrap">
+      <table class="vl-tabla">
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Fecha</th>
+            <th>Kardex / titular</th>
+            <th class="num">Líquido pagable</th>
+            <th class="num">A su deuda</th>
+            <th class="num">Se le pagó</th>
+            <th>Estado</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (v of filas(); track v.id) {
+          <tr [class.vl-anulada]="v.estado === 'ANULADO'">
+            <td class="vl-codigo">{{ v.codigoOperacion }}</td>
+            <td>{{ fecha(v.fechaValorizacion) }}</td>
+            <td><span class="vl-kcod">{{ v.kardexTitular?.codigo }}</span>{{ titular(v) }}</td>
+            <td class="num">
+              {{ num(v.montoLiquido) | number:'1.2-2' }}
+              @if (descuentoLey(v) > 0) {<small class="vl-fp">Dsct. de ley {{ descuentoLey(v) | number:'1.2-2' }}</small>}
+              @if (anticipo(v) > 0) {<small class="vl-fp">Anticipo {{ anticipo(v) | number:'1.2-2' }}</small>}
+            </td>
+            <td class="num">{{ num(v.montoAbonoKardex) | number:'1.2-2' }}</td>
+            <td class="num">
+              {{ num(v.montoPagado) | number:'1.2-2' }}
+              @if (num(v.montoPagado) > 0 && v.formaPago) {<small class="vl-fp">{{ v.formaPago.nombre }} · {{ fecha(v.fecha) }}</small>}
+            </td>
+            <td>{{ v.estado === 'ANULADO' ? 'Anulada' : 'Registrada' }}@if (v.estado === 'ANULADO') {<div class="anulacion-info">{{ v | anulacion: 'Anulada' }}</div>}</td>
+            <td class="vl-acc">
+              @if (v.estado === 'REGISTRADO') {
+              <button mat-icon-button matTooltip="Cambiar fecha del pago" (click)="cambiarFecha(v)">
+                <mat-icon>event</mat-icon>
+              </button>
+              @if (v.idKardexTitular) {
+              <button mat-icon-button matTooltip="Cambiar kardex (pasarla a otro kardex sin anularla)" (click)="cambiarKardex(v)">
+                <mat-icon>swap_horiz</mat-icon>
+              </button>
+              }
+              <button mat-icon-button color="warn" matTooltip="Anular" (click)="anular(v)">
+                <mat-icon>block</mat-icon>
+              </button>
+              }
+            </td>
+          </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <mat-paginator [length]="total()" [pageSize]="limit()" [pageIndex]="page() - 1"
+      [pageSizeOptions]="[20, 50, 100]" (page)="onPage($event)"></mat-paginator>
+    }
+  </mat-card-content>
+</mat-card>

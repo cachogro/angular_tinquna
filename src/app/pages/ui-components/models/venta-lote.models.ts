@@ -9,23 +9,39 @@ import { Paginado, PromedioMineral } from './promedio-mineral.models';
 export type EstadoVentaLote = 'ABIERTA' | 'LIQUIDADA' | 'ANULADA';
 export type MonedaVentaLote = 'BS' | 'USD';
 
+/** Promedio incluido en una venta, con copia de su código y su efectivo
+ *  invertido al vender. */
+export interface VentaLotePromedio {
+  id: string;
+  idPromedioMineral: string;
+  promedioMineral?: PromedioMineral;
+  /** Código del promedio (ej. AC-P-01) al vender. */
+  codigoPromedio: string | null;
+  totalEfectivoInvertido: number;
+}
+
 /**
- * Venta de un lote entero (promedio) a un cliente comprador. Los anticipos y
+ * Venta de uno o varios lotes enteros (promedios) a un cliente comprador, por
+ * un solo monto. Los anticipos y
  * pagos son recibos de INGRESO (`Recibo.idVentaLote`) que van al kardex del
  * cliente y a caja o libreta bancaria. Todos los totales de seguimiento van
  * en Bs. (los recibos en USD, con su propio tipo de cambio).
  */
 export interface VentaLote {
   id: string;
-  idPromedioMineral: string;
-  promedioMineral?: PromedioMineral;
+  /** Promedios vendidos (uno o varios). */
+  promedios?: VentaLotePromedio[];
+  /** Lote vendido (armado antes, ver lote-mineral). Codificación y código son copia del lote. */
+  idLoteMineral?: string | null;
+  idCodificacionLote: string | null;
+  codificacionLote?: { id: string; codigo: string; nombre: string };
   codigoLote: string | null;
   idCliente: string;
   cliente?: { id: string; nombre: string; nit?: string | null };
   fechaVenta: string;
   moneda: MonedaVentaLote;
   tipoCambio: number | null;
-  /** Foto del efectivo invertido del promedio al vender (Bs). */
+  /** Suma del efectivo invertido de sus promedios al vender (Bs). */
   totalEfectivoInvertido: number;
   /** Lo que la empresa estima que vale el lote, en la moneda de la venta.
    *  Solo referencial: para comparar con la liquidación del comprador. */
@@ -65,12 +81,15 @@ export interface VentaLote {
 }
 
 export interface CrearVentaLoteRequest {
-  idPromedioMineral: string;
+  /** Lote ya armado (uno o varios promedios) que se vende. */
+  idLoteMineral: string;
   idCliente: string;
   fechaVenta: string; // YYYY-MM-DD
   moneda: MonedaVentaLote;
   tipoCambio?: number;
   observaciones?: string;
+  /** Precio de venta: con él la venta nace LIQUIDADA en el mismo paso. */
+  montoVenta?: number;
 }
 
 export interface ActualizarVentaLoteRequest {

@@ -61,6 +61,29 @@ export const UiComponentsRoutes: Routes = [
       },
 
       {
+        path: 'lotes',
+        canActivate: [permisoGuard],
+        data: { permisos: [PERMISO.PROMEDIOS] },
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./lotes/lote-list.component').then((m) => m.LoteListComponent),
+          },
+          {
+            path: 'nuevo',
+            loadComponent: () =>
+              import('./lotes/lote-form/lote-form.component').then((m) => m.LoteFormComponent),
+          },
+          {
+            path: 'editar/:id',
+            loadComponent: () =>
+              import('./lotes/lote-form/lote-form.component').then((m) => m.LoteFormComponent),
+          },
+        ],
+      },
+
+      {
         path: 'ventas-lote',
         canActivate: [permisoGuard],
         data: { permisos: [PERMISO.VENTAS_LOTE] },
@@ -100,6 +123,16 @@ export const UiComponentsRoutes: Routes = [
           ),
       },
 
+      {
+        // Lotes anteriores al sistema: solo su líquido pagable.
+        path: 'valorizaciones-anteriores',
+        canActivate: [permisoGuard],
+        data: { permisos: [PERMISO.KARDEX] },
+        loadComponent: () =>
+          import('../contabilidad/valorizaciones-anteriores/valorizaciones-anteriores.component').then(
+            (m) => m.ValorizacionesAnterioresComponent,
+          ),
+      },
       {
         path: 'valorizacion',
         canActivate: [permisoGuard],

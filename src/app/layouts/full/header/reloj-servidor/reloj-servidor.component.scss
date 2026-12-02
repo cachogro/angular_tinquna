@@ -1,4 +1,6 @@
 :host {
+  // No se encoge: con el tipo de cambio al lado cede el buscador.
+  flex-shrink: 0;
   display: inline-flex;
   min-width: 0;
 }

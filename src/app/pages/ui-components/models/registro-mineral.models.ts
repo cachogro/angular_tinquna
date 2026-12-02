@@ -237,6 +237,9 @@ export interface GuardarRegistroMineralRequest {
   idLaboratorio?: string | null;
   fechaRecepcion: string; // ISO 8601 con offset, ej. '2026-07-22T14:35:00-04:00'
   observaciones: string;
+  /** Solo migración, al crear: correlativo del cuaderno manual anterior al
+   *  primero del sistema (ej. 2111). Sin él se asigna el siguiente. */
+  correlativoManual?: number;
 }
 
 export type OrdenDireccion = 'ASC' | 'DESC';

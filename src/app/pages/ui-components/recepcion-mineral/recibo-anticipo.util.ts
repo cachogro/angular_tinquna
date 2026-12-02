@@ -1,4 +1,5 @@
 import { MatDialog } from '@angular/material/dialog';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { Observable } from 'rxjs';
 import { Recibo } from '../../contabilidad/models/recibo.models';
 import {
@@ -40,7 +41,7 @@ export function abrirProcesarBorradorAnticipo(
   return dialog
     .open(ReciboFormDialogComponent, {
       data,
-      width: '860px',
+      width: ANCHO_DIALOGO_PAGO,
       maxWidth: '95vw',
       autoFocus: false,
       panelClass: 'tema-contabilidad',
@@ -75,6 +76,9 @@ export function abrirReciboAnticipo(
         ? registro.persona?.idActorProductivoMinero
         : registro.idActorProductivoMinero,
       nombreContraparte: titular || nombre,
+      // Quien recibió el anticipo en mano (ej. ADOLFO PUMA), aunque el kardex
+      // sea el de su cooperativa: es lo que sale impreso en el recibo.
+      nombreFisico: nombre,
       idRecepcionMineral: registro.id,
     },
   };
@@ -83,7 +87,7 @@ export function abrirReciboAnticipo(
       data,
       // Procesar muestra además el reparto del recibo: mismo ancho que en la
       // bandeja de recibos.
-      width: modo === 'PROCESAR' ? '860px' : '720px',
+      width: ANCHO_DIALOGO_PAGO,
       maxWidth: '95vw',
       autoFocus: false,
       panelClass: 'tema-contabilidad',

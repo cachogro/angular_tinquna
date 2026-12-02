@@ -27,7 +27,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Monto del abono (Bs)</mat-label>
-      <input matInput appMonto="2" formControlName="monto" [aDecimos]="pago.controls.enEfectivo.value" />
+      <input matInput appMonto="2" formControlName="monto" />
       <mat-hint>Máximo el saldo: Bs {{ num(p.saldo) | number: '1.2-2' }}</mat-hint>
       @if (formAbono.controls.monto.hasError('required') && formAbono.controls.monto.touched) { <mat-error>Obligatorio</mat-error> }
       @if (formAbono.controls.monto.hasError('pattern') && formAbono.controls.monto.touched) { <mat-error>Número con hasta 2 decimales</mat-error> }
@@ -36,7 +36,7 @@
     </mat-form-field>
   </form>
 
-  <h3 class="po-sub">Datos de pago (entra a caja o banco)</h3>
+  <h3 class="po-sub">Datos del cobro (entra a caja o banco)</h3>
   <app-datos-pago-fields [form]="pago" [esEgreso]="false" [pedirNumeroRecibo]="true" />
   } @else {
   <form [formGroup]="formCuota" class="po-form">

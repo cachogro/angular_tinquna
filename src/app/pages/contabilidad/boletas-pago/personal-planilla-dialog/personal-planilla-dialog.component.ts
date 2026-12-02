@@ -39,9 +39,12 @@ import {
 import { PlanillaService } from '../../services/planilla.service';
 import { fechaFmt, formatFechaIso, num } from '../../components/personal-interno.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 import { MontoInputDirective } from 'src/app/shared/directives/monto-input.directive';
 import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+import { MesFieldComponent } from 'src/app/shared/components/mes-field/mes-field.component';
+import { fechaInputAIso } from 'src/app/shared/utils/fecha-bolivia.util';
+import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
 export interface PersonalPlanillaDialogData {
   idPersona?: string | null;
   /** Solo la persona de `idPersona`, sin la lista lateral (desde el listado de personal interno). */
@@ -65,6 +68,8 @@ interface FilaAsistencia {
   selector: 'app-personal-planilla-dialog',
   standalone: true,
   imports: [
+    MayusculasDirective,
+    MesFieldComponent,
     EnteroInputDirective,
     MontoInputDirective,
     CommonModule,
@@ -117,7 +122,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
   readonly horariosBase = computed(() => this.horarios().filter((h) => !h.idHorarioReemplaza && h.activo !== false));
 
   // ---------------------------------------------------------- asistencia
-  mesAsistencia = ahoraServidor().toISOString().slice(0, 7);
+  mesAsistencia = fechaInputAIso(ahoraServidor()).slice(0, 7);
   readonly asistencia = signal<AsistenciaPeriodo | null>(null);
   readonly cargandoAsistencia = signal(false);
   readonly guardandoAsistencia = signal(false);
@@ -155,7 +160,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
   beneficioEditando: PersonalBeneficio | null = null;
   readonly beneficioForm = new FormGroup({
     idBeneficioPlanilla: new FormControl<number | null>(null),
-    mesInicio: new FormControl(ahoraServidor().toISOString().slice(0, 7), { nonNullable: true }),
+    mesInicio: new FormControl(fechaInputAIso(ahoraServidor()).slice(0, 7), { nonNullable: true }),
     meses: new FormControl<number | null>(1),
     tipoValor: new FormControl<'PORCENTAJE' | 'MONTO'>('PORCENTAJE', { nonNullable: true }),
     porcentaje: new FormControl<number | null>(null),
@@ -166,7 +171,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
 
   readonly vacacionForm = new FormGroup({
     tipo: new FormControl<'TOMADA' | 'AJUSTE'>('TOMADA', { nonNullable: true }),
-    fechaDesde: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fechaDesde: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     fechaHasta: new FormControl<Date | null>(null),
     dias: new FormControl<number | null>(null, [Validators.required]),
     observaciones: new FormControl('', [Validators.maxLength(500)]),
@@ -473,7 +478,7 @@ export class PersonalPlanillaDialogComponent implements OnInit {
 
   limpiarBeneficio(): void {
     this.beneficioEditando = null;
-    this.beneficioForm.reset({ mesInicio: ahoraServidor().toISOString().slice(0, 7), meses: 1, porcentaje: null, monto: null });
+    this.beneficioForm.reset({ mesInicio: fechaInputAIso(ahoraServidor()).slice(0, 7), meses: 1, porcentaje: null, monto: null });
   }
 
   guardarBeneficio(): void {

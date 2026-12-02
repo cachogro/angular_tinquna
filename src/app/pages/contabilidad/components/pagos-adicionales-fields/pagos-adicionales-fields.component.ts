@@ -1,4 +1,3 @@
-import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
 // src/app/pages/contabilidad/components/pagos-adicionales-fields/pagos-adicionales-fields.component.ts
 // Pago mixto: filas de "otros medios de pago" que se suman a la forma de
 // pago principal del formulario (por ejemplo, principal EFECTIVO y una fila
@@ -234,11 +233,6 @@ export class PagosAdicionalesFieldsComponent implements OnInit, OnChanges, OnDes
 
   quitar(i: number): void {
     this.pagos.removeAt(i);
-  }
-
-  /** Fila en efectivo o depósito en Bs: su monto se redondea a décimos. */
-  enEfectivo(fila: FilaPagoAdicional): boolean {
-    return this.moneda === 'BS' && esFormaEnEfectivo(this.formaDe(fila));
   }
 
   private formaDe(fila: FilaPagoAdicional): FormaPago | undefined {

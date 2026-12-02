@@ -1,0 +1,69 @@
+<div class="rd-cabecera">
+  <mat-icon class="rd-cabecera__icono">{{ icono }}</mat-icon>
+  <div class="rd-cabecera__texto">
+    <h2>{{ item.titulo }}</h2>
+    <p>Registró <b>{{ item.registradoPor.nombre }}</b> · {{ cuando }} · fecha {{ fecha }}</p>
+  </div>
+  <button mat-icon-button (click)="cerrar()" aria-label="Cerrar"><mat-icon>close</mat-icon></button>
+</div>
+
+<mat-dialog-content class="rd">
+  @if (item.detalle) { <p class="rd-detalle">{{ item.detalle }}</p> }
+  @if (montos) { <p class="rd-monto">{{ montos }}</p> }
+
+  @if (item.sinCuenta) {
+  <div class="rd-aviso">
+    <mat-icon>warning</mat-icon>
+    <span>{{ item.sinCuenta === 1 ? 'Un movimiento no tiene' : item.sinCuenta + ' movimientos no tienen' }} plan de cuentas. Corrígelo antes de marcar como revisado.</span>
+  </div>
+  }
+
+  <h3 class="rd-sub">Movimientos que generó</h3>
+  <div class="rd-filas">
+    @for (f of item.filas; track f.tabla + f.id) {
+    <div class="rd-fila" [class.rd-fila--sin]="f.sinCuenta && !corregida(f)" [class.rd-fila--ok]="corregida(f)">
+      <div class="rd-fila__cabecera">
+        <span class="rd-fila__lugar">{{ lugar(f) }}</span>
+        <span class="rd-fila__montos">
+          @for (m of f.montos; track m.etiqueta) { <span>{{ m.etiqueta }} <b>{{ monto(m) }}</b></span> }
+        </span>
+      </div>
+      <div class="rd-fila__concepto">{{ f.concepto }}</div>
+
+      @if (corregida(f)) {
+      <div class="rd-cuenta rd-cuenta--ok"><mat-icon>check_circle</mat-icon> Cuenta corregida</div>
+      } @else {
+      @if (f.tabla !== 'KARDEX') {
+      <div class="rd-cuenta" [class.rd-cuenta--falta]="!f.planCuentasMedio">
+        <span class="rd-cuenta__tipo">Medio</span>
+        <span>{{ f.planCuentasMedio || 'Sin cuenta' }}</span>
+      </div>
+      }
+      <div class="rd-cuenta" [class.rd-cuenta--falta]="!f.planCuentas">
+        <span class="rd-cuenta__tipo">{{ f.tabla === 'KARDEX' ? 'Cuenta' : 'Contrapartida' }}</span>
+        <span>{{ f.planCuentas || 'Sin cuenta' }}</span>
+      </div>
+      }
+
+      <button mat-stroked-button class="rd-fila__corregir" (click)="corregir(f)">
+        <mat-icon>edit</mat-icon> {{ corregida(f) ? 'Volver a corregir' : 'Corregir cuenta' }}
+      </button>
+    </div>
+    }
+  </div>
+
+  <p class="rd-nota">
+    <mat-icon>info</mat-icon>
+    Al corregir una cuenta ese movimiento queda revisado. Si todo está bien, márcalo como revisado.
+  </p>
+</mat-dialog-content>
+
+<mat-dialog-actions class="rd-acciones">
+  @if (item.destino) {
+  <button mat-button (click)="verOrigen()"><mat-icon>open_in_new</mat-icon> Ver documento de origen</button>
+  }
+  <span class="rd-espacio"></span>
+  <button mat-flat-button color="primary" (click)="marcarRevisado()" [disabled]="guardando()">
+    <mat-icon>done_all</mat-icon> Marcar como revisado
+  </button>
+</mat-dialog-actions>

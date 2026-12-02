@@ -218,11 +218,15 @@
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Vigencia desde</mat-label>
-            <input matInput type="date" [(ngModel)]="horario.vigenciaDesde" />
+            <input matInput [matDatepicker]="dpVigDesde" [(ngModel)]="horario.vigenciaDesde" />
+            <mat-datepicker-toggle matSuffix [for]="dpVigDesde"></mat-datepicker-toggle>
+            <mat-datepicker #dpVigDesde></mat-datepicker>
           </mat-form-field>
           <mat-form-field appearance="outline">
             <mat-label>Vigencia hasta</mat-label>
-            <input matInput type="date" [(ngModel)]="horario.vigenciaHasta" />
+            <input matInput [matDatepicker]="dpVigHasta" [(ngModel)]="horario.vigenciaHasta" [min]="horario.vigenciaDesde" />
+            <mat-datepicker-toggle matSuffix [for]="dpVigHasta"></mat-datepicker-toggle>
+            <mat-datepicker #dpVigHasta></mat-datepicker>
           </mat-form-field>
         </div>
         }

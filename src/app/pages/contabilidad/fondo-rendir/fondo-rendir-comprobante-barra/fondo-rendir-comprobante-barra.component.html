@@ -1,0 +1,85 @@
+<form [formGroup]="form" class="cb" [class.cb--editando]="editando()" (ngSubmit)="guardar()">
+  @if (editando(); as e) {
+  <div class="cb__titulo">
+    <mat-icon>edit</mat-icon>
+    <span>Editando: {{ e.concepto }}</span>
+    <button mat-button type="button" (click)="cancelarEdicion()">Cancelar</button>
+  </div>
+  }
+
+  <div class="cb__fila">
+    <mat-form-field appearance="outline" class="cb__fecha" subscriptSizing="dynamic">
+      <mat-label>Fecha</mat-label>
+      <input matInput class="input-fecha" [matDatepicker]="picker" formControlName="fecha" [errorStateMatcher]="errorAlGuardar" />
+      <mat-datepicker-toggle matSuffix [for]="picker"></mat-datepicker-toggle>
+      <mat-datepicker #picker></mat-datepicker>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="cb__concepto" subscriptSizing="dynamic">
+      <mat-label>Concepto</mat-label>
+      <input #inputConcepto matInput appMayusculas formControlName="concepto" maxlength="255" [errorStateMatcher]="errorAlGuardar"
+        autocomplete="off" [matAutocomplete]="sugConcepto.panel" />
+      <app-concepto-autocomplete #sugConcepto [control]="f.concepto" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="cb__cpte" subscriptSizing="dynamic">
+      <mat-label>Factura / N° cpte.</mat-label>
+      <input matInput appMayusculas formControlName="nroComprobante" maxlength="30" placeholder="Opcional" />
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="cb__monto" subscriptSizing="dynamic">
+      <mat-label>Monto</mat-label>
+      <input matInput appMonto="2" formControlName="monto" [errorStateMatcher]="errorAlGuardar" />
+    </mat-form-field>
+
+    <button mat-flat-button color="primary" type="submit" class="cb__btn" [disabled]="guardando()"
+      [matTooltip]="editando() ? 'Guardar cambios (Enter)' : 'Agregar a la rendición (Enter)'">
+      @if (guardando()) {
+      <mat-spinner diameter="18"></mat-spinner>
+      } @else {
+      <mat-icon>{{ editando() ? 'check' : 'add' }}</mat-icon>
+      }
+      {{ editando() ? 'Guardar' : 'Agregar' }}
+    </button>
+  </div>
+
+  @if (verOpciones()) {
+  <div class="cb__fila cb__fila--opciones">
+    @if (kardexElegido; as k) {
+    <div class="cb__kardex-elegido">
+      <mat-icon>account_balance_wallet</mat-icon>
+      <span>Va al kardex <strong>{{ k.codigo }}</strong> {{ titular(k) }}</span>
+      <button mat-icon-button type="button" matTooltip="Quitar: queda como gasto" (click)="quitarKardex()">
+        <mat-icon>close</mat-icon>
+      </button>
+    </div>
+    } @else {
+    <mat-form-field appearance="outline" class="cb__kardex" subscriptSizing="dynamic">
+      <mat-label>Cargar a kardex (opcional)</mat-label>
+      <mat-icon matPrefix class="cb__lupa">search</mat-icon>
+      <input matInput formControlName="kardex" [matAutocomplete]="panelKardex"
+        placeholder="Código o nombre: KP-007, Erick…" autocomplete="off" />
+      <mat-autocomplete #panelKardex="matAutocomplete" [displayWith]="textoOpcionKardex">
+        @for (k of kardexFiltrados(); track k.id) {
+        <mat-option [value]="k">
+          <span class="cb__opcion"><b>{{ k.codigo }}</b> {{ titular(k) }}
+            @if (k.subKardex) { <small>· {{ k.descripcion }}</small> }</span>
+        </mat-option>
+        } @empty {
+        <mat-option disabled>Ningún kardex abierto coincide</mat-option>
+        }
+      </mat-autocomplete>
+      @if (f.kardex.hasError('sinElegir')) {
+      <mat-error>Elegí un kardex de la lista o borrá el texto</mat-error>
+      }
+    </mat-form-field>
+    }
+
+    <app-plan-cuentas-field class="cb__cuenta" [control]="f.idPlanCuentas" [opciones]="cuentasPlan()" />
+  </div>
+  } @else {
+  <button mat-button type="button" class="cb__mas" (click)="verOpciones.set(true)">
+    <mat-icon>tune</mat-icon> Cargar a un kardex o poner plan de cuentas
+  </button>
+  }
+</form>

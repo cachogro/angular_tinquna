@@ -1,6 +1,8 @@
+/* 6 columnas: la fila 1 es Fecha (2) · Forma de pago (2) · Monto (2) cuando
+   la ventana proyecta fecha y monto; si no, Forma de pago ocupa media fila. */
 .dp-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px 14px;
 }
 .dp-grid mat-form-field {
@@ -9,9 +11,41 @@
 .dp-full {
   grid-column: 1 / -1;
 }
+.dp-medio-ancho,
+.dp-forma {
+  grid-column: span 3;
+}
+.dp-relleno {
+  grid-column: span 3;
+}
+.dp-grid--fila .dp-forma {
+  grid-column: span 2;
+}
+/* Campos de la ventana proyectados en su fila. */
+:host ::ng-deep [dpFecha],
+:host ::ng-deep [dpMonto] {
+  grid-column: span 2;
+  min-width: 0;
+}
+:host ::ng-deep [dpConcepto],
+:host ::ng-deep [dpContraparte] {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
 @media (max-width: 620px) {
   .dp-grid {
     grid-template-columns: 1fr;
+  }
+  .dp-medio-ancho,
+  .dp-forma,
+  .dp-relleno,
+  .dp-grid--fila .dp-forma,
+  :host ::ng-deep [dpFecha],
+  :host ::ng-deep [dpMonto] {
+    grid-column: 1 / -1;
+  }
+  .dp-relleno {
+    display: none;
   }
 }
 

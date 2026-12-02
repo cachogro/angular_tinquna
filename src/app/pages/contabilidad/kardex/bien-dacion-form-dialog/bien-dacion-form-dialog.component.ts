@@ -1,4 +1,5 @@
 // src/app/pages/contabilidad/kardex/bien-dacion-form-dialog/bien-dacion-form-dialog.component.ts
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import {
@@ -32,7 +33,7 @@ import {
   leerDatosPago,
 } from '../../components/datos-pago-fields/datos-pago-fields.component';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 export type ModoBienDacion =
   | 'REGISTRAR'
   | 'TOMAR_EN_PAGO'
@@ -107,7 +108,7 @@ export class BienDacionFormDialogComponent implements OnInit {
   readonly pago = crearFormDatosPago();
 
   readonly form = new FormGroup({
-    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fecha: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     descripcion: new FormControl('', [Validators.maxLength(255)]),
     /** REGISTRAR: valor acordado. VENDER: precio de venta. */
     monto: new FormControl<number | string | null>(null, [
@@ -209,6 +210,7 @@ export class BienDacionFormDialogComponent implements OnInit {
     if (this.form.invalid || pagoInvalido) {
       this.form.markAllAsTouched();
       this.pago.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const v = this.form.getRawValue();

@@ -34,6 +34,8 @@ export interface ActividadKardex {
   diasSinActividad: number;
   /** Límite vigente en días. */
   diasInactividad: number;
+  /** Inactivado a mano (no por días): quién y por qué. */
+  manual?: { por: string | null; motivo: string | null } | null;
 }
 
 /** Actor tal como viene anidado en el kardex (subset). */
@@ -91,6 +93,8 @@ export interface Kardex {
   /** null = kardex principal; 2, 3... = sub-kardex del mismo titular
    *  (código "KA-005-2"), con apertura, movimientos, saldo y cierre propios. */
   subKardex?: number | null;
+  /** Solo con `agruparSubKardex`: sub-kardex del principal (para desplegar). */
+  subKardexes?: Kardex[];
   gestion: number;
   descripcion: string;
   estado: EstadoKardex;
@@ -181,6 +185,10 @@ export interface FiltrosKardex {
   busqueda?: string;
   orderBy?: OrdenKardex;
   orderDirection?: 'ASC' | 'DESC';
+  /** Pagina solo principales con sus sub-kardex en `subKardexes` (sin búsqueda). */
+  agruparSubKardex?: boolean;
+  /** Sin los INACTIVOS: listas donde se elige un kardex para un pago o movimiento nuevo. */
+  soloActivos?: boolean;
 }
 
 export interface KardexPaginado {
@@ -245,7 +253,12 @@ export interface FilaResumenInversion {
 
 /** GET kardex/:id/inversion/resumen — desde cualquier kardex de la inversión. */
 export interface ResumenInversion {
-  inversion: { id: string; nombre: string; tipo: string | null; estado: string | null; presupuesto: number | null };
+  /** true = inversión (invertido / recuperado); false = un titular con sus
+   *  sub-kardex (KA-011, KA-011-2...): DEBE / HABER / saldo. */
+  esInversion: boolean;
+  tipoKardex: string;
+  /** En una inversión, la inversión; en otro kardex, el titular. */
+  inversion:{ id: string; nombre: string; tipo: string | null; estado: string | null; presupuesto: number | null };
   kardex: FilaResumenInversion[];
   totales: { saldoInicial: number; invertido: number; recuperado: number; total: number };
   /** % del presupuesto ya invertido; null sin presupuesto. */

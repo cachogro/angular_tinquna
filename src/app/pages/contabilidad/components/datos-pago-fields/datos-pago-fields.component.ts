@@ -1,4 +1,3 @@
-import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
 // src/app/pages/contabilidad/components/datos-pago-fields/datos-pago-fields.component.ts
 // Sección "Datos de pago" reutilizable (préstamos al personal, abonos y
 // boletas de pago): forma de pago, cuenta bancaria + N° de comprobante
@@ -32,7 +31,7 @@ import {
 import { ParametricasService } from '../../../configurations/services/parametricas.service';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
-import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
+import { fijarAutorizoBancario, precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
 import { DatosPagoRequest } from '../../models/prestamo-personal.models';
 import { APP_CONFIG } from 'src/app/config';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
@@ -44,6 +43,7 @@ import {
   errorPagosMixtos,
   leerPagosMixtos,
 } from '../pagos-adicionales-fields/pagos-adicionales-fields.component';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 
 /** Objeto elegido del autocomplete, o el texto que se está escribiendo. */
 export type PlanCuentasControlValue = PlanCuentas | string | null;
@@ -66,9 +66,6 @@ export type FormDatosPago = FormGroup<{
   numeroRecibo: FormControl<number | null>;
   /** Lo mantiene el componente: true si la forma de pago elegida es bancaria. */
   usaBanco: FormControl<boolean>;
-  /** Lo mantiene el componente: true si es efectivo o depósito (el monto va
-   *  en décimos, ver redondearADecimos). */
-  enEfectivo: FormControl<boolean>;
   /** Pago mixto: otros medios además de la forma de pago de arriba (que
    *  cubre el resto). Solo se ofrece si el componente recibe `montoTotal`. */
   pagosAdicionales: FormPagosAdicionales;
@@ -83,7 +80,6 @@ export function crearFormDatosPago(): FormDatosPago {
     idPersonaAutorizo: new FormControl<string | null>(null, [Validators.required]),
     numeroRecibo: new FormControl<number | null>(null, [Validators.min(1), Validators.pattern(/^\d+$/)]),
     usaBanco: new FormControl<boolean>(false, { nonNullable: true }),
-    enEfectivo: new FormControl<boolean>(false, { nonNullable: true }),
     pagosAdicionales: crearFormPagosAdicionales(),
   });
 }
@@ -143,6 +139,7 @@ const CUENTA_MEDIO_CAJA = '110101001 Caja Moneda Nacional';
   selector: 'app-datos-pago-fields',
   standalone: true,
   imports: [
+    EnteroInputDirective,
     CommonModule,
     ReactiveFormsModule,
     MatFormFieldModule,
@@ -173,6 +170,12 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
    *  en las operaciones que emiten recibo (no en el pago de valorización ni
    *  en la dación). Se oculta solo si APP_CONFIG.migracion lo apaga. */
   @Input() pedirNumeroRecibo = false;
+  /** true = también en efectivo se puede anotar el N° de comprobante del
+   *  talonario (ej. REC:C-1030 en el pago de una valorización). */
+  @Input() comprobanteEnEfectivo = false;
+  /** true = la ventana proyecta Fecha y Monto en la fila 1 ([dpFecha],
+   *  [dpMonto]): Fecha · Forma de pago · Monto, como en el recibo. */
+  @Input() filaCompleta = false;
   readonly numeroReciboManual = APP_CONFIG.migracion.reciboNumeroManual;
 
   private readonly parametricasService = inject(ParametricasService);
@@ -201,7 +204,7 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
     if (!this.form.controls.usaBanco.value) return CUENTA_MEDIO_CAJA;
     const c = this.cuentas().find((x) => x.idCuenta === this.form.controls.idCuentaBancaria.value);
     if (!c) return '';
-    return c.planCuentas ? textoPlanCuentas(c.planCuentas) : 'Sin cuenta contable asignada a esta cuenta bancaria';
+    return c.planCuentas ? textoPlanCuentas(c.planCuentas) : 'Sin plan de cuentas asignado a esta cuenta bancaria';
   }
 
   displayPlanCuentas = (v: PlanCuentasControlValue): string =>
@@ -286,7 +289,8 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
     const fp = this.formasPago().find((f) => f.id === idFormaPago.value);
     const banco = !!fp && !this.CODIGOS_SIN_BANCO.has((fp.codigo ?? '').toUpperCase());
     usaBanco.setValue(banco, { emitEvent: false });
-    this.form.controls.enEfectivo.setValue(esFormaEnEfectivo(fp), { emitEvent: false });
+    // Por nuestras cuentas autoriza siempre la representante legal.
+    fijarAutorizoBancario(this.form.controls.idPersonaAutorizo, this.personasAutorizadas(), banco);
     if (banco) {
       idCuentaBancaria.setValidators([Validators.required]);
       nroComprobante.setValidators([Validators.required, Validators.maxLength(30)]);
@@ -294,7 +298,9 @@ export class DatosPagoFieldsComponent implements OnInit, OnDestroy {
       idCuentaBancaria.clearValidators();
       nroComprobante.setValidators([Validators.maxLength(30)]);
       idCuentaBancaria.setValue(null, { emitEvent: false });
-      nroComprobante.setValue('', { emitEvent: false });
+      if (!this.comprobanteEnEfectivo) {
+        nroComprobante.setValue('', { emitEvent: false });
+      }
     }
     // Al pasar a CHEQUE la lista se reduce a las cuentas con chequera: si la
     // elegida ya no está, se limpia junto con el N° de comprobante.

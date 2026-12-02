@@ -1,0 +1,492 @@
+// Agenda: colores por tipo con tokens --tk-* (claro y oscuro).
+:host {
+  display: block;
+  --c-actividad: var(--tk-azul, #1565c0);
+  --c-reunion: var(--tk-violeta, #6a1b9a);
+  --c-recordatorio: var(--tk-ambar, #b26a00);
+  --c-cancelado: rgb(var(--tk-ink, 0 0 0) / 0.3);
+  --texto-tenue: rgb(var(--tk-ink, 0 0 0) / 0.58);
+  --linea: rgb(var(--tk-ink, 0 0 0) / 0.08);
+}
+
+.ag {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+// ---------------- Encabezado ----------------
+
+.ag-cabecera {
+  position: relative;
+  margin-bottom: 0 !important;
+  overflow: hidden;
+
+  .mat-mdc-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px 24px !important;
+  }
+}
+
+.ag-progreso {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+}
+
+.ag-cabecera__fila {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ag-titulo {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.ag-subtitulo {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--texto-tenue);
+}
+
+.ag-nuevo {
+  display: flex;
+  flex: none;
+
+  > button:first-child {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+
+  > button:nth-child(2) {
+    min-width: 0;
+    padding: 0 6px;
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    margin-left: -1px;
+
+    mat-icon {
+      margin: 0;
+    }
+  }
+}
+
+.ag-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ag-mes {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ag-mes__titulo {
+  min-width: 150px;
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ag-hoy {
+  margin-left: 6px;
+}
+
+.ag-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+
+  ::ng-deep .mat-button-toggle-appearance-standard .mat-button-toggle-label-content {
+    padding: 0 12px;
+    line-height: 36px;
+  }
+}
+
+.ag-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--texto-tenue);
+
+  b {
+    color: rgb(var(--tk-ink, 0 0 0) / 0.85);
+    font-size: 15px;
+  }
+}
+
+.ag-leyenda {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px 6px;
+  margin-left: auto;
+  flex-wrap: wrap;
+
+  .ag-punto {
+    margin-left: 8px;
+  }
+}
+
+.ag-punto {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c-actividad);
+
+  &--reunion {
+    background: var(--c-reunion);
+  }
+
+  &--recordatorio {
+    background: var(--c-recordatorio);
+  }
+
+  &--cancelado {
+    background: var(--c-cancelado);
+  }
+}
+
+.ag-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tk-rojo, #c62828) 10%, transparent);
+  color: var(--tk-rojo, #c62828);
+}
+
+// ---------------- Vista mes ----------------
+
+.ag-cuerpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 16px;
+  align-items: start;
+}
+
+.ag-calendario,
+.ag-dia,
+.ag-listado {
+  margin-bottom: 0 !important;
+  padding: 12px;
+}
+
+.ag-grilla {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.ag-grilla__cabecera {
+  padding: 4px 0 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--texto-tenue);
+}
+
+.ag-celda {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 96px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+
+  &:hover {
+    background: rgb(var(--tk-ink, 0 0 0) / 0.03);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mat-sys-primary);
+    outline-offset: 1px;
+  }
+
+  &--fuera {
+    opacity: 0.45;
+  }
+
+  &--pasado .ag-celda__numero {
+    color: var(--texto-tenue);
+  }
+
+  &--hoy .ag-celda__numero {
+    background: var(--mat-sys-primary);
+    color: var(--mat-sys-on-primary) !important;
+  }
+
+  &--elegida {
+    border-color: var(--mat-sys-primary);
+    box-shadow: inset 0 0 0 1px var(--mat-sys-primary);
+    background: color-mix(in srgb, var(--mat-sys-primary) 6%, transparent);
+  }
+}
+
+.ag-celda__numero {
+  align-self: flex-start;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 24px;
+  text-align: center;
+}
+
+.ag-celda__eventos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ag-celda__puntos {
+  display: none;
+  gap: 3px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.ag-pastilla {
+  --c: var(--c-actividad);
+  display: block;
+  min-width: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+  font-size: 11.5px;
+  line-height: 1.5;
+
+  &[data-color='reunion'] {
+    --c: var(--c-reunion);
+  }
+
+  &[data-color='recordatorio'] {
+    --c: var(--c-recordatorio);
+  }
+
+  &[data-color='cancelado'] {
+    --c: var(--c-cancelado);
+    text-decoration: line-through;
+  }
+
+  &--hecha {
+    opacity: 0.55;
+    text-decoration: line-through;
+  }
+}
+
+.ag-pastilla__texto {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ag-mas {
+  padding-left: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--texto-tenue);
+}
+
+.ag-ayuda {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 2px 0;
+  font-size: 12px;
+  color: var(--texto-tenue);
+
+  mat-icon {
+    width: 16px;
+    height: 16px;
+    font-size: 16px;
+  }
+}
+
+// ---------------- Día elegido y lista ----------------
+
+.ag-dia {
+  position: sticky;
+  top: 80px;
+}
+
+.ag-dia__cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 4px 12px;
+
+  h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+
+    &::first-letter {
+      text-transform: uppercase;
+    }
+  }
+}
+
+.ag-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ag-grupo {
+  padding: 4px 4px 14px;
+
+  & + & {
+    padding-top: 14px;
+    border-top: 1px solid var(--linea);
+  }
+
+  &--pasado {
+    opacity: 0.75;
+  }
+}
+
+.ag-grupo__titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+
+  small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--texto-tenue);
+  }
+
+  &--hoy {
+    color: var(--mat-sys-primary);
+  }
+}
+
+.ag-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--texto-tenue);
+
+  mat-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 40px;
+    opacity: 0.6;
+  }
+
+  p {
+    margin: 0 0 6px;
+  }
+}
+
+// ---------------- Responsivo ----------------
+
+@media (max-width: 1199px) {
+  .ag-cuerpo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ag-dia {
+    position: static;
+  }
+}
+
+@media (max-width: 767px) {
+  .ag-cabecera .mat-mdc-card-content {
+    padding: 16px !important;
+  }
+
+  .ag-barra,
+  .ag-controles {
+    justify-content: center;
+  }
+
+  .ag-mes {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .ag-mes__titulo {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .ag-leyenda {
+    margin-left: 0;
+  }
+
+  .ag-calendario {
+    padding: 8px;
+  }
+
+  .ag-grilla {
+    gap: 2px;
+  }
+
+  // En el celular la celda solo muestra el número y puntos de color.
+  .ag-celda {
+    min-height: 52px;
+    align-items: center;
+    padding: 4px 2px;
+    border-color: transparent;
+  }
+
+  .ag-celda__numero {
+    align-self: center;
+  }
+
+  .ag-celda__eventos {
+    display: none;
+  }
+
+  .ag-celda__puntos {
+    display: flex;
+  }
+
+  .ag-ayuda {
+    display: none;
+  }
+}

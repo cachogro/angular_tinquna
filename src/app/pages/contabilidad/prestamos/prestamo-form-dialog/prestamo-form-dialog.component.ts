@@ -2,6 +2,7 @@
 // Otorgar un préstamo a una persona del personal interno: genera un recibo
 // de EGRESO (sale de caja o banco), un DEBE en su kardex PERSONAL y la línea
 // OTORGAMIENTO del sub-libro del préstamo.
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -45,7 +46,7 @@ import {
   nombrePersona,
 } from '../../components/personal-interno.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 /** La cuota no puede superar el monto prestado (error en el control cuota). */
 function cuotaNoMayorQueMonto(g: AbstractControl): ValidationErrors | null {
   const monto = Number(g.get('monto')?.value);
@@ -103,7 +104,7 @@ export class PrestamoFormDialogComponent implements OnInit {
   readonly form = new FormGroup(
     {
       idPersona: new FormControl<string | null>(null, [Validators.required]),
-      fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+      fecha: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
       descripcion: new FormControl('', [
         Validators.required,
         sinSoloEspacios,
@@ -166,6 +167,7 @@ export class PrestamoFormDialogComponent implements OnInit {
     if (this.form.invalid || this.pago.invalid) {
       this.form.markAllAsTouched();
       this.pago.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const v = this.form.getRawValue();

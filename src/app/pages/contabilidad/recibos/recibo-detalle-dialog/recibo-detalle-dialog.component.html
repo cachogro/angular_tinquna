@@ -20,6 +20,9 @@
     <div class="rd-tile">
       <small>Estado</small>
       <strong>{{ estadoLabel(r) }}</strong>
+      @if (r.estado === 'ANULADO') {
+      <div class="anulacion-info">{{ r | anulacion }}</div>
+      }
     </div>
      <div class="rd-tile">
       <small>Generado</small>

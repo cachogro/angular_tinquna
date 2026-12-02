@@ -1,0 +1,35 @@
+@if (habilitado) {
+<!-- Input oculto: solo da el valor y el tope al calendario. -->
+<input class="ft-oculto" [matDatepicker]="dp" [value]="fecha()" [max]="hoy"
+  (dateChange)="elegir($event.value)" tabindex="-1" aria-hidden="true" />
+<mat-datepicker #dp></mat-datepicker>
+
+@if (iso()) {
+<div class="ft ft--activa">
+  <button mat-icon-button class="ft__flecha" (click)="moverDia(-1)" matTooltip="Día anterior"
+    aria-label="Día anterior">
+    <mat-icon>chevron_left</mat-icon>
+  </button>
+  <button type="button" class="ft__fecha" (click)="dp.open()"
+    matTooltip="Fecha de trabajo (migración): todos los calendarios se abren aquí y los registros nuevos la proponen. Clic para cambiarla.">
+    <mat-icon>event</mat-icon>
+    <span class="ft__etiqueta">Trabajando el</span>
+    <strong>{{ texto() }}</strong>
+  </button>
+  <button mat-icon-button class="ft__flecha" (click)="moverDia(1)" [disabled]="esHoyOFutura()"
+    matTooltip="Día siguiente" aria-label="Día siguiente">
+    <mat-icon>chevron_right</mat-icon>
+  </button>
+  <button mat-icon-button class="ft__flecha" (click)="quitar()"
+    matTooltip="Quitar la fecha de trabajo: volver a la fecha actual" aria-label="Quitar fecha de trabajo">
+    <mat-icon>close</mat-icon>
+  </button>
+</div>
+} @else {
+<button type="button" class="ft" (click)="dp.open()"
+  matTooltip="Migración: elegir el día que estás cargando (ej. 12/10/2026). Todos los calendarios se abrirán en esa fecha.">
+  <mat-icon>edit_calendar</mat-icon>
+  <span class="ft__etiqueta">Fecha de trabajo</span>
+</button>
+}
+}

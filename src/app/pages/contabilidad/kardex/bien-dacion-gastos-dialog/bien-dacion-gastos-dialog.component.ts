@@ -3,6 +3,8 @@
 // nombre, arreglos, pintura...). Cada uno es un egreso directo de la caja de
 // flujo o de la libreta bancaria, sin recibo, y no toca el kardex del dueño.
 // Con el bien ya VENDIDO el diálogo queda solo de consulta.
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import {
@@ -47,8 +49,10 @@ import {
   num,
 } from '../../components/personal-interno.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
+import { ConceptoAutocompleteComponent } from '../../components/concepto-autocomplete/concepto-autocomplete.component';
+import { MatAutocompleteModule } from '@angular/material/autocomplete';
 export interface BienDacionGastosDialogData {
   bien: BienDacionPago;
   nombreDestinatario: string;
@@ -58,6 +62,9 @@ export interface BienDacionGastosDialogData {
   selector: 'app-bien-dacion-gastos-dialog',
   standalone: true,
   imports: [
+    AnulacionPipe,
+    ConceptoAutocompleteComponent,
+    MatAutocompleteModule,
     PlanCuentaPipe,
     CommonModule,
     ReactiveFormsModule,
@@ -101,7 +108,7 @@ export class BienDacionGastosDialogComponent {
     : null;
 
   readonly form = new FormGroup({
-    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fecha: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     concepto: new FormControl('', [Validators.required, Validators.maxLength(255)]),
     monto: new FormControl<number | string | null>(null, [
       Validators.required,
@@ -128,7 +135,7 @@ export class BienDacionGastosDialogComponent {
   }
 
   nuevoGasto(): void {
-    this.form.reset({ fecha: ahoraServidor(), concepto: '', monto: null });
+    this.form.reset({ fecha: fechaPropuesta(), concepto: '', monto: null });
     this.pago = crearFormDatosPago();
     this.agregando.set(true);
   }
@@ -141,6 +148,7 @@ export class BienDacionGastosDialogComponent {
     if (this.form.invalid || this.pago.invalid) {
       this.form.markAllAsTouched();
       this.pago.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const v = this.form.getRawValue();

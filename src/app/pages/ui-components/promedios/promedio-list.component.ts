@@ -1,5 +1,8 @@
 // src/app/pages/ui-components/promedios/promedio-list.component.ts
 import { CommonModule } from '@angular/common';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
+import { RegistroMineralService } from '../services/registro-mineral.service';
+import { CodificacionCatalogo } from '../models/registro-mineral.models';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,12 +39,18 @@ import { fechaFmt } from 'src/app/pages/contabilidad/components/personal-interno
     MatPaginatorModule,
     MatProgressSpinnerModule,
     MatDialogModule,
+    MatButtonToggleModule,
   ],
   templateUrl: './promedio-list.component.html',
   styleUrl: './promedio-list.component.scss',
 })
 export class PromedioListComponent implements OnInit {
   private readonly service = inject(PromedioMineralService);
+  private readonly registroService = inject(RegistroMineralService);
+
+  /** Filtro rápido por codificación del promedio (AC, ICC...). */
+  readonly codificaciones = signal<CodificacionCatalogo[]>([]);
+  readonly codificacionControl = new FormControl<string>('', { nonNullable: true });
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
@@ -76,6 +85,10 @@ export class PromedioListComponent implements OnInit {
     this.orderDirectionControl.valueChanges.subscribe(() =>
       this.reiniciarYcargar(),
     );
+    this.codificacionControl.valueChanges.subscribe(() => this.reiniciarYcargar());
+    this.registroService.getAllCodificaciones().subscribe({
+      next: (cods) => this.codificaciones.set((cods ?? []).filter((c) => c.activo !== false)),
+    });
     this.cargar();
   }
 
@@ -91,6 +104,7 @@ export class PromedioListComponent implements OnInit {
         page: this.pageIndex + 1,
         limit: this.pageSize,
         busqueda: this.searchControl.value?.trim() || undefined,
+        idCodificacion: this.codificacionControl.value || undefined,
         orderBy: 'id',
         orderDirection: this.orderDirectionControl.value ?? undefined,
       })

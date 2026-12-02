@@ -1,6 +1,7 @@
 // src/app/pages/contabilidad/prestamos/prestamo-detalle-dialog/prestamo-detalle-dialog.component.ts
 // Visor del préstamo (GET /:id): datos + sub-libro propio (OTORGAMIENTO,
 // DESCUENTO_SUELDO, ABONO) con DEBE / HABER / saldo.
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -115,7 +116,7 @@ export class PrestamoDetalleDialogComponent implements OnInit {
     this.dialog
       .open(PrestamoOperacionDialogComponent, {
         data,
-        width: modo === 'ABONO' ? '680px' : '560px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })

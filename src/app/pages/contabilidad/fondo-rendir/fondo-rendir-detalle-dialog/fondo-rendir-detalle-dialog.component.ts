@@ -1,6 +1,8 @@
 // src/app/pages/contabilidad/fondo-rendir/fondo-rendir-detalle-dialog/fondo-rendir-detalle-dialog.component.ts
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -19,10 +21,7 @@ import {
   FondoRendirCuentas,
 } from '../../models/fondo-rendir.models';
 import { FondoRendirService } from '../../services/fondo-rendir.service';
-import {
-  FondoRendirDetalleFormDialogComponent,
-  FondoRendirDetalleFormDialogData,
-} from '../fondo-rendir-detalle-form/fondo-rendir-detalle-form-dialog.component';
+import { FondoRendirComprobanteBarraComponent } from '../fondo-rendir-comprobante-barra/fondo-rendir-comprobante-barra.component';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   FondoRendirExcelDialogComponent,
@@ -32,8 +31,15 @@ import {
   FondoRendirReposicionDialogComponent,
   FondoRendirReposicionDialogData,
 } from '../fondo-rendir-reposicion-dialog/fondo-rendir-reposicion-dialog.component';
+import {
+  FondoRendirDevolucionDialogComponent,
+  FondoRendirDevolucionDialogData,
+} from '../fondo-rendir-devolucion-dialog/fondo-rendir-devolucion-dialog.component';
 import { ReciboService } from '../../services/recibo.service';
-import { mensajeErrorBlob } from '../../../../shared/utils/descarga-archivo.util';
+import {
+  FormatoReporte,
+  mensajeErrorBlob,
+} from '../../../../shared/utils/descarga-archivo.util';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 import { PlanCuentaPipe } from '../../../../shared/pipes/plan-cuenta.pipe';
@@ -46,6 +52,8 @@ export interface FondoRendirDetalleDialogData {
   selector: 'app-fondo-rendir-detalle-dialog',
   standalone: true,
   imports: [
+    AnulacionPipe,
+    FondoRendirComprobanteBarraComponent,
     PlanCuentaPipe,
     CommonModule,
     MatDialogModule,
@@ -117,55 +125,106 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
 
   // ---------- Comprobantes ----------
 
+  /** En el orden de la hoja física: por fecha y, dentro del día, como se cargaron. */
   readonly detalles = () =>
     [...(this.fondo()?.detalles ?? [])].sort(
-      (a, b) => Number(b.id) - Number(a.id),
+      (a, b) =>
+        String(a.fecha).localeCompare(String(b.fecha)) || Number(a.id) - Number(b.id),
     );
 
-  agregarComprobante(): void {
-    const fondo = this.fondo();
-    if (!fondo) return;
-    const data: FondoRendirDetalleFormDialogData = { fondo };
+  /** Suma de las líneas activas (lo que se muestra al pie de la tabla). */
+  totalLineas(): number {
+    return this.detalles()
+      .filter((d) => d.activo !== false)
+      .reduce((s, d) => s + this.num(d.monto), 0);
+  }
+
+  @ViewChild(FondoRendirComprobanteBarraComponent)
+  private barra?: FondoRendirComprobanteBarraComponent;
+
+  /** La barra guardó una línea: el fondo viene con los totales al día. */
+  alGuardarComprobante(fondo: FondoRendirCuentas): void {
+    this.fondo.set(fondo);
+    this.huboCambios = true;
+  }
+
+  /** Se puede corregir la entrega (monto, concepto, fecha, destinatario)
+   *  mientras siga PENDIENTE y sin comprobantes activos. Si se entregó con
+   *  recibo, el back corrige también el recibo y su salida de caja/banco. */
+  get puedeEditarEntrega(): boolean {
+    const f = this.fondo();
+    return (
+      !!f &&
+      f.estado === 'PENDIENTE' &&
+      !(f.detalles ?? []).some((d) => d.activo !== false)
+    );
+  }
+
+  async editarEntrega(): Promise<void> {
+    const f = this.fondo();
+    if (!f) return;
+    const { FondoRendirFormDialogComponent } = await import(
+      '../fondo-rendir-form-dialog/fondo-rendir-form-dialog.component'
+    );
     this.dialog
-      .open(FondoRendirDetalleFormDialogComponent, {
-        data,
-        width: '560px',
+      .open(FondoRendirFormDialogComponent, {
+        data: { fondo: f },
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
       .afterClosed()
-      .subscribe((fondoActualizado: FondoRendirCuentas | undefined) => {
-        if (!fondoActualizado) return;
+      .subscribe((r) => {
+        if (!r) return;
         this.huboCambios = true;
         this.cargar();
       });
   }
 
+  /** Trae la línea a la barra de carga para corregirla. */
   editarComprobante(d: DetalleFondoRendir): void {
-    const fondo = this.fondo();
-    if (!fondo) return;
-    const data: FondoRendirDetalleFormDialogData = { fondo, detalle: d };
-    this.dialog
-      .open(FondoRendirDetalleFormDialogComponent, {
-        data,
-        width: '560px',
-        maxWidth: '95vw',
-        autoFocus: false,
-      })
-      .afterClosed()
-      .subscribe((fondoActualizado: FondoRendirCuentas | undefined) => {
-        if (!fondoActualizado) return;
+    this.barra?.editar(d);
+  }
+
+  /** "6" de la hoja física; sin N° de hoja, el N° del fondo. */
+  numeroHoja(f: FondoRendirCuentas | null | undefined): string {
+    return f ? String(f.numeroHoja ?? f.id) : String(this.data.id);
+  }
+
+  cambiarNumeroHoja(f: FondoRendirCuentas): void {
+    const actual = f.numeroHoja != null ? String(f.numeroHoja) : '';
+    const texto = window.prompt(
+      'N° de la hoja física "RENDICIÓN DE CUENTAS N° …" (vacío = usar el N° ' + f.id + ' del sistema):',
+      actual,
+    );
+    if (texto === null) return;
+    const limpio = texto.trim();
+    const numero = limpio === '' ? null : Number(limpio);
+    if (numero !== null && (!Number.isInteger(numero) || numero < 1)) {
+      this.snackBar.open('El N° de hoja debe ser un número entero mayor a 0', 'Cerrar', { duration: 4000 });
+      return;
+    }
+    this.fondoRendirService.cambiarNumeroHoja(f.id, numero).subscribe({
+      next: (fondo) => {
+        this.fondo.set(fondo);
         this.huboCambios = true;
-        this.cargar();
-      });
+      },
+      error: (err) =>
+        this.snackBar.open(err?.error?.message ?? 'No se pudo cambiar el N° de hoja', 'Cerrar', {
+          duration: 5000,
+        }),
+    });
   }
 
   anularComprobante(d: DetalleFondoRendir): void {
+    const esDevolucion = d.tipo === 'DEVOLUCION';
     this.dialog
       .open(ConfirmDialogComponent, {
         data: {
-          title: 'Anular comprobante',
-          message: `¿Confirmas anular el comprobante "${d.concepto}" por ${this.num(d.monto).toFixed(2)}? Deja de contar como justificado.`,
+          title: esDevolucion ? 'Anular devolución' : 'Anular comprobante',
+          message: esDevolucion
+            ? `¿Confirmas anular la devolución de ${this.num(d.monto).toFixed(2)}? Se revierte su ingreso en caja/banco${d.idRecibo ? ' y se anula su recibo' : ''}, y el monto vuelve a quedar pendiente.`
+            : `¿Confirmas anular el comprobante "${d.concepto}" por ${this.num(d.monto).toFixed(2)}? Deja de contar como justificado.`,
           confirmLabel: 'Anular',
           cancelLabel: 'Cancelar',
           tone: 'danger',
@@ -179,7 +238,7 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
           next: (fondo) => {
             this.fondo.set(fondo);
             this.huboCambios = true;
-            this.snackBar.open('Comprobante anulado', 'Cerrar', {
+            this.snackBar.open(esDevolucion ? 'Devolución anulada' : 'Comprobante anulado', 'Cerrar', {
               duration: 3000,
             });
           },
@@ -195,14 +254,81 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
 
   // ---------- Cargar a kardex ----------
 
-  get puedeCerrarConDeuda(): boolean {
+  /** Le queda saldo por rendir: se puede devolver, dar por rendido o cargar a kardex. */
+  get tieneSaldoPendiente(): boolean {
     const f = this.fondo();
-    // Solo tiene sentido si el destinatario todavía debe rendir cuentas.
     return (
       !!f &&
       (f.estado === 'PENDIENTE' || f.estado === 'RENDIDO_PARCIAL') &&
       this.num(f.saldoPendiente) > 0
     );
+  }
+
+  /** Un externo no está registrado: no tiene kardex. */
+  esExterno(f: FondoRendirCuentas): boolean {
+    return !f.idPersona && !f.idActorProductivoMinero;
+  }
+
+  get puedeCerrarConDeuda(): boolean {
+    const f = this.fondo();
+    // Solo si el destinatario todavía debe rendir cuentas y tiene kardex.
+    return !!f && this.tieneSaldoPendiente && !this.esExterno(f);
+  }
+
+  // ---------- Devolver el saldo no gastado (ingresa a caja o banco) ----------
+
+  devolverSaldo(): void {
+    const f = this.fondo();
+    if (!f) return;
+    const data: FondoRendirDevolucionDialogData = {
+      fondo: f,
+      destinatario: this.nombreDestinatario(f),
+    };
+    this.dialog
+      .open(FondoRendirDevolucionDialogComponent, {
+        data,
+        width: ANCHO_DIALOGO_PAGO,
+        maxWidth: '95vw',
+        autoFocus: false,
+      })
+      .afterClosed()
+      .subscribe((fondo: FondoRendirCuentas | undefined) => {
+        if (!fondo) return;
+        this.fondo.set(fondo);
+        this.huboCambios = true;
+      });
+  }
+
+  // ---------- Hoja "Rendición de cuentas N° X" ----------
+
+  readonly descargandoRendicion = signal(false);
+
+  descargarRendicion(f: FondoRendirCuentas, formato: FormatoReporte = 'PDF'): void {
+    if (this.descargandoRendicion()) return;
+    this.descargandoRendicion.set(true);
+    this.fondoRendirService.descargarRendicion(f.id, formato).subscribe({
+      next: (blob) => {
+        this.descargandoRendicion.set(false);
+        const url = window.URL.createObjectURL(blob);
+        if (formato === 'PDF') {
+          window.open(url, '_blank');
+        } else {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `rendicion-cuentas-fondo-${f.id}.xlsx`;
+          a.click();
+        }
+        setTimeout(() => window.URL.revokeObjectURL(url), 60000);
+      },
+      error: async (err) => {
+        this.descargandoRendicion.set(false);
+        this.snackBar.open(
+          (await mensajeErrorBlob(err)) ?? 'No se pudo generar la rendición de cuentas',
+          'Cerrar',
+          { duration: 5000 },
+        );
+      },
+    });
   }
 
   cerrarConDeuda(): void {
@@ -300,7 +426,7 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
     this.dialog
       .open(FondoRendirReposicionDialogComponent, {
         data,
-        width: '620px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -348,6 +474,35 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
       });
   }
 
+  /** Anula el pago/reposición (su recibo) para corregir fecha o montos:
+   *  el back revierte caja/banco y kardex y el fondo vuelve a por pagar. */
+  anularReposicion(f: FondoRendirCuentas): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: 'Anular pago',
+          message: `Se anula ${f.idReciboReposicion ? 'el recibo ' + this.codigoReciboReposicion(f) + ' d' : 'el movimiento sin recibo d'}el pago (Bs ${this.num(f.montoRepuesto).toFixed(2)}): se revierte su egreso de caja o banco y, si se cargó a un kardex, esa deuda; los saldos se recalculan. El fondo vuelve a quedar por pagar y sus comprobantes se pueden corregir. ¿Confirmas?`,
+          confirmLabel: 'Anular pago',
+          cancelLabel: 'Cancelar',
+          tone: 'danger',
+          icon: 'undo',
+        },
+      })
+      .afterClosed()
+      .subscribe((ok: boolean) => {
+        if (!ok) return;
+        this.fondoRendirService.anularReposicion(f.id).subscribe({
+          next: (fondo) => {
+            this.fondo.set(fondo);
+            this.huboCambios = true;
+            this.snackBar.open('Pago anulado: corrige y vuelve a pagar', 'Cerrar', { duration: 4000 });
+          },
+          error: (err) =>
+            this.snackBar.open(err?.error?.message ?? 'No se pudo anular el pago', 'Cerrar', { duration: 6000 }),
+        });
+      });
+  }
+
   /** "C-0007" — código del recibo de devolución del excedente. */
   codigoReciboReposicion(f: FondoRendirCuentas): string {
     const r = f.reciboReposicion;
@@ -380,6 +535,7 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
   tipoLineaLabel(d: DetalleFondoRendir): string {
     if (d.tipo === 'SALDO_FAVOR') return 'Saldo a favor';
     if (d.tipo === 'SIN_COMPROBANTE') return 'Sin comprobante';
+    if (d.tipo === 'DEVOLUCION') return 'Devolución a caja';
     return '';
   }
 
@@ -405,9 +561,10 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
 
   // ---------- Presentación ----------
 
-  /** Quien aprobó la entrega, tomado del recibo generado al entregar el fondo. */
+  /** Quien aprobó la entrega: guardado en el fondo (también sin recibo); en
+   *  fondos antiguos, del recibo de la entrega. */
   nombreAprobador(f: FondoRendirCuentas): string {
-    const p = f.recibo?.personaAutorizo;
+    const p = f.personaAutorizo ?? f.recibo?.personaAutorizo;
     if (!p) return '—';
     return `${p.nombres} ${p.apellidoPaterno ?? ''} ${p.apellidoMaterno ?? ''}`
       .trim()
@@ -421,7 +578,14 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
         .replace(/\s+/g, ' ');
     }
     if (f.actorProductivoMinero) return f.actorProductivoMinero.nombre;
+    if (f.nombresApellidos) return `${f.nombresApellidos} (externo)`;
     return '—';
+  }
+
+  /** "C-1030" del recibo de la entrega, o "Sin recibo" (respaldo: la hoja de rendición). */
+  respaldoEntrega(f: FondoRendirCuentas): string {
+    const r = f.recibo;
+    return r ? `Recibo ${r.serie}-${String(r.numero).padStart(4, '0')}` : `Sin recibo · Rendición N° ${this.numeroHoja(f)}`;
   }
 
   estadoLabel(estado: EstadoFondoRendir): string {
@@ -431,6 +595,7 @@ export class FondoRendirDetalleDialogComponent implements OnInit {
       RENDIDO_TOTAL: 'Rendido total',
       RENDIDO_EN_EXCESO: 'Rendido en exceso',
       CERRADO_CON_DEUDA: 'Cerrado con deuda',
+      ANULADO: 'Anulado',
     }[estado];
   }
 

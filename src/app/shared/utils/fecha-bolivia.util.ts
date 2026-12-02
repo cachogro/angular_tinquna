@@ -35,6 +35,17 @@ export function fechaBoliviaAInputDate(fecha: string | null | undefined): Date |
   return a && m && d ? new Date(a, m - 1, d) : null;
 }
 
+/** "YYYY-MM-DD" del día elegido en un datepicker (Date local), para el back.
+ *  Inverso de fechaBoliviaAInputDate. Sin fecha (o inválida) → ''. */
+export function fechaInputAIso(fecha: Date | string | null | undefined): string {
+  if (!fecha) return '';
+  if (typeof fecha === 'string') return fecha.slice(0, 10);
+  if (isNaN(fecha.getTime())) return '';
+  const m = String(fecha.getMonth() + 1).padStart(2, '0');
+  const d = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${m}-${d}`;
+}
+
 const formatoHoraFechaBolivia = new Intl.DateTimeFormat('en-GB', {
   timeZone: ZONA_BOLIVIA,
   year: 'numeric',

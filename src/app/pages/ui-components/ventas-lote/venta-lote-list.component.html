@@ -2,7 +2,7 @@
   <mat-card-header>
     <div>
       <mat-card-title class="m-b-0">Ventas de Lote</mat-card-title>
-      <mat-card-subtitle class="m-b-0">Anticipos de cada cliente y cobro de los lotes vendidos, en comercio interno y exportación</mat-card-subtitle>
+      <mat-card-subtitle class="m-b-0">A quién se vendió cada lote, cuánto se invirtió, cuánto se ganó y lo que falta cobrar</mat-card-subtitle>
     </div>
   </mat-card-header>
 
@@ -14,7 +14,7 @@
         </div>
       </mat-tab>
 
-      <mat-tab label="Por lote">
+      <mat-tab label="Ventas">
         <div class="vll-tab">
     <div class="vll-acciones">
       <button mat-flat-button color="primary" (click)="nueva()">
@@ -65,7 +65,11 @@
           <th mat-header-cell *matHeaderCellDef>Lote</th>
           <td mat-cell *matCellDef="let v">
             <strong>{{ v.codigoLote || '—' }}</strong>
-            <small class="vll-apagado"> · {{ v.promedioMineral?.codigo }}</small>
+            @if ((v.promedios?.length ?? 0) > 1) {
+            <small class="vll-apagado"> · {{ v.promedios?.length }} promedios</small>
+            } @else {
+            <small class="vll-apagado"> · {{ v.promedios?.[0]?.promedioMineral?.codigo }}</small>
+            }
           </td>
         </ng-container>
         <ng-container matColumnDef="cliente">
@@ -111,7 +115,7 @@
           </td>
         </ng-container>
         <ng-container matColumnDef="utilidad">
-          <th mat-header-cell *matHeaderCellDef class="vll-num">Utilidad (Bs)</th>
+          <th mat-header-cell *matHeaderCellDef class="vll-num">Ganancia (Bs)</th>
           <td mat-cell *matCellDef="let v" class="vll-num" [class.vll-negativo]="(v.utilidadBolivianos ?? 0) < 0"
             [class.vll-positivo]="(v.utilidadBolivianos ?? -1) >= 0">
             {{ v.utilidadBolivianos != null ? (v.utilidadBolivianos | number:'1.2-2') : '—' }}
@@ -134,13 +138,13 @@
             </button>
             @if (puedeCobrar(v)) {
             <button mat-icon-button color="primary"
-              [matTooltip]="v.estado === 'LIQUIDADA' ? 'Registrar pago' : 'Registrar anticipo'"
+              [matTooltip]="v.estado === 'LIQUIDADA' ? 'Registrar pago del cliente (ingreso a caja o banco)' : 'Registrar anticipo'"
               (click)="registrarCobro(v)">
               <mat-icon>call_received</mat-icon>
             </button>
             }
             @if (v.estado === 'ABIERTA') {
-            <button mat-icon-button matTooltip="Registrar liquidación" (click)="liquidar(v)">
+            <button mat-icon-button matTooltip="Registrar precio de venta" (click)="liquidar(v)">
               <mat-icon>gavel</mat-icon>
             </button>
             <button mat-icon-button color="warn" matTooltip="Anular venta" (click)="anular(v)">

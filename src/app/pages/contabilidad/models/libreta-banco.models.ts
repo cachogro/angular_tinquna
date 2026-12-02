@@ -3,6 +3,7 @@
 // El back devuelve los montos como string ("3300.00").
 
 export type TipoMovimientoBanco = 'DEBE' | 'HABER';
+import { KardexDestino } from 'src/app/shared/utils/kardex-destino.util';
 export type EstadoPeriodoBanco = 'ABIERTO' | 'CERRADO';
 export type TipoPeriodoBanco = 'MENSUAL' | 'GESTION';
 
@@ -55,6 +56,10 @@ export interface MovimientoBanco {
   facturaRecibo?: string | null;
   /** Beneficiario / contraparte. Si hay persona vinculada, el back lo deriva de ella. */
   nombresApellidos?: string | null;
+  /** Kardex al que fue dirigido (solo si corresponde): "- KA-005 TOQA KASA". */
+  kardexDestino?: KardexDestino[];
+  /** Sin kardex destino: kardex de la persona/actor, solo de referencia. */
+  kardexReferencia?: KardexDestino[];
   /** Persona CI vinculada (null = texto libre). */
   idPersona?: string | null;
   persona?: PersonaMovimientoRef | null;
@@ -63,6 +68,11 @@ export interface MovimientoBanco {
   actorProductivoMinero?: { id: string; nombre: string } | null;
   idCliente?: string | null;
   cliente?: { id: string; nombre: string } | null;
+  /** Laboratorio o inversión vinculados (con kardex). */
+  idLaboratorio?: string | null;
+  laboratorio?: { id: string; nombre: string } | null;
+  idInversion?: string | null;
+  inversion?: { id: string; nombre: string } | null;
   /** Usuario (login) que registró el movimiento. */
   usuarioRegistro?: string | null;
   /** Presente cuando el movimiento nace de un traspaso caja↔banco. */
@@ -110,7 +120,7 @@ export interface MovimientoBancoDetalle extends MovimientoBanco {
     tipo: 'INGRESO' | 'EGRESO';
     estado: string;
   } | null;
-  traspaso?: { id: string; tipo: 'DEPOSITO' | 'RETIRO'; concepto: string } | null;
+  traspaso?: { id: string; tipo: 'DEPOSITO' | 'RETIRO' | 'COMPRA_USD' | 'ENTRE_BANCOS'; concepto: string } | null;
   idMovimientoKardex?: string | null;
   movimientoKardex?: {
     id: string;
@@ -155,11 +165,18 @@ export interface GuardarMovimientoBancoRequest {
   facturaRecibo?: string;
   /** Texto libre, mismo catálogo de "Forma de pago" que Recibos. */
   tipoTransaccion: string;
-  /** Contraparte: UNA de persona CI, actor productivo o cliente; sin
-   *  ninguna = texto libre en `nombresApellidos`. */
+  /** Contraparte: UNA de persona CI, actor productivo, cliente, laboratorio
+   *  o inversión; sin ninguna = texto libre en `nombresApellidos`. */
   idPersona?: string | number | null;
   idActorProductivoMinero?: string | null;
   idCliente?: string | null;
+  idLaboratorio?: string | null;
+  idInversion?: string | null;
+  /** Sub-kardex elegido del titular (ej. KA-005-2). Sin él, el back usa el
+   *  kardex principal abierto. Debe ser del titular indicado. */
+  idKardex?: string;
+  /** Al editar uno ya cargado en un kardex: true lo saca del kardex (queda solo en la libreta). */
+  quitarKardex?: boolean;
   /** Texto del beneficiario. Con `idPersona` y sin esto, el back lo deriva de la persona. */
   nombresApellidos?: string;
   concepto: string;

@@ -1,3 +1,4 @@
+import { KardexDestino } from 'src/app/shared/utils/kardex-destino.util';
 // src/app/pages/contabilidad/models/recibo.models.ts
 // Recibos de caja: INGRESO (serie R) / EGRESO (serie C). `numero` es
 // correlativo GLOBAL por serie (nunca reinicia); el código legible es
@@ -121,11 +122,17 @@ export interface DetalleRecibo {
   planCuentas?: PlanCuentas | null;
   /** Línea de kardex generada por esta porción; null si destino=EFECTIVO. */
   idMovimientoKardex?: string | null;
+  /** La línea de kardex (para saber si fue al principal o a un sub-kardex). */
+  movimientoKardex?: { id: string; idKardex: string } | null;
   activo?: boolean;
 }
 
 export interface Recibo {
   id: string;
+  /** Kardex al que fue dirigido (solo en la lista): código y titular. */
+  kardexDestino?: KardexDestino[];
+  /** Sin kardex destino: kardex de la persona/actor, solo de referencia. */
+  kardexReferencia?: KardexDestino[];
   tipo: TipoRecibo;
   serie: SerieRecibo;
   estado: EstadoRecibo;

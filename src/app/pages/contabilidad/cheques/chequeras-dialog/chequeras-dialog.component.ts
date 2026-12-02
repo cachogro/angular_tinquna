@@ -2,6 +2,7 @@
 // Chequeras de una cuenta bancaria: talonarios que entregó el banco (con
 // cuántos cheques le quedan a cada uno) y los cheques ya usados, para
 // marcarlos como cobrados, revalidarlos o anular uno que no se usó.
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import {
@@ -36,6 +37,10 @@ import { ChequeService } from '../../services/cheque.service';
 
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
+import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
+import { MatDatepickerModule } from '@angular/material/datepicker';
+import { fechaBoliviaAInputDate, fechaInputAIso } from 'src/app/shared/utils/fecha-bolivia.util';
+import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
 export interface ChequerasDialogData {
   idCuentaBancaria: number;
   /** Texto para el título, ej. "BANCO UNIÓN · 1000002925 (Bs)". */
@@ -48,7 +53,11 @@ type FiltroEstado = EstadoCheque | 'TODOS';
   selector: 'app-chequeras-dialog',
   standalone: true,
   imports: [
+    MayusculasDirective,
+    AnulacionPipe,
     EnteroInputDirective,
+    FechaInputDirective,
+    MatDatepickerModule,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
@@ -73,6 +82,8 @@ export class ChequerasDialogComponent implements OnInit {
 
   readonly diasCobro = DIAS_COBRO_CHEQUE;
   readonly hoy = new Date(ahoraServidor().getTime() - 4 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  /** Hoy como Date: tope de los calendarios. */
+  readonly hoyFecha = fechaBoliviaAInputDate(this.hoy)!;
 
   readonly cargando = signal(true);
   readonly ocupado = signal(false);
@@ -107,7 +118,7 @@ export class ChequerasDialogComponent implements OnInit {
   readonly vencidos = computed(() => this.cheques().filter((c) => c.vencido).length);
 
   /** Fecha que se usa al marcar un cheque como cobrado. */
-  fechaCobro = this.hoy;
+  fechaCobro: Date | null = fechaBoliviaAInputDate(this.hoy);
 
   // ---------- formulario de talonario ----------
   talonarioEditando: TalonarioCheque | null = null;
@@ -117,8 +128,8 @@ export class ChequerasDialogComponent implements OnInit {
     serie: ['', [Validators.maxLength(20)]],
     numeroInicial: [null as number | null, [Validators.required, Validators.min(1)]],
     numeroFinal: [null as number | null, [Validators.required, Validators.min(1)]],
-    fechaRecepcion: [this.hoy, [Validators.required]],
-    fechaVencimiento: [''],
+    fechaRecepcion: [fechaBoliviaAInputDate(this.hoy) as Date | null, [Validators.required]],
+    fechaVencimiento: [null as Date | null],
     observacion: ['', [Validators.maxLength(255)]],
   });
 
@@ -163,7 +174,7 @@ export class ChequerasDialogComponent implements OnInit {
 
   nuevoTalonario(): void {
     this.talonarioEditando = null;
-    this.talonarioForm.reset({ serie: '', fechaRecepcion: this.hoy, fechaVencimiento: '', observacion: '' });
+    this.talonarioForm.reset({ serie: '', fechaRecepcion: fechaBoliviaAInputDate(this.hoy), fechaVencimiento: null, observacion: '' });
     this.mostrarFormTalonario = true;
   }
 
@@ -173,8 +184,8 @@ export class ChequerasDialogComponent implements OnInit {
       serie: t.serie ?? '',
       numeroInicial: t.numeroInicial,
       numeroFinal: t.numeroFinal,
-      fechaRecepcion: t.fechaRecepcion,
-      fechaVencimiento: t.fechaVencimiento ?? '',
+      fechaRecepcion: fechaBoliviaAInputDate(t.fechaRecepcion),
+      fechaVencimiento: fechaBoliviaAInputDate(t.fechaVencimiento),
       observacion: t.observacion ?? '',
     });
     this.mostrarFormTalonario = true;
@@ -206,8 +217,8 @@ export class ChequerasDialogComponent implements OnInit {
         ...(v.serie?.trim() ? { serie: v.serie.trim() } : {}),
         numeroInicial: Number(v.numeroInicial),
         numeroFinal: Number(v.numeroFinal),
-        fechaRecepcion: v.fechaRecepcion!,
-        ...(v.fechaVencimiento ? { fechaVencimiento: v.fechaVencimiento } : {}),
+        fechaRecepcion: fechaInputAIso(v.fechaRecepcion),
+        ...(v.fechaVencimiento ? { fechaVencimiento: fechaInputAIso(v.fechaVencimiento) } : {}),
         ...(v.observacion?.trim() ? { observacion: v.observacion.trim() } : {}),
       }),
       this.talonarioEditando
@@ -242,7 +253,7 @@ export class ChequerasDialogComponent implements OnInit {
       return;
     }
     this.ejecutar(
-      this.chequeService.cobrar(c.id, this.fechaCobro),
+      this.chequeService.cobrar(c.id, fechaInputAIso(this.fechaCobro)),
       `Cheque N° ${c.numero} marcado como cobrado`,
     );
   }

@@ -36,6 +36,16 @@ export class MovimientoKardexService {
     return this.http.post<MovimientoKardex>(this.baseUrl, data);
   }
 
+  /** Corrige el kardex de una línea cargada por error: `idKardex` la pasa a
+   *  ese kardex (recalcula los dos); `quitarKardex` la saca del kardex (el
+   *  dinero queda en la caja o la libreta). 400 si la generó un documento. */
+  cambiarKardex(
+    id: string | number,
+    body: { idKardex?: string; quitarKardex?: boolean },
+  ): Observable<MovimientoKardex | null> {
+    return this.http.patch<MovimientoKardex | null>(`${this.baseUrl}/${id}/cambiar-kardex`, body);
+  }
+
   /** Baja lógica — recalcula el saldo sin ese movimiento. Solo si el kardex
    *  está abierto. */
   cambiarEstado(

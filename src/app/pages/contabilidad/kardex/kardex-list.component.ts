@@ -1,6 +1,6 @@
 // src/app/pages/contabilidad/kardex/kardex-list.component.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
@@ -36,7 +36,7 @@ import {
 } from './kardex-gestion/kardex-gestion.component';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { RolCodigo } from 'src/app/core/auth/models/auth.models';
-import { ConfirmDialogComponent } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
+import { ConfirmDialogComponent, ConfirmDialogValor } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
 
@@ -87,7 +87,6 @@ export class KardexListComponent implements OnInit {
   readonly columnas = [
     'idRegistro', 'codigo',
     'destinatario',
-    'numero',
     'tipo',
     'descripcion',
     // Estado + actividad en una sola columna (ver estado en el .html).
@@ -101,6 +100,27 @@ export class KardexListComponent implements OnInit {
   readonly descargandoDeudas = signal(false);
   readonly registros = signal<Kardex[]>([]);
   readonly total = signal(0);
+  /** Principales desplegados (muestran sus sub-kardex debajo). */
+  readonly expandidos = signal<ReadonlySet<string>>(new Set());
+  /** Ids de las filas que son sub-kardex desplegados (sangría y fondo). */
+  private idsHijas = new Set<string>();
+  /** Filas de la tabla: cada principal y, si está desplegado, sus sub-kardex. */
+  readonly filas = computed(() => {
+    const abiertos = this.expandidos();
+    const hijas = new Set<string>();
+    const filas: Kardex[] = [];
+    for (const k of this.registros()) {
+      filas.push(k);
+      if (abiertos.has(k.id)) {
+        for (const s of k.subKardexes ?? []) {
+          hijas.add(s.id);
+          filas.push(s);
+        }
+      }
+    }
+    this.idsHijas = hijas;
+    return filas;
+  });
   /** Id del kardex que se está reactivando (spinner del botón). */
   readonly reactivandoId = signal<string | null>(null);
 
@@ -182,6 +202,8 @@ export class KardexListComponent implements OnInit {
         busqueda: this.searchControl.value?.trim() || undefined,
         orderBy: this.orderByControl.value,
         orderDirection: this.orderDirectionControl.value ?? undefined,
+        // Sub-kardex colapsados bajo su principal (con búsqueda, lista plana).
+        agruparSubKardex: true,
       })
       .subscribe({
         next: (res) => {
@@ -200,6 +222,29 @@ export class KardexListComponent implements OnInit {
           );
         },
       });
+  }
+
+  /** Cantidad de sub-kardex que cuelgan del principal (0 = no despliega). */
+  cantidadSubs(k: Kardex): number {
+    return k.subKardexes?.length ?? 0;
+  }
+
+  esHija(k: Kardex): boolean {
+    return this.idsHijas.has(k.id);
+  }
+
+  estaExpandido(k: Kardex): boolean {
+    return this.expandidos().has(k.id);
+  }
+
+  alternarSubs(k: Kardex, ev?: Event): void {
+    ev?.stopPropagation();
+    this.expandidos.update((actual) => {
+      const nuevo = new Set(actual);
+      if (nuevo.has(k.id)) nuevo.delete(k.id);
+      else nuevo.add(k.id);
+      return nuevo;
+    });
   }
 
   onPageChange(event: PageEvent): void {
@@ -244,6 +289,33 @@ export class KardexListComponent implements OnInit {
           this.snackBar.open(
             (await mensajeErrorBlob(err)) ??
               'No se pudo generar el resumen de deudas',
+            'Cerrar',
+            { duration: 5000 },
+          );
+        },
+      });
+  }
+
+  /** Saldos de todos los kardex abiertos de la pestaña activa (nos debe /
+   *  le debemos), agrupados por titular con sus sub-kardex y asociados. */
+  descargarSaldosKardex(formato: FormatoReporte = 'EXCEL'): void {
+    if (this.descargandoDeudas()) return;
+    const tipo = this.pestanas[this.pestanaIndex].tipo;
+    this.descargandoDeudas.set(true);
+    this.kardexService
+      .descargarSaldosKardex(tipo ? { tipo } : {}, formato)
+      .subscribe({
+        next: (blob) => {
+          this.descargandoDeudas.set(false);
+          descargarBlob(
+            blob,
+            `saldos-kardex${tipo ? '-' + tipo.toLowerCase() : ''}.${extensionReporte(formato)}`,
+          );
+        },
+        error: async (err) => {
+          this.descargandoDeudas.set(false);
+          this.snackBar.open(
+            (await mensajeErrorBlob(err)) ?? 'No se pudo generar el reporte de saldos',
             'Cerrar',
             { duration: 5000 },
           );
@@ -297,7 +369,7 @@ export class KardexListComponent implements OnInit {
     }
     const p = k.persona;
     return p
-      ? `${p.nombres} ${p.apellidoPaterno} ${p.apellidoMaterno ?? ''}`
+      ? `${p.nombres} ${p.apellidoPaterno ?? ''} ${p.apellidoMaterno ?? ''}`
           .trim()
           .replace(/\s+/g, ' ')
       : `Persona #${k.idPersona}`;
@@ -339,6 +411,12 @@ export class KardexListComponent implements OnInit {
   detalleActividad(k: Kardex): string {
     const a = k.actividad;
     if (!a) return 'No aplica (kardex cerrado o anulado)';
+    if (a.estado === 'INACTIVO' && a.manual) {
+      return (
+        `Inactivado a mano el ${this.fechaFmt(a.inactivoDesde)}${a.manual.por ? ' por ' + a.manual.por : ''}` +
+        `${a.manual.motivo ? ': ' + a.manual.motivo : ''}. No admite transacciones hasta reactivarlo.`
+      );
+    }
     if (a.estado === 'INACTIVO') {
       return (
         `Inactivo desde el ${this.fechaFmt(a.inactivoDesde)} · ${a.diasSinActividad} días sin movimientos ` +
@@ -351,6 +429,44 @@ export class KardexListComponent implements OnInit {
       `Último movimiento: ${this.fechaFmt(a.ultimaActividad)} · pasa a inactivo el ` +
       `${this.fechaFmt(a.inactivoDesde)} (en ${restantes} días)`
     );
+  }
+
+  /** Inactivar a mano (deudor que ya no trabaja con la empresa, etc.). */
+  inactivar(k: Kardex): void {
+    if (this.reactivandoId()) return;
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: 'Inactivar kardex',
+          message:
+            `"${this.nombreDestinatario(k)}" (kardex ${k.codigo}) tiene un saldo de Bs ${this.num(k.saldoActual).toFixed(2)}. ` +
+            'No aparecerá para pagos nuevos ni admitirá transacciones hasta reactivarlo; el saldo no cambia.',
+          confirmLabel: 'Sí, inactivar',
+          icon: 'do_not_disturb_on',
+          tone: 'danger',
+          input: { label: 'Motivo (opcional)', placeholder: 'EJ. YA NO TRABAJA CON LA EMPRESA', maxLength: 300, mayusculas: true },
+        },
+      })
+      .afterClosed()
+      .subscribe((res) => {
+        if (!res || typeof res !== 'object') return;
+        this.ejecutarInactivar(k, (res as ConfirmDialogValor).valor);
+      });
+  }
+
+  private ejecutarInactivar(k: Kardex, motivo: string): void {
+    this.reactivandoId.set(k.id);
+    this.kardexService.inactivar(k.id, motivo || undefined).subscribe({
+      next: () => {
+        this.reactivandoId.set(null);
+        this.snackBar.open('Kardex inactivado', 'Cerrar', { duration: 3000 });
+        this.cargar();
+      },
+      error: (err) => {
+        this.reactivandoId.set(null);
+        this.snackBar.open(err?.error?.message ?? 'No se pudo inactivar el kardex', 'Cerrar', { duration: 5000 });
+      },
+    });
   }
 
   reactivar(k: Kardex): void {
@@ -379,6 +495,7 @@ export class KardexListComponent implements OnInit {
               lista.map((x) => (x.id === actualizado.id ? { ...x, ...actualizado } : x)),
             );
             this.snackBar.open('Kardex reactivado', 'Cerrar', { duration: 3000 });
+            this.cargar();
           },
           error: (err) => {
             this.reactivandoId.set(null);

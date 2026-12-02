@@ -3,7 +3,7 @@
   <mat-icon [class.md-icono--haber]="esHaber(m)" [class.md-icono--debe]="!esHaber(m)">
     {{ esHaber(m) ? 'call_received' : 'call_made' }}
   </mat-icon>
-  Movimiento folio {{ m.folio }}
+  Movimiento de banco · {{ fechaFmt(m.fecha) }}
   } @else {
   Detalle del movimiento
   }
@@ -20,6 +20,9 @@
     <div class="md-tile">
       <small>Estado</small>
       <strong [class.md-anulado]="m.activo === false">{{ m.activo === false ? 'Desactivado' : 'Vigente' }}</strong>
+      @if (m.activo === false) {
+      <div class="anulacion-info">{{ m | anulacion }}</div>
+      }
     </div>
     <div class="md-tile">
       <small>Fecha</small>

@@ -1,4 +1,8 @@
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
+import { textoKardexDestino } from 'src/app/shared/utils/kardex-destino.util';
+import { ConfirmDialogComponent, ConfirmDialogValor } from 'src/app/shared/components/confirm-dialog/confirm-dialog.component';
 // src/app/pages/contabilidad/fondo-rendir/fondo-rendir-list.component.ts
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -28,11 +32,13 @@ import type { FondoRendirExcelDialogData } from './fondo-rendir-excel-dialog/fon
 import { RangoFechasComponent } from '../../../shared/components/rango-fechas/rango-fechas.component';
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
+import { ActivatedRoute, Router } from '@angular/router';
 
 @Component({
   selector: 'app-fondo-rendir-list',
   standalone: true,
   imports: [
+    AnulacionPipe,
     RangoFechasComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -62,6 +68,8 @@ export class FondoRendirListComponent implements OnInit {
   private readonly fondoRendirService = inject(FondoRendirService);
   private readonly reciboService = inject(ReciboService);
   private readonly dialog = inject(MatDialog);
+  private readonly rutaActual = inject(ActivatedRoute);
+  private readonly enrutador = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
@@ -69,6 +77,7 @@ export class FondoRendirListComponent implements OnInit {
     'fecha',
     'destinatario',
     'concepto',
+    'recibo',
     'entregado',
     'justificado',
     'pendiente',
@@ -89,6 +98,12 @@ export class FondoRendirListComponent implements OnInit {
   readonly fechaHastaControl = new FormControl<Date | null>(null);
 
   ngOnInit(): void {
+    // Enlace directo (revisión contable, avisos): ?ver=<id> abre el detalle.
+    const ver = this.rutaActual.snapshot.queryParamMap.get('ver');
+    if (ver) {
+      this.verDetalle({ id: ver } as unknown as FondoRendirCuentas);
+      this.enrutador.navigate([], { queryParams: { ver: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     this.estadoControl.valueChanges.subscribe(() => this.reiniciarYcargar());
     this.fechaDesdeControl.valueChanges.subscribe(() => this.reiniciarYcargar());
     this.fechaHastaControl.valueChanges.subscribe(() => this.reiniciarYcargar());
@@ -151,7 +166,7 @@ export class FondoRendirListComponent implements OnInit {
     );
     this.dialog
       .open(FondoRendirFormDialogComponent, {
-        width: '680px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -182,6 +197,36 @@ export class FondoRendirListComponent implements OnInit {
       maxWidth: '95vw',
       autoFocus: false,
     });
+  }
+
+  /** Anula el fondo entero (se procesó mal): entrega, gastos, pagos y cierre. */
+  anularFondo(f: FondoRendirCuentas): void {
+    this.dialog
+      .open(ConfirmDialogComponent, {
+        data: {
+          title: `Anular fondo N° ${f.numeroHoja ?? f.id}`,
+          message:
+            `Se revierte todo el fondo de ${this.nombreDestinatario(f)} (Bs ${this.num(f.montoEntregado).toFixed(2)}): ` +
+            'la entrega (su recibo o su salida de caja/banco), los gastos rendidos y su deuda en el kardex, las devoluciones y el pago del excedente. ' +
+            'El fondo queda ANULADO como historial. Para corregir solo el monto o el concepto usa "Editar entrega".',
+          confirmLabel: 'Sí, anular',
+          tone: 'danger',
+          icon: 'block',
+          input: { label: 'Motivo', maxLength: 500, required: true, mayusculas: true },
+        },
+      })
+      .afterClosed()
+      .subscribe((res) => {
+        if (!res || typeof res !== 'object') return;
+        this.fondoRendirService.anular(f.id, (res as ConfirmDialogValor).valor).subscribe({
+          next: () => {
+            this.snackBar.open('Fondo anulado', 'Cerrar', { duration: 3500 });
+            this.cargar();
+          },
+          error: (err) =>
+            this.snackBar.open(err?.error?.message ?? 'No se pudo anular el fondo', 'Cerrar', { duration: 6000 }),
+        });
+      });
   }
 
   async verDetalle(f: FondoRendirCuentas): Promise<void> {
@@ -219,6 +264,11 @@ export class FondoRendirListComponent implements OnInit {
     this.abrirPdf(f, this.reciboService.obtenerPdfDetallado(f.idRecibo));
   }
 
+  /** Hoja "RENDICIÓN DE CUENTAS N° X" del fondo (sirve con o sin recibo). */
+  verRendicion(f: FondoRendirCuentas): void {
+    this.abrirPdf(f, this.fondoRendirService.descargarRendicion(f.id, 'PDF'));
+  }
+
   /** PDF del recibo de egreso con que se repuso el excedente del fondo. */
   verPdfReciboReposicion(f: FondoRendirCuentas): void {
     if (!f.idReciboReposicion) return;
@@ -248,11 +298,24 @@ export class FondoRendirListComponent implements OnInit {
 
   /** "C-0003" — código del recibo de entrega. */
   codigoRecibo(f: FondoRendirCuentas): string {
-    const r = f.recibo;
-    return r ? `${r.serie}-${String(r.numero).padStart(4, '0')}` : '';
+    return this.codigo(f.recibo);
+  }
+
+  /** "C-0009" — código del recibo de devolución del excedente. */
+  codigoReciboReposicion(f: FondoRendirCuentas): string {
+    return this.codigo(f.reciboReposicion);
+  }
+
+  private codigo(r?: { serie?: string | null; numero?: number | null } | null): string {
+    return r?.serie && r.numero != null ? `${r.serie}-${String(r.numero).padStart(4, '0')}` : '';
   }
 
   // ---------- Presentación ----------
+
+  /** Kardex del destinatario, solo de referencia. */
+  kardexReferencia(f: FondoRendirCuentas): string {
+    return textoKardexDestino(this.nombreDestinatario(f), f.kardexReferencia);
+  }
 
   nombreDestinatario(f: FondoRendirCuentas): string {
     if (f.persona) {
@@ -261,6 +324,7 @@ export class FondoRendirListComponent implements OnInit {
         .replace(/\s+/g, ' ');
     }
     if (f.actorProductivoMinero) return f.actorProductivoMinero.nombre;
+    if (f.nombresApellidos) return `${f.nombresApellidos} (externo)`;
     return '—';
   }
 
@@ -271,6 +335,7 @@ export class FondoRendirListComponent implements OnInit {
       RENDIDO_TOTAL: 'Rendido total',
       RENDIDO_EN_EXCESO: 'Rendido en exceso',
       CERRADO_CON_DEUDA: 'Cerrado con deuda',
+      ANULADO: 'Anulado',
     }[estado];
   }
 

@@ -1,0 +1,127 @@
+<div class="todos-page">
+
+  <div class="todos-toolbar">
+    <mat-form-field appearance="outline" class="todos-toolbar__search" subscriptSizing="dynamic">
+      <mat-icon matPrefix>search</mat-icon>
+      <input matInput placeholder="Buscar por nombre, CI, NIT o kardex"
+        matTooltip="Nombre completo, CI, NIT, placa o código de kardex (KA-008)" [formControl]="searchControl"
+        autocomplete="off" />
+      @if (searchControl.value) {
+      <button matSuffix mat-icon-button (click)="searchControl.setValue('')" matTooltip="Borrar búsqueda">
+        <mat-icon>close</mat-icon>
+      </button>
+      }
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="todos-toolbar__tipo" subscriptSizing="dynamic">
+      <mat-select [formControl]="tipoControl" placeholder="Sección">
+        <mat-option [value]="null">Todas las secciones</mat-option>
+        @for (t of tipos; track t.tipo) {
+        <mat-option [value]="t.tipo">{{ t.pestana }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    <mat-form-field appearance="outline" class="todos-toolbar__estado" subscriptSizing="dynamic">
+      <mat-select [formControl]="estadoControl" placeholder="Estado">
+        <mat-option [value]="null">Todos</mat-option>
+        <mat-option value="true">Activos</mat-option>
+        <mat-option value="false">Inactivos</mat-option>
+      </mat-select>
+    </mat-form-field>
+
+    <button mat-button (click)="limpiarFiltros()" class="todos-toolbar__clear">
+      <mat-icon>filter_alt_off</mat-icon>
+      Limpiar
+    </button>
+
+    <button mat-icon-button (click)="cargar()" [disabled]="cargando()" matTooltip="Actualizar">
+      <mat-icon>refresh</mat-icon>
+    </button>
+  </div>
+
+  <div class="todos-table-wrapper">
+    @if (cargando()) {
+    <div class="todos-vacio">
+      <mat-spinner diameter="36"></mat-spinner>
+      <span>Cargando actores, clientes y personal...</span>
+    </div>
+    } @else if (error()) {
+    <div class="todos-vacio">
+      <mat-icon>cloud_off</mat-icon>
+      <p>No se pudo cargar el listado</p>
+      <button mat-stroked-button color="primary" (click)="cargar()">Reintentar</button>
+    </div>
+    } @else if (filtradas().length === 0) {
+    <div class="todos-vacio">
+      <mat-icon>person_search</mat-icon>
+      <p>Nadie coincide con esta búsqueda</p>
+    </div>
+    } @else {
+    <table mat-table [dataSource]="pagina()" class="todos-table tabla-compacta">
+
+      <ng-container matColumnDef="tipo">
+        <th mat-header-cell *matHeaderCellDef>Sección</th>
+        <td mat-cell *matCellDef="let f">
+          <span class="todos-chip todos-chip--fijo" [ngClass]="'todos-chip--' + f.tipo.toLowerCase()">
+            {{ etiquetaTipo(f.tipo) }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="nombre">
+        <th mat-header-cell *matHeaderCellDef>Nombre</th>
+        <td mat-cell *matCellDef="let f">
+          <div class="todos-nombre">{{ f.nombre }}</div>
+          @if (f.detalle) {
+          <div class="todos-detalle">{{ f.detalle }}</div>
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="documento">
+        <th mat-header-cell *matHeaderCellDef>CI / NIT</th>
+        <td mat-cell *matCellDef="let f" class="todos-documento">{{ f.documento || '—' }}</td>
+      </ng-container>
+
+      <!-- Kardex abiertos: el principal y debajo sus sub-kardex (KA-005-2…) -->
+      <ng-container matColumnDef="kardex">
+        <th mat-header-cell *matHeaderCellDef>Kardex</th>
+        <td mat-cell *matCellDef="let f">
+          <!-- Igual que "Compras (Actores)": principal y debajo sus sub-kardex -->
+          <app-kardex-codigos [kardex]="f.kardex" (abrir)="abrirKardex(f, $event)"></app-kardex-codigos>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="estado">
+        <th mat-header-cell *matHeaderCellDef>Estado</th>
+        <td mat-cell *matCellDef="let f">
+          <span class="estado-badge" [class.estado-badge--inactivo]="!f.activo">
+            <span class="estado-badge__dot"></span>
+            {{ f.activo ? 'Activo' : 'Inactivo' }}
+          </span>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="acciones">
+        <th mat-header-cell *matHeaderCellDef class="acciones-header">Acciones</th>
+        <td mat-cell *matCellDef="let f" class="acciones-cell">
+          <button mat-icon-button class="todos-accion" (click)="abrirKardex(f)" [matTooltip]="tooltipVerKardex">
+            <mat-icon>menu_book</mat-icon>
+          </button>
+          <button mat-icon-button class="todos-accion" (click)="verEnPestana(f)" [matTooltip]="tooltipPestana(f)">
+            <mat-icon>open_in_new</mat-icon>
+          </button>
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let f; columns: displayedColumns" [class.row-inactivo]="!f.activo"></tr>
+    </table>
+
+    <mat-paginator [length]="filtradas().length" [pageIndex]="pageIndex()" [pageSize]="pageSize()"
+      [pageSizeOptions]="[10, 25, 50, 100]" (page)="onPageChange($event)" showFirstLastButtons>
+    </mat-paginator>
+    }
+  </div>
+</div>

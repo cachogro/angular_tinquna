@@ -1,6 +1,7 @@
 // src/app/pages/contabilidad/memorandums/memorandum-list.component.ts
 // Bandeja de memorándums de llamada de atención al personal interno
 // (pestaña "Memorándums" de Préstamos y Boletas).
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -32,6 +33,7 @@ import { ahoraServidor } from 'src/app/services/hora-servidor.service';
   selector: 'app-memorandum-list',
   standalone: true,
   imports: [
+    AnulacionPipe,
     CommonModule,
     FormsModule,
     MatCardModule,

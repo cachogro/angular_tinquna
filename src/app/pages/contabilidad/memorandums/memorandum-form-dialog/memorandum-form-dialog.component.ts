@@ -40,7 +40,7 @@ import {
   nombrePersona,
 } from '../../components/personal-interno.util';
 import { abrirPdfMemorandum } from '../memorandum-pdf.util';
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 
 export interface MemorandumFormDialogData {
@@ -93,7 +93,7 @@ export class MemorandumFormDialogComponent implements OnInit {
   readonly form = new FormGroup({
     idPersona: new FormControl<string | null>(null, [Validators.required]),
     cargo: new FormControl('', [Validators.maxLength(100)]),
-    fecha: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fecha: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     numeroLlamada: new FormControl<number | null>(null, [Validators.required, Validators.min(1), Validators.pattern(/^\d+$/)]),
     motivo: new FormControl('', [Validators.required, sinSoloEspacios, Validators.maxLength(1000)]),
     tipoSancion: new FormControl<TipoSancionMemorandum>('NINGUNA', { nonNullable: true }),

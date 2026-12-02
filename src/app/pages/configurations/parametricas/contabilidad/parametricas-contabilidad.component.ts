@@ -9,6 +9,7 @@ import { EntidadFinancieraFormDialogComponent } from '../entidad-financiera/enti
 import { CajaFormDialogComponent } from '../caja/caja-form-dialog.component';
 import { FormaPagoFormDialogComponent } from '../forma-pago/forma-pago-form-dialog.component';
 import { PlanillaConfigDialogComponent } from '../planilla/planilla-config-dialog.component';
+import { TipoCambioOficialDialogComponent } from '../tipo-cambio-oficial/tipo-cambio-oficial-dialog.component';
 
 @Component({
   selector: 'app-parametricas-contabilidad',
@@ -51,6 +52,14 @@ export class ParametricasContabilidadComponent {
   abrirPlanilla(): void {
     this.dialog.open(PlanillaConfigDialogComponent, {
       width: '1100px',
+      maxWidth: '95vw',
+      autoFocus: false,
+    });
+  }
+
+  abrirTipoCambioOficial(): void {
+    this.dialog.open(TipoCambioOficialDialogComponent, {
+      width: '1000px',
       maxWidth: '95vw',
       autoFocus: false,
     });

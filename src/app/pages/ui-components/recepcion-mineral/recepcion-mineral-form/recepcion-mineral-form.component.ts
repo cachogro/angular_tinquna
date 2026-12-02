@@ -1,6 +1,8 @@
 // src/app/pages/ui-components/recepcion-mineral/recepcion-mineral-form/recepcion-mineral-form.component.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { nombresParecidos } from 'src/app/shared/utils/nombres-parecidos.util';
 import {
   AbstractControl,
   FormControl,
@@ -19,6 +21,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { APP_CONFIG } from 'src/app/config';
 import { Observable, catchError, forkJoin, map, of, startWith } from 'rxjs';
 import {
   ActorProductivoMinero,
@@ -59,7 +62,10 @@ import {
   faltaReciboAnticipo,
 } from '../recibo-anticipo.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
+import { fechaBoliviaAInputDate, fechaInputAIso } from 'src/app/shared/utils/fecha-bolivia.util';
+import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
+import { MatDatepickerModule } from '@angular/material/datepicker';
 const ID_TIPO_PERSONA_MUESTRERO = 6;
 
 /** Actor reservado a la propia empresa (TINKURIKUNA): no se le compra mineral. */
@@ -72,6 +78,8 @@ type ProveedorTipo = 'PERSONA' | 'ACTOR' | 'TEXTO';
 @Component({
   selector: 'app-recepcion-mineral-form',
   imports: [
+    MatDatepickerModule,
+    FechaInputDirective,
     CommonModule,
     ReactiveFormsModule,
     RouterModule,
@@ -130,6 +138,8 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
   private tickHoraInterval?: ReturnType<typeof setInterval>;
 
   registroId: string | null = null;
+  /** Código asignado a la recepción que se edita (ej. ICC-2285), para mostrarlo en el título. */
+  readonly codigoOperacion = signal<string | null>(null);
   get esEdicion(): boolean {
     return !!this.registroId;
   }
@@ -137,6 +147,45 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
   /** Valor máximo para el input datetime-local: el momento actual (no se permiten fechas futuras) */
   maxFechaHoraLocal(): string {
     return this.formatDatetimeLocal(ahoraServidor());
+  }
+
+  // La fecha/hora de recepción se edita con el calendario del sistema (día)
+  // y un campo de hora; el control sigue guardando "YYYY-MM-DDTHH:mm".
+  private diaCache: { clave: string; fecha: Date | null } = { clave: '', fecha: null };
+
+  /** Día de la recepción para el calendario: el mismo objeto mientras no
+   *  cambie el día (el reloj avanza cada segundo y no debe reescribir lo
+   *  que se está tecleando). */
+  get diaRecepcion(): Date | null {
+    const clave = (this.f.fechaHoraRecepcion.value ?? '').slice(0, 10);
+    if (clave !== this.diaCache.clave) {
+      this.diaCache = { clave, fecha: fechaBoliviaAInputDate(clave) };
+    }
+    return this.diaCache.fecha;
+  }
+
+  /** "HH:mm" de la recepción. */
+  get horaRecepcion(): string {
+    return (this.f.fechaHoraRecepcion.value ?? '').slice(11, 16);
+  }
+
+  /** Tope del calendario: hoy (la hora futura la frena el validador). */
+  get hoyRecepcion(): Date {
+    return fechaBoliviaAInputDate(fechaInputAIso(ahoraServidor()))!;
+  }
+
+  cambiarDiaRecepcion(dia: Date | null): void {
+    if (!dia || isNaN(dia.getTime())) return;
+    const hora = this.horaRecepcion || '00:00';
+    this.f.fechaHoraRecepcion.setValue(`${fechaInputAIso(dia)}T${hora}`);
+    this.f.fechaHoraRecepcion.markAsTouched();
+  }
+
+  cambiarHoraRecepcion(hora: string): void {
+    if (!/^\d{2}:\d{2}/.test(hora ?? '')) return;
+    const dia = (this.f.fechaHoraRecepcion.value ?? '').slice(0, 10) || fechaInputAIso(ahoraServidor());
+    this.f.fechaHoraRecepcion.setValue(`${dia}T${hora.slice(0, 5)}`);
+    this.f.fechaHoraRecepcion.markAsTouched();
   }
 
   // Campos numéricos con appEntero/appMonto: el control recibe un número (o
@@ -170,7 +219,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       Validators.max(100),
     ]),
     fechaHoraRecepcion: new FormControl<string | null>(
-      this.formatDatetimeLocal(ahoraServidor()),
+      this.formatDatetimeLocal(fechaPropuesta()),
       [Validators.required, (control) => this.validadorFechaNoFutura(control)],
     ),
     observaciones: new FormControl(''),
@@ -181,7 +230,17 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
     lugarAcopio: new FormControl<string | null>(null, [Validators.required]),
     /** Laboratorio al que va la muestra. Opcional: la valorización lo precarga. */
     idLaboratorio: new FormControl<string | null>(null),
+    /** Solo migración y al crear: correlativo del papel físico (cualquier
+     *  número libre, ej. 2201 → ICC-2201). Vacío = el siguiente. */
+    correlativoManual: new FormControl<number | null>(null, [
+      Validators.min(1),
+      Validators.pattern(/^\d+$/),
+    ]),
   });
+
+  /** Muestra el campo de correlativo manual (ver APP_CONFIG.migracion). */
+  readonly permiteCorrelativoManual =
+    APP_CONFIG.migracion.recepcionCorrelativoManual;
 
   /** Mismo selector que "Recibí de / Entregué a" del recibo (sin Cliente):
    *  de los tres controles de abajo solo cuenta el del tipo elegido. */
@@ -205,6 +264,31 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
     nonNullable: true,
     validators: [Validators.required, sinSoloEspacios, Validators.maxLength(255)],
   });
+
+  /** Lo escrito como externo, para buscar si ya está registrado. */
+  private readonly textoExterno = toSignal(this.externoControl.valueChanges, { initialValue: '' });
+
+  /** Personas y actores registrados con un nombre parecido al externo
+   *  escrito ("CRISOLOGO VARGAS" -> CRISOLDO VARGAS): así la valorización
+   *  queda ligada a su kardex en vez de a un externo. */
+  readonly parecidosExterno = computed(() => {
+    const texto = (this.textoExterno() ?? '').trim();
+    if (texto.length < 5) return { personas: [] as PersonaCI[], actores: [] as ActorProductivoMinero[] };
+    return {
+      personas: nombresParecidos(texto, this.proveedores(), (p) => nombrePersona(p)),
+      actores: nombresParecidos(texto, this.actoresMinero(), (a) => a.nombre ?? '', 2),
+    };
+  });
+
+  usarPersonaParecida(p: PersonaCI): void {
+    this.proveedorTipo.setValue('PERSONA');
+    this.proveedorControl.setValue(p);
+  }
+
+  usarActorParecido(a: ActorProductivoMinero): void {
+    this.proveedorTipo.setValue('ACTOR');
+    this.actorControl.setValue(a);
+  }
 
   filtroProveedores!: Observable<PersonaCI[]>;
   filtroActores!: Observable<ActorProductivoMinero[]>;
@@ -241,7 +325,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
       this.tickHoraInterval = setInterval(() => {
         if (this.horaAutomatica() && !this.guardando()) {
           this.form.controls.fechaHoraRecepcion.setValue(
-            this.formatDatetimeLocal(ahoraServidor()),
+            this.formatDatetimeLocal(fechaPropuesta()),
             { emitEvent: false },
           );
         }
@@ -362,6 +446,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
   }
 
   private precargarRegistro(registro: RegistroMineral): void {
+    this.codigoOperacion.set(registro.codigoOperacion ?? null);
     const fechaHoraRegistro = registro.fechaRecepcion
       ? new Date(registro.fechaRecepcion)
       : ahoraServidor();
@@ -574,7 +659,7 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
    *  editado a mano, y la lleva de inmediato al momento actual. */
   reanudarHoraAutomatica(): void {
     this.form.controls.fechaHoraRecepcion.setValue(
-      this.formatDatetimeLocal(ahoraServidor()),
+      this.formatDatetimeLocal(fechaPropuesta()),
       { emitEvent: false },
     );
     this.horaAutomatica.set(true);
@@ -621,6 +706,12 @@ export class RecepcionMineralFormComponent implements OnInit, OnDestroy {
         : {}),
       fechaRecepcion: this.formatFechaHora(fechaHora),
       observaciones,
+      ...(!this.esEdicion &&
+      this.permiteCorrelativoManual &&
+      v.correlativoManual != null &&
+      String(v.correlativoManual) !== ''
+        ? { correlativoManual: Number(v.correlativoManual) }
+        : {}),
     };
 
     this.registroMineralService.guardarRegistro(request).subscribe({

@@ -1,0 +1,56 @@
+@if (visible() && resumen(); as r) {
+<mat-card class="cardWithShadow rp tema-contabilidad" [class.rp--al-dia]="!r.total">
+  @if (r.total) {
+  <div class="rp-cabecera">
+    <div class="rp-cabecera__texto">
+      <h2><mat-icon>fact_check</mat-icon> {{ titulo() }}</h2>
+      <p>
+        @for (u of r.usuarios; track u.usuario; let ultimo = $last) {
+        <b>{{ u.nombre }}</b> registró {{ u.cantidad }}{{ ultimo ? '.' : ' · ' }}
+        }
+        @if (r.sinCuenta) { <span class="rp-falta">{{ r.sinCuenta }} sin plan de cuentas.</span> }
+      </p>
+    </div>
+    <a mat-flat-button color="primary" routerLink="/contabilidad/revision-contable">
+      <mat-icon>checklist</mat-icon> Revisar todos
+    </a>
+  </div>
+
+  <div class="rp-lista">
+    @for (i of r.ultimos; track i.clave) {
+    <div class="rp-item" [class.rp-item--sin]="i.sinCuenta > 0">
+      <button type="button" class="rp-item__cuerpo" (click)="abrir(i)"
+        [matTooltip]="i.destino ? 'Ir al documento de origen' : 'Ver y corregir'">
+        <mat-icon class="rp-item__icono">{{ icono(i.tipo) }}</mat-icon>
+        <span class="rp-item__texto">
+          <b>{{ i.titulo }} @if (i.sinCuenta) { <span class="rp-falta">· sin cuenta</span> }</b>
+          <small>{{ i.detalle }}</small>
+          <small class="rp-item__meta">{{ montos(i) }} · {{ i.registradoPor.nombre }} · {{ cuando(i) }}</small>
+        </span>
+      </button>
+      <button mat-icon-button matTooltip="Ver y corregir cuentas" (click)="revisar(i)" aria-label="Ver y corregir cuentas">
+        <mat-icon>edit_note</mat-icon>
+      </button>
+      <button mat-icon-button class="rp-item__ok" matTooltip="Marcar como revisado" (click)="marcar(i, $event)"
+        [disabled]="marcando() === i.clave" aria-label="Marcar como revisado">
+        <mat-icon>done</mat-icon>
+      </button>
+    </div>
+    }
+  </div>
+  @if (r.total > r.ultimos.length) {
+  <a mat-button routerLink="/contabilidad/revision-contable" class="rp-mas">
+    Ver los {{ r.total }} pendientes <mat-icon iconPositionEnd>chevron_right</mat-icon>
+  </a>
+  }
+  } @else {
+  <div class="rp-ok">
+    <mat-icon>task_alt</mat-icon>
+    <div>
+      <b>Revisión contable al día</b>
+      <small>No hay movimientos de otros usuarios esperando tu revisión.</small>
+    </div>
+  </div>
+  }
+</mat-card>
+}

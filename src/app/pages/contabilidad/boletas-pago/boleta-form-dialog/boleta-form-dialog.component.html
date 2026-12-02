@@ -357,7 +357,7 @@
   </form>
 
   @if (prep()) {
-  <h3>Datos de pago del neto</h3>
+  <h3>Datos del pago del neto</h3>
   <!-- 45 = "SUELDOS Y SALARIOS PERSONAL" (parametrica.plan_cuentas). -->
   <app-datos-pago-fields [form]="pago" [esEgreso]="true" codigoDestinoPorDefecto="610101001"
     [montoTotal]="resumen().montoPagado" [pedirNumeroRecibo]="true" />

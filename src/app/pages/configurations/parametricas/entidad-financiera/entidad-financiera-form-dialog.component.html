@@ -64,16 +64,9 @@
               <input matInput formControlName="alias" maxlength="60" placeholder="Ej: Operativa Bs" />
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="cuenta-fila__plan"
-              matTooltip="Se preselecciona como cuenta del medio en cada movimiento de la libreta de esta cuenta">
-              <mat-label>Cuenta contable</mat-label>
-              <mat-select formControlName="idPlanCuentas">
-                <mat-option [value]="null">— Sin asignar —</mat-option>
-                @for (pc of cuentasDisponible(); track pc.id) {
-                <mat-option [value]="pc.id">{{ pc.codigo }} {{ pc.nombre }}</mat-option>
-                }
-              </mat-select>
-            </mat-form-field>
+            <app-plan-cuentas-field class="cuenta-fila__plan" [control]="controlPlanCuentas(fila)"
+              [opciones]="cuentasDisponible()"
+              matTooltip="Se preselecciona como plan de cuentas del medio en cada movimiento de la libreta de esta cuenta" />
 
             <div class="cuenta-fila__cheques">
               <mat-checkbox formControlName="manejaCheques" color="primary"

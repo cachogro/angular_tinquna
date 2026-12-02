@@ -6,6 +6,7 @@
 // empresa. Cada importe "automático" se puede escribir a mano (manda sobre el
 // cálculo) y volver a automático dejándolo vacío. El recibo de EGRESO sale
 // solo por el neto (líquido pagable − descuentos de préstamos).
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 import { CommonModule } from '@angular/common';
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -60,7 +61,7 @@ import {
   num,
 } from '../../components/personal-interno.util';
 
-import { ahoraServidor } from 'src/app/services/hora-servidor.service';
+import { ahoraServidor, fechaPropuesta } from 'src/app/services/hora-servidor.service';
 export interface BoletaFormDialogData {
   idPersona?: string | null;
 }
@@ -117,8 +118,8 @@ export class BoletaFormDialogComponent implements OnInit {
   readonly form = new FormGroup({
     idPersona: new FormControl<string | null>(null, [Validators.required]),
     fechaDesde: new FormControl<Date | null>(null, [Validators.required]),
-    fechaHasta: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
-    fechaPago: new FormControl<Date | null>(ahoraServidor(), [Validators.required]),
+    fechaHasta: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
+    fechaPago: new FormControl<Date | null>(fechaPropuesta(), [Validators.required]),
     diasTrabajados: new FormControl<number | string | null>(null, [Validators.min(0), Validators.max(31)]),
     // Salario básico, bono de antigüedad y aporte laboral no se escriben:
     // salen de la ficha y la configuración de sueldo de la persona.
@@ -471,6 +472,7 @@ export class BoletaFormDialogComponent implements OnInit {
     if (this.form.invalid || this.pago.invalid) {
       this.form.markAllAsTouched();
       this.pago.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     if (!this.calculo() || this.calculando()) {

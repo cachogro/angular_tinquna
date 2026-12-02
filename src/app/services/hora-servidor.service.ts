@@ -26,6 +26,58 @@ export function ahoraServidor(): Date {
   return new Date(Date.now() + desfaseGlobalMs);
 }
 
+/** localStorage: día elegido como "Fecha de trabajo" (migración). */
+const CLAVE_FECHA_TRABAJO = 'migracion_fecha_trabajo';
+
+function leerFechaTrabajo(): string | null {
+  if (!APP_CONFIG.migracion.fechaTrabajo) {
+    // Apagado: se borra la que haya quedado guardada en este navegador.
+    try {
+      localStorage.removeItem(CLAVE_FECHA_TRABAJO);
+    } catch {
+      /* sin almacenamiento */
+    }
+    return null;
+  }
+  try {
+    const v = localStorage.getItem(CLAVE_FECHA_TRABAJO);
+    return v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Migración: "Fecha de trabajo" (YYYY-MM-DD) elegida en la barra superior,
+ * o null = se trabaja con la fecha actual. Al migrar por días, todos los
+ * calendarios se abren en ese día y los formularios nuevos lo proponen.
+ */
+export const fechaTrabajoIso = signal<string | null>(leerFechaTrabajo());
+
+export function cambiarFechaTrabajo(iso: string | null): void {
+  fechaTrabajoIso.set(iso);
+  try {
+    if (iso) localStorage.setItem(CLAVE_FECHA_TRABAJO, iso);
+    else localStorage.removeItem(CLAVE_FECHA_TRABAJO);
+  } catch {
+    /* sin almacenamiento: vale solo mientras la pestaña esté abierta */
+  }
+}
+
+/**
+ * Fecha que se PROPONE al registrar algo (y el "hoy" de los calendarios):
+ * la fecha de trabajo de la migración, con la hora actual del servidor, o
+ * ahoraServidor() si no hay. Los topes de "no fechas futuras" siguen con
+ * ahoraServidor().
+ */
+export function fechaPropuesta(): Date {
+  const ahora = ahoraServidor();
+  const iso = fechaTrabajoIso();
+  if (!iso) return ahora;
+  const [anio, mes, dia] = iso.split('-').map(Number);
+  return new Date(anio, mes - 1, dia, ahora.getHours(), ahora.getMinutes(), ahora.getSeconds());
+}
+
 /**
  * Reloj del sistema con la hora del servidor. Pide GET /hora-servidor al
  * abrir la aplicación (ver app.config), guarda la diferencia con el reloj

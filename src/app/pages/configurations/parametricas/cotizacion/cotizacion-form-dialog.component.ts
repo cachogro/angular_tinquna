@@ -171,7 +171,7 @@ export class CotizacionFormDialogComponent implements OnInit {
     idMineral: [null as number | null, [Validators.required]],
     cotizacionMineralDolares: [
       null as number | null,
-      [Validators.required, Validators.min(0), this.validarMaxDecimales(5)],
+      [Validators.required, Validators.min(0), this.validarMaxDecimales(7)],
     ],
     fechaVigenciaFinal: [null as Date | null, [Validators.required]],
     // Solo al crear: inicio del rango "Vigencia (desde – hasta)".
@@ -217,8 +217,61 @@ export class CotizacionFormDialogComponent implements OnInit {
     };
   }
 
+  /** Equivalente en USD por tonelada métrica (como la hoja LME, ej. Zn
+   *  3.858 $/t) para los minerales que se cotizan en USD/libra fina: se
+   *  puede escribir aquí y la cotización (USD/lb) se calcula sola, para no
+   *  confundir unidades (ej. 3,858 en vez de 1,74996). */
+  readonly toneladaCtrl = new FormControl<number | null>(null);
+
+  /** Mineral elegido en el formulario. */
+  get mineralElegido(): Mineral | undefined {
+    const id = this.form.get('idMineral')?.value;
+    return this.minerales.find((m) => Number(m.id) === Number(id));
+  }
+
+  /** true = se cotiza en USD/libra fina (unidad LF, ej. Zn y Pb). */
+  get cotizaPorLibra(): boolean {
+    const mineral = this.mineralElegido;
+    return (
+      (mineral?.unidadCotizacion ?? '').toUpperCase() === 'LF' &&
+      Number(mineral?.factorConversion ?? 0) > 0
+    );
+  }
+
+  /** Libras por tonelada métrica del mineral elegido (factor × 1000). */
+  private librasPorTonelada(): number {
+    return Number(this.mineralElegido?.factorConversion ?? 0) * 1000;
+  }
+
+  private sincronizarTonelada(): void {
+    const cotizacion = this.form.get('cotizacionMineralDolares')?.value;
+    const libras = this.librasPorTonelada();
+    this.toneladaCtrl.setValue(
+      this.cotizaPorLibra && cotizacion != null && cotizacion !== ''
+        ? Math.round(Number(cotizacion) * libras * 100) / 100
+        : null,
+      { emitEvent: false },
+    );
+  }
+
   ngOnInit(): void {
     this.cargarMinerales();
+
+    this.form
+      .get('cotizacionMineralDolares')!
+      .valueChanges.subscribe(() => this.sincronizarTonelada());
+    this.form
+      .get('idMineral')!
+      .valueChanges.subscribe(() => this.sincronizarTonelada());
+    this.toneladaCtrl.valueChanges.subscribe((valor) => {
+      const libras = this.librasPorTonelada();
+      if (!this.cotizaPorLibra || valor == null || !(libras > 0)) return;
+      this.form.get('cotizacionMineralDolares')!.setValue(
+        Math.round((Number(valor) / libras) * 10000000) / 10000000,
+        { emitEvent: false },
+      );
+      this.form.get('cotizacionMineralDolares')!.markAsDirty();
+    });
 
     this.busquedaChange$
       .pipe(debounceTime(400), distinctUntilChanged())
@@ -260,6 +313,7 @@ export class CotizacionFormDialogComponent implements OnInit {
         this.minerales = data.filter((m) => m.activo !== false);
         this.mineralesFiltrados = this.minerales;
         this.sincronizarMineralCtrl();
+        this.sincronizarTonelada();
       },
       error: () =>
         this.snackBar.open('Error al cargar los minerales', 'Cerrar', {

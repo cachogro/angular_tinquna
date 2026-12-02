@@ -1,4 +1,5 @@
 // src/app/pages/contabilidad/kardex/bienes-dacion-dialog/bienes-dacion-dialog.component.ts
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -160,7 +161,7 @@ export class BienesDacionDialogComponent implements OnInit {
     this.dialog
       .open(BienDacionGastosDialogComponent, {
         data,
-        width: '820px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -204,7 +205,7 @@ export class BienesDacionDialogComponent implements OnInit {
     this.dialog
       .open(BienDacionFormDialogComponent, {
         data,
-        width: '620px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })

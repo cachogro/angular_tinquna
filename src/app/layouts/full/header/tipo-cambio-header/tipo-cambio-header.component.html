@@ -1,0 +1,12 @@
+@if (cargado()) {
+<button type="button" class="tc" [class.tc--falta]="desactualizado()" [matTooltip]="ayuda()" (click)="abrir()">
+  <span class="iconify" data-icon="solar:dollar-minimalistic-line-duotone"></span>
+  @if (desactualizado()) {
+  <span class="tc__texto">Actualiza el tipo de cambio</span>
+  <span class="tc__corto">Actualiza T/C</span>
+  } @else {
+  <span class="tc__etiqueta">T/C BCB</span>
+  <strong>{{ valor() }}</strong>
+  }
+</button>
+}

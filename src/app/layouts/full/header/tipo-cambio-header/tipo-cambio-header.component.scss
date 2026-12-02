@@ -1,0 +1,105 @@
+:host {
+  flex-shrink: 0;
+  margin-right: 8px;
+  display: inline-flex;
+}
+
+// Mismo aspecto que el reloj de al lado.
+.tc {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--tk-borde, #efe7e2);
+  background: var(--tk-fondo-suave, #faf7f5);
+  color: var(--mat-sys-on-background);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+
+  .iconify {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    color: var(--mat-sys-primary);
+  }
+
+  strong {
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &:hover {
+    border-color: var(--mat-sys-primary);
+  }
+}
+
+.tc__etiqueta {
+  opacity: 0.75;
+}
+
+.tc__corto {
+  display: none;
+}
+
+// Falta el de hoy: rojo y latiendo para que nadie lo pase por alto.
+.tc--falta {
+  border-color: #c62828;
+  background: #c62828;
+  color: #fff;
+  font-weight: 700;
+  animation: tc-latir 1.6s ease-in-out infinite;
+
+  .iconify {
+    color: #fff;
+  }
+
+  &:hover {
+    border-color: #8e0000;
+  }
+}
+
+@keyframes tc-latir {
+  50% {
+    box-shadow: 0 0 0 5px rgba(198, 40, 40, 0.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc--falta {
+    animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .tc {
+    padding: 0 10px;
+  }
+
+  .tc__etiqueta {
+    display: none;
+  }
+
+  .tc--falta .tc__texto {
+    display: none;
+  }
+
+  .tc--falta .tc__corto {
+    display: inline;
+  }
+}
+
+// Pantallas medianas: texto corto para no apretar al reloj de al lado.
+@media (max-width: 1399px) {
+  .tc--falta .tc__texto {
+    display: none;
+  }
+
+  .tc--falta .tc__corto {
+    display: inline;
+  }
+}

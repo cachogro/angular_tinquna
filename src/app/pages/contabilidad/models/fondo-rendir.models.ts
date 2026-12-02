@@ -1,3 +1,5 @@
+import { KardexDestino } from 'src/app/shared/utils/kardex-destino.util';
+import { MedioPagoRequest } from './medio-pago.models';
 // src/app/pages/contabilidad/models/fondo-rendir.models.ts
 // Fondo a rendir cuentas: adelanto de dinero a una persona o actor
 // productivo, que luego se justifica con comprobantes (líneas de detalle).
@@ -14,7 +16,9 @@ export type EstadoFondoRendir =
   | 'RENDIDO_TOTAL'
   /** Justificado > entregado: la empresa le debe reponer la diferencia. */
   | 'RENDIDO_EN_EXCESO'
-  | 'CERRADO_CON_DEUDA';
+  | 'CERRADO_CON_DEUDA'
+  /** Anulado: entrega, comprobantes y pagos revertidos (queda de historial). */
+  | 'ANULADO';
 
 export interface PersonaEnFondoRendir {
   id: string;
@@ -57,7 +61,10 @@ export interface CuentaBancariaEnFondoRendir {
 export type TipoDetalleFondoRendir =
   | 'COMPROBANTE'
   | 'SIN_COMPROBANTE'
-  | 'SALDO_FAVOR';
+  | 'SALDO_FAVOR'
+  /** El destinatario devolvió el saldo no gastado: ingreso real a caja o
+   *  banco (con recibo R- opcional). Se anula (revierte el ingreso), no se edita. */
+  | 'DEVOLUCION';
 
 export interface DetalleFondoRendir {
   id: string;
@@ -70,8 +77,14 @@ export interface DetalleFondoRendir {
   idPlanCuentas?: number | null;
   planCuentas?: PlanCuentas | null;
   tipo?: TipoDetalleFondoRendir;
+  /** Solo en DEVOLUCION: recibo de ingreso, si se emitió. */
+  idRecibo?: string | null;
   /** Solo en SALDO_FAVOR: fondo del que viene el excedente. */
   idFondoOrigen?: string | null;
+  /** Línea cargada a un kardex (sql 187): DEBE en ese kardex, sin recibo ni caja. */
+  idKardex?: string | null;
+  kardex?: { id: string; codigo: string; descripcion?: string | null } | null;
+  idMovimientoKardex?: string | null;
   activo: boolean;
 }
 
@@ -83,22 +96,35 @@ export interface FondoRendirCuentas {
   actorProductivoMinero?: ActorEnFondoRendir | null;
   fecha: string;
   concepto: string;
+  /** N° de la hoja física "RENDICIÓN DE CUENTAS N° X"; sin él, el id. */
+  numeroHoja?: number | null;
   montoEntregado: number;
   idFormaPago?: number | null;
   formaPago?: FormaPago | null;
   idCuentaBancaria?: number | null;
   cuentaBancaria?: CuentaBancariaEnFondoRendir | null;
   nroComprobante?: string | null;
-  /** Recibo generado al entregar el fondo. */
+  /** Entregué fondos a. Para un externo (sin persona ni actor) es su único dato. */
+  nombresApellidos?: string | null;
+  /** Recibo generado al entregar el fondo (null si se entregó sin recibo). */
   idRecibo?: string | null;
   recibo?: ReciboEnFondoRendir | null;
+  /** Entrega sin recibo: movimiento directo de caja o de libreta. */
+  idMovimientoCaja?: string | null;
+  idLibretaBanco?: string | null;
   idPlanCuentas?: number | null;
   planCuentas?: PlanCuentas | null;
   idPersonaAutorizo: string;
+  /** Quién autorizó la entrega (snapshot guardado en el fondo, también sin
+   *  recibo). En fondos antiguos puede venir solo en `recibo.personaAutorizo`. */
   personaAutorizo?: PersonaEnFondoRendir | null;
   /** "YYYY-MM-DD" — solo informativo. */
   fechaLimite?: string | null;
   estado: EstadoFondoRendir;
+  /** Anulación: por qué, quién y cuándo. */
+  motivoAnulacion?: string | null;
+  anuladoPor?: string | null;
+  fechaAnulacion?: string | null;
   /** Presente cuando se cerró con deuda: movimiento generado en el kardex
    *  del destinatario por el saldo pendiente. */
   idMovimientoKardexCierre?: string | null;
@@ -106,6 +132,12 @@ export interface FondoRendirCuentas {
   montoRepuesto?: number | string;
   idReciboReposicion?: string | null;
   reciboReposicion?: ReciboEnFondoRendir | null;
+  /** Kardex del destinatario (persona o actor), solo de referencia en la bandeja. */
+  kardexReferencia?: KardexDestino[];
+  /** Pago/reposición SIN recibo: movimiento de caja o de libreta y su DEBE. */
+  idMovimientoCajaReposicion?: string | null;
+  idLibretaBancoReposicion?: string | null;
+  idMovimientoKardexReposicion?: string | null;
   /** "YYYY-MM-DD" */
   fechaReposicion?: string | null;
   /** Excedente que no se devolvió y se aplicó como ya justificado en un
@@ -134,8 +166,14 @@ export interface FondoRendirCuentas {
  *  edición de la cabecera). `idPersona`/`idActorProductivoMinero` son
  *  mutuamente excluyentes, uno de los dos es obligatorio. */
 export interface EntregarFondoRendirRequest {
+  /** Entregué fondos a: quien físicamente recibió la plata (texto libre). */
+  nombresApellidos?: string;
+  /** false: sin recibo (egreso directo a caja/banco). Por defecto true. */
+  emitirRecibo?: boolean;
   /** Migración (RECIBO_NUMERO_MANUAL): N° del recibo físico; sin él lo asigna el sistema. */
   numeroRecibo?: number;
+  /** N° de la hoja física de rendición; sin él se usa el N° del fondo. */
+  numeroHoja?: number;
   idPersona?: string;
   idActorProductivoMinero?: string;
   /** "YYYY-MM-DD" */
@@ -154,6 +192,13 @@ export interface EntregarFondoRendirRequest {
   fechaLimite?: string;
 }
 
+/** PUT /contabilidad/fondo-rendir/:id — corrige la entrega de un fondo
+ *  PENDIENTE (sin comprobantes). El medio (recibo, caja o banco) no cambia. */
+export type EditarFondoRendirRequest = Omit<
+  EntregarFondoRendirRequest,
+  'emitirRecibo' | 'numeroRecibo' | 'idFormaPago' | 'idCuentaBancaria'
+>;
+
 /** POST /contabilidad/fondo-rendir/detalle — sin `id` agrega una línea de
  *  justificación, con `id` la actualiza. Devuelve el fondo completo. */
 export interface GuardarDetalleFondoRendirRequest {
@@ -168,12 +213,16 @@ export interface GuardarDetalleFondoRendirRequest {
   nroComprobante?: string;
   facturaRecibo?: string;
   idPlanCuentas?: number;
+  /** Cargar la línea a un kardex (DEBE sin recibo ni caja). Al editar, sin él se quita. */
+  idKardex?: string | number;
 }
 
 /** POST /contabilidad/fondo-rendir/:id/reponer — devuelve al destinatario el
  *  excedente con un recibo de EGRESO (caja en efectivo o libreta bancaria).
  *  El monto no se envía: siempre es todo `montoPorReponer`. */
 export interface ReponerFondoRendirRequest {
+  /** Entregué fondos a: quien físicamente recibió la devolución. */
+  nombresApellidos?: string;
   /** "YYYY-MM-DD" */
   fecha: string;
   idFormaPago?: number;
@@ -182,11 +231,40 @@ export interface ReponerFondoRendirRequest {
   /** Si se omite, el back usa el de la cabecera del fondo. */
   idPlanCuentas?: number;
   idPersonaAutorizo: string;
+  /** false = sin recibo: movimiento directo de caja/banco (un solo medio). */
+  emitirRecibo?: boolean;
+  /** Pago mixto (caja + banco): la suma da lo que se repone. */
+  pagos?: MedioPagoRequest[];
+  /** Kardex o sub-kardex del destinatario donde lo pagado queda como DEBE
+   *  (deuda). Sin él, es gasto de la empresa. */
+  idKardex?: string;
+  numeroRecibo?: number;
 }
 
 /** GET /contabilidad/fondo-rendir/saldo-favor — lo que la empresa aún le
  *  debe reponer al destinatario; al entregarle un fondo nuevo entra solo
  *  como ya justificado. */
+/** POST /contabilidad/fondo-rendir/:id/devolver — el destinatario devuelve
+ *  el saldo no gastado ("POR REPONER A ..."): INGRESO a caja (efectivo) o a
+ *  la libreta (banco), con recibo R- solo si `emitirRecibo`. */
+export interface DevolverFondoRendirRequest {
+  /** "YYYY-MM-DD" */
+  fecha: string;
+  /** Sin él, todo el saldo pendiente. */
+  monto?: number;
+  concepto?: string;
+  emitirRecibo?: boolean;
+  numeroRecibo?: number;
+  idFormaPago?: number;
+  idCuentaBancaria?: number;
+  nroComprobante?: string;
+  /** Recibí fondos de (por defecto, el destinatario). */
+  nombresApellidos?: string;
+  idPlanCuentas?: number;
+  /** Obligatorio solo con recibo. */
+  idPersonaAutorizo?: string;
+}
+
 export interface SaldoFavorFondoRendir {
   saldoFavor: number;
   fondos: {

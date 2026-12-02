@@ -1,0 +1,105 @@
+<div class="rc">
+  <mat-card class="cardWithShadow rc-cabecera">
+    <mat-card-content>
+      <div class="rc-cabecera__fila">
+        <div>
+          <h1 class="rc-titulo">Revisión contable</h1>
+          <p class="rc-subtitulo">
+            Lo que registraron otros usuarios y espera que revises su plan de cuentas. Ábrelo para corregir
+            las cuentas o ir al documento; cuando esté bien, márcalo como revisado.
+          </p>
+        </div>
+        <button mat-stroked-button (click)="cargar()" [disabled]="cargando()">
+          <mat-icon>refresh</mat-icon> Actualizar
+        </button>
+      </div>
+
+      @if (datos(); as d) {
+      <div class="rc-filtros">
+        <div class="rc-usuarios" role="group" aria-label="Quién lo registró">
+          <button type="button" class="rc-chip" [class.rc-chip--activo]="!usuario()" (click)="filtrarUsuario(null)">
+            Todos <span>{{ d.total }}</span>
+          </button>
+          @for (u of d.usuarios; track u.usuario) {
+          <button type="button" class="rc-chip" [class.rc-chip--activo]="usuario() === u.usuario"
+            (click)="filtrarUsuario(u.usuario)">
+            {{ u.nombre }} <span>{{ u.cantidad }}</span>
+          </button>
+          }
+        </div>
+        <mat-slide-toggle [checked]="soloSinCuenta()" (change)="alternarSinCuenta($event.checked)">
+          Solo con cuentas sin asignar
+        </mat-slide-toggle>
+      </div>
+      }
+    </mat-card-content>
+    @if (cargando()) { <mat-progress-bar mode="indeterminate" class="rc-progreso"></mat-progress-bar> }
+  </mat-card>
+
+  @if (error()) {
+  <div class="rc-error">
+    <mat-icon>cloud_off</mat-icon> <span>{{ error() }}</span>
+    <button mat-button (click)="cargar()">Reintentar</button>
+  </div>
+  }
+
+  @if (items().length) {
+  <div class="rc-barra">
+    <mat-checkbox [checked]="todosMarcados()" [indeterminate]="seleccionados().length > 0 && !todosMarcados()"
+      (change)="alternarTodos()">
+      {{ seleccionados().length ? seleccionados().length + ' seleccionadas' : 'Seleccionar todas' }}
+    </mat-checkbox>
+    @if (seleccionados().length) {
+    <button mat-flat-button color="primary" (click)="marcar(seleccionados())" [disabled]="marcando()">
+      <mat-icon>done_all</mat-icon> Marcar como revisadas
+    </button>
+    }
+  </div>
+
+  <div class="rc-lista">
+    @for (i of items(); track i.clave) {
+    <article class="rc-item" [class.rc-item--sin]="i.sinCuenta > 0" [class.rc-item--elegido]="seleccion().has(i.clave)">
+      <mat-checkbox class="rc-item__check" [checked]="seleccion().has(i.clave)" (change)="alternar(i)"
+        [attr.aria-label]="'Seleccionar ' + i.titulo"></mat-checkbox>
+
+      <button type="button" class="rc-item__cuerpo" (click)="abrir(i)">
+        <mat-icon class="rc-item__icono">{{ icono(i.tipo) }}</mat-icon>
+        <span class="rc-item__texto">
+          <span class="rc-item__titulo">{{ i.titulo }}
+            @if (i.sinCuenta) { <span class="rc-falta"><mat-icon>warning</mat-icon> Sin cuenta</span> }
+          </span>
+          <span class="rc-item__detalle">{{ i.detalle }}</span>
+          <span class="rc-item__meta">
+            <span>{{ montos(i) }}</span>
+            <span>· {{ i.registradoPor.nombre }}</span>
+            <span>· {{ cuando(i) }}</span>
+            @if (i.filas.length > 1) { <span>· {{ i.filas.length }} movimientos</span> }
+          </span>
+          @for (c of cuentas(i); track c) {
+          <span class="rc-item__cuenta"><mat-icon>account_tree</mat-icon> {{ c }}</span>
+          }
+        </span>
+      </button>
+
+      <div class="rc-item__acciones">
+        @if (i.destino) {
+        <button mat-icon-button matTooltip="Ver documento de origen" (click)="verOrigen(i)" aria-label="Ver documento de origen">
+          <mat-icon>open_in_new</mat-icon>
+        </button>
+        }
+        <button mat-icon-button matTooltip="Marcar como revisado" (click)="marcar([i])" [disabled]="marcando()"
+          aria-label="Marcar como revisado" class="rc-item__ok">
+          <mat-icon>done</mat-icon>
+        </button>
+      </div>
+    </article>
+    }
+  </div>
+  } @else if (datos() && !cargando()) {
+  <mat-card class="cardWithShadow rc-vacio">
+    <mat-icon>task_alt</mat-icon>
+    <h2>¡Todo al día!</h2>
+    <p>{{ usuario() || soloSinCuenta() ? 'No hay operaciones con ese filtro.' : 'No hay movimientos esperando revisión.' }}</p>
+  </mat-card>
+  }
+</div>

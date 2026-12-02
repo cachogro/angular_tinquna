@@ -14,7 +14,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterModule } from '@angular/router';
 import { debounceTime, distinctUntilChanged, merge } from 'rxjs';
 import { abrirBlobEnPestana } from 'src/app/shared/utils/descarga-archivo.util';
 import {
@@ -124,7 +124,10 @@ export class ValorizacionComponent implements OnInit {
   pageSize = 10;
 
   readonly searchControl = new FormControl('');
-  readonly codigoControl = new FormControl('');
+  readonly codigoControl = new FormControl(
+    // Enlace desde el buscador global: ?buscar=ICC-2183
+    inject(ActivatedRoute).snapshot.queryParamMap.get('buscar') ?? '',
+  );
   readonly documentoControl = new FormControl('');
   readonly estadoControl = new FormControl<number | null>(null);
   readonly fechaDesdeControl = new FormControl<Date | null>(null);
@@ -346,6 +349,20 @@ export class ValorizacionComponent implements OnInit {
    *  del visualizador del formulario, que arma los datos desde el form en
    *  edición). */
   visualizar(v: ValorizacionMineral): void {
+    // El listado no trae las leyes ni los descuentos de ley (aportes): se
+    // pide la valorización completa para mostrarlos.
+    this.valorizacionMineralService.obtenerPorId(String(v.id)).subscribe({
+      next: (completa) =>
+        this.abrirVistaPrevia({
+          ...v,
+          detalles: completa?.detalles ?? v.detalles,
+          calculoAportes: completa?.calculoAportes ?? v.calculoAportes,
+        }),
+      error: () => this.abrirVistaPrevia(v),
+    });
+  }
+
+  private abrirVistaPrevia(v: ValorizacionMineral): void {
     const leyesYPrecios: LeyPrecioVisualizacion[] = (v.detalles ?? []).map(
       (d) => ({
         simbolo: this.simboloMineral(Number(d['idMineral'])),
@@ -390,6 +407,7 @@ export class ValorizacionComponent implements OnInit {
       anticipo: Number(v.anticipo ?? 0),
       otrosAnticipo: Number(v.otrosAnticipo ?? 0),
       transporte: Number(v.ajusteTransporte ?? 0),
+      ajusteMigracion: Number(v.ajusteMigracionBs ?? 0),
       liquidoPagableBs: Number(v.liquidoPagableBs ?? 0),
       descuentos,
       descuentoTotal: Number(v.totalDescuentosLeyBs ?? 0),

@@ -429,3 +429,81 @@
   font-size: 13px;
   margin: 4px 0 8px;
 }
+
+/* ===== Almacén (sql 236) ===== */
+.kx-alm__tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  margin-top: 12px;
+  th,
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--mat-sys-outline-variant, var(--tk-borde, #e0e0e0));
+    text-align: left;
+  }
+  th {
+    font-weight: 600;
+    opacity: 0.8;
+    white-space: nowrap;
+  }
+}
+.kx-alm__vacio {
+  margin: 12px 0 0;
+  font-size: 13px;
+  opacity: 0.75;
+}
+.kx-alm__nota {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--mat-sys-primary);
+}
+
+/* Resumen: el principal despliega sus sub-kardex al tocarlo. */
+.kx-inv__chevron,
+.kx-inv__hija {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  vertical-align: middle;
+  margin-right: 2px;
+}
+
+.kx-inv__chevron {
+  color: var(--mat-sys-primary);
+}
+
+.kx-inv__hija {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.kx-inv__n {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent);
+}
+
+.kx-inv__fila--sub td:first-child {
+  padding-left: 22px;
+}
+
+.kx-inv__abrir {
+  width: 28px !important;
+  height: 28px !important;
+  padding: 2px !important;
+  margin-left: 4px;
+  vertical-align: middle;
+
+  mat-icon {
+    width: 18px;
+    height: 18px;
+    font-size: 18px;
+  }
+}

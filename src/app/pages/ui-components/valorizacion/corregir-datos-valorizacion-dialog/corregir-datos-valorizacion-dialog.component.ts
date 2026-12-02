@@ -8,6 +8,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ParametricaDialogShellComponent } from 'src/app/pages/configurations/parametricas/shared/parametrica-dialog-shell.component';
 import { formatFechaIso } from 'src/app/pages/contabilidad/components/personal-interno.util';
+import { APP_CONFIG } from 'src/app/config';
 import { ahoraServidor } from 'src/app/services/hora-servidor.service';
 import { FechaInputDirective } from 'src/app/shared/directives/fecha-input.directive';
 import { fechaDeIso } from 'src/app/shared/utils/fecha-bolivia.util';
@@ -16,6 +17,7 @@ import {
   ValorizacionMineral,
 } from '../../models/valorizacion-mineral.models';
 import { ValorizacionMineralService } from '../../services/valorizacion-mineral.service';
+import { MayusculasDirective } from 'src/app/shared/directives/mayusculas.directive';
 
 export interface CorregirDatosValorizacionDialogData {
   valorizacion: ValorizacionMineral;
@@ -31,6 +33,7 @@ export interface CorregirDatosValorizacionDialogData {
   selector: 'app-corregir-datos-valorizacion-dialog',
   standalone: true,
   imports: [
+    MayusculasDirective,
     ReactiveFormsModule,
     MatDialogModule,
     MatFormFieldModule,
@@ -51,8 +54,16 @@ export class CorregirDatosValorizacionDialogComponent {
 
   readonly v = this.data.valorizacion;
   readonly hoy = ahoraServidor();
-  /** La fecha de la transacción no puede ser anterior a la entrega del mineral. */
-  readonly minima = parseFecha(this.v.recepcionMineral?.fechaRecepcion);
+  /** La fecha de la transacción no puede ser anterior a la entrega del
+   *  mineral, salvo en la migración (recepción cargada con otra fecha). */
+  private readonly recepcion = parseFecha(this.v.recepcionMineral?.fechaRecepcion);
+  readonly minima = APP_CONFIG.migracion.valorizarAntesDeRecepcion ? null : this.recepcion;
+
+  /** Migración: la fecha elegida es anterior a la recepción (se avisa). */
+  get antesDeRecepcion(): boolean {
+    const fecha = this.form.controls.fechaValorizacion.value;
+    return !!fecha && !!this.recepcion && fecha.getTime() < this.recepcion.getTime();
+  }
   readonly lote = this.v.recepcionMineral?.codigoOperacion ?? '—';
   readonly fechaEntrega = fechaDeIso(this.v.recepcionMineral?.fechaRecepcion);
   guardando = false;

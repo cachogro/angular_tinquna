@@ -15,7 +15,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { MatTooltipModule } from '@angular/material/tooltip';
-import { Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { debounceTime, distinctUntilChanged, merge } from 'rxjs';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
@@ -141,7 +141,10 @@ export class RecepcionMineralComponent implements OnInit {
   pageSize = 10;
 
   readonly searchControl = new FormControl('');
-  readonly codigoControl = new FormControl('');
+  readonly codigoControl = new FormControl(
+    // Enlace desde el buscador global: ?buscar=ICC-2183
+    inject(ActivatedRoute).snapshot.queryParamMap.get('buscar') ?? '',
+  );
   readonly documentoControl = new FormControl('');
   readonly estadoControl = new FormControl<number | null>(null);
   readonly fechaDesdeControl = new FormControl<Date | null>(null);

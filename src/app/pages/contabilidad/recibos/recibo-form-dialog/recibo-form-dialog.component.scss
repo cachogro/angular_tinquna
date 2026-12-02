@@ -258,3 +258,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Código del kardex delante del nombre en las opciones de contraparte. */
+.rf-kcod {
+  font-family: monospace;
+  font-weight: 600;
+  margin-right: 8px;
+  color: var(--mat-sys-primary, #f57c00);
+}

@@ -286,3 +286,61 @@
     margin-left: 0;
   }
 }
+
+/* Principal con sub-kardex: clic en el código para desplegarlos debajo. */
+.kl-desplegar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px 2px 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:hover {
+    background: color-mix(in srgb, var(--mat-sys-primary) 10%, transparent);
+  }
+
+  mat-icon {
+    width: 20px;
+    height: 20px;
+    font-size: 20px;
+    color: var(--mat-sys-primary);
+  }
+}
+
+.kl-desplegar__n {
+  margin-left: 4px;
+  padding: 0 6px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--mat-sys-primary);
+  background: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent);
+}
+
+/* Sub-kardex desplegados: sangría y fondo suave bajo su principal. */
+.kl-codigo--hija {
+  padding-left: 28px !important;
+  font-weight: 500;
+}
+
+.kl-hija-ico {
+  width: 16px;
+  height: 16px;
+  font-size: 16px;
+  vertical-align: middle;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+tr.kl-row-hija {
+  background: color-mix(in srgb, var(--mat-sys-primary) 5%, transparent);
+}
+
+tr.kl-row-expandida {
+  background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+}

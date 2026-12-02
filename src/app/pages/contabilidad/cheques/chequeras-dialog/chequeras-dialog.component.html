@@ -68,7 +68,9 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Fecha de recepción</mat-label>
-        <input matInput type="date" formControlName="fechaRecepcion" [max]="hoy" />
+        <input matInput [matDatepicker]="dpRecepcion" formControlName="fechaRecepcion" [max]="hoyFecha" />
+        <mat-datepicker-toggle matSuffix [for]="dpRecepcion"></mat-datepicker-toggle>
+        <mat-datepicker #dpRecepcion></mat-datepicker>
         @if (talonarioForm.controls.fechaRecepcion.invalid && talonarioForm.controls.fechaRecepcion.touched) {
         <mat-error>Obligatoria</mat-error>
         }
@@ -76,13 +78,15 @@
 
       <mat-form-field appearance="outline">
         <mat-label>Vencimiento (opcional)</mat-label>
-        <input matInput type="date" formControlName="fechaVencimiento" />
+        <input matInput [matDatepicker]="dpVencimiento" formControlName="fechaVencimiento" />
+        <mat-datepicker-toggle matSuffix [for]="dpVencimiento"></mat-datepicker-toggle>
+        <mat-datepicker #dpVencimiento></mat-datepicker>
         <mat-hint>Solo si el banco lo fija</mat-hint>
       </mat-form-field>
 
       <mat-form-field appearance="outline" class="chq-form__ancho">
         <mat-label>Observación (opcional)</mat-label>
-        <input matInput formControlName="observacion" maxlength="255" />
+        <input appMayusculas matInput formControlName="observacion" maxlength="255" />
       </mat-form-field>
 
       <div class="chq-form__acciones">
@@ -174,7 +178,9 @@
 
       <mat-form-field appearance="outline" subscriptSizing="dynamic" class="chq-filtro">
         <mat-label>Fecha de cobro</mat-label>
-        <input matInput type="date" [(ngModel)]="fechaCobro" [max]="hoy" />
+        <input matInput [matDatepicker]="dpCobro" [(ngModel)]="fechaCobro" [max]="hoyFecha" />
+        <mat-datepicker-toggle matSuffix [for]="dpCobro"></mat-datepicker-toggle>
+        <mat-datepicker #dpCobro></mat-datepicker>
       </mat-form-field>
 
       <button mat-stroked-button type="button" (click)="abrirAnular()" [disabled]="ocupado() || !siguiente()"
@@ -206,7 +212,7 @@
 
       <mat-form-field appearance="outline" class="chq-form__ancho">
         <mat-label>Motivo</mat-label>
-        <input matInput formControlName="motivo" maxlength="255" placeholder="Ej: dañado al llenarlo" />
+        <input appMayusculas matInput formControlName="motivo" maxlength="255" placeholder="Ej: dañado al llenarlo" />
         @if (anularForm.controls.motivo.invalid && anularForm.controls.motivo.touched) {
         <mat-error>Obligatorio</mat-error>
         }
@@ -270,6 +276,9 @@
               <small class="chq-sub">{{ c.motivoAnulacion }}</small>
               } @else if (c.concepto) {
               <small class="chq-sub">{{ c.concepto }}</small>
+              }
+              @if (c.estado === 'ANULADO') {
+              <small class="anulacion-info">{{ c | anulacion }}</small>
               }
             </td>
             <td class="chq-acciones">

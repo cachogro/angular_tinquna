@@ -1,4 +1,6 @@
 // src/app/pages/contabilidad/recibos/recibo-list.component.ts
+import { AnulacionPipe } from 'src/app/shared/pipes/anulacion.pipe';
+import { ANCHO_DIALOGO_PAGO } from 'src/app/shared/utils/dialogo.util';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
@@ -46,11 +48,14 @@ import {
 import { tienePermiso } from 'src/app/core/auth/permiso-signal';
 import { AuthService } from 'src/app/core/auth/services/auth.service';
 import { PERMISO } from 'src/app/core/auth/models/permisos';
+import { ActivatedRoute, Router } from '@angular/router';
+import { textoKardexDestino } from 'src/app/shared/utils/kardex-destino.util';
 
 @Component({
   selector: 'app-recibo-list',
   standalone: true,
   imports: [
+    AnulacionPipe,
     RangoFechasComponent,
     CommonModule,
     ReactiveFormsModule,
@@ -79,9 +84,12 @@ export class ReciboListComponent implements OnInit {
   );
 
   private readonly reciboService = inject(ReciboService);
-  /** Corregir recibos (etapa de migración): solo ADMINISTRADOR (el back también lo valida). */
-  readonly esAdmin = inject(AuthService).isAdmin;
+  /** Corregir recibos procesados y cambiar su N°: permiso de acción (el
+   *  administrador siempre; el OPERADOR por Roles y Permisos). El back también lo valida. */
+  readonly puedeCorregir = tienePermiso(PERMISO.CORREGIR_RECIBOS);
   private readonly dialog = inject(MatDialog);
+  private readonly rutaActual = inject(ActivatedRoute);
+  private readonly enrutador = inject(Router);
   private readonly snackBar = inject(MatSnackBar);
 
   readonly columnas = [
@@ -116,6 +124,12 @@ export class ReciboListComponent implements OnInit {
   readonly orderBy: OrdenRecibo = 'id';
 
   ngOnInit(): void {
+    // Enlace directo (revisión contable, avisos): ?ver=<id> abre el detalle.
+    const ver = this.rutaActual.snapshot.queryParamMap.get('ver');
+    if (ver) {
+      this.verDetalle({ id: ver } as unknown as Recibo);
+      this.enrutador.navigate([], { queryParams: { ver: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    }
     this.searchControl.valueChanges
       .pipe(debounceTime(400), distinctUntilChanged())
       .subscribe(() => this.reiniciarYcargar());
@@ -309,7 +323,7 @@ export class ReciboListComponent implements OnInit {
     this.dialog
       .open(ReciboFormDialogComponent, {
         data,
-        width: modo === 'GENERAR' ? '720px' : '860px',
+        width: ANCHO_DIALOGO_PAGO,
         maxWidth: '95vw',
         autoFocus: false,
       })
@@ -416,9 +430,33 @@ export class ReciboListComponent implements OnInit {
     ];
   }
 
+  /** Quien recibió / entregó la plata (nombre impreso del recibo) y, solo si
+   *  corresponde, " - " el titular del kardex al que fue dirigido
+   *  (ej. "MARTA MARCA RAMOS - TOQA KASA R.L."). */
   nombrePersona(r: Recibo): string {
+    const titular = this.titularRecibo(r).toUpperCase();
+    const nombre = (r.nombresApellidos ?? '').trim().toUpperCase();
+    if (!nombre) return titular || '—';
+    // Con kardex, el titular va debajo junto al código (kardexDestino).
+    if (!titular || titular === nombre || r.kardexDestino?.length) return nombre;
+    return `${nombre} - ${titular}`;
+  }
+
+  /** "KA-005 TOQA KASA": kardex al que fue dirigido ('' si ninguno). */
+  kardexDestino(r: Recibo): string {
+    return textoKardexDestino(r.nombresApellidos, r.kardexDestino);
+  }
+
+  /** Sin kardex destino: el kardex de su titular, solo de referencia. */
+  kardexReferencia(r: Recibo): string {
+    if (r.kardexDestino?.length) return '';
+    return textoKardexDestino(r.nombresApellidos, r.kardexReferencia);
+  }
+
+  /** Titular del kardex del recibo ('' si no afecta ningún kardex). */
+  private titularRecibo(r: Recibo): string {
     if (r.persona) {
-      return `${r.persona.nombres} ${r.persona.apellidoPaterno} ${
+      return `${r.persona.nombres} ${r.persona.apellidoPaterno ?? ''} ${
         r.persona.apellidoMaterno ?? ''
       }`
         .trim()
@@ -426,7 +464,9 @@ export class ReciboListComponent implements OnInit {
     }
     if (r.actorProductivoMinero) return r.actorProductivoMinero.nombre;
     if (r.cliente) return r.cliente.nombre;
-    return r.nombresApellidos || '—';
+    if (r.laboratorio) return r.laboratorio.nombre;
+    if (r.inversion) return r.inversion.nombre;
+    return '';
   }
 
   fechaFmt(iso: string | null | undefined): string {

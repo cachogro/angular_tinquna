@@ -1,7 +1,11 @@
-import { esFormaEnEfectivo } from 'src/app/shared/utils/numero.util';
+import { avisarCamposPendientes } from 'src/app/shared/utils/campos-pendientes.util';
 // src/app/pages/contabilidad/fondo-rendir/fondo-rendir-form-dialog/fondo-rendir-form-dialog.component.ts
 import { CommonModule } from '@angular/common';
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  KardexBuscadorComponent,
+  OpcionBuscadorKardex,
+} from '../../components/kardex-buscador/kardex-buscador.component';
 import { toObservable } from '@angular/core/rxjs-interop';
 import {
   FormControl,
@@ -15,6 +19,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatDatepickerModule } from '@angular/material/datepicker';
 import {
+  MAT_DIALOG_DATA,
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
@@ -23,6 +28,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatSelectModule } from '@angular/material/select';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import {
   combineLatest,
@@ -46,15 +52,29 @@ import { ParametricasService } from '../../../configurations/services/parametric
 import { APP_CONFIG } from 'src/app/config';
 import { PersonaService } from '../../../configurations/services/persona.service';
 import { AuthService } from '../../../../core/auth/services/auth.service';
-import { precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
-import { EntregarFondoRendirRequest } from '../../models/fondo-rendir.models';
+import { fijarAutorizoBancario, precargarAutorizoUsuario } from '../../../../shared/utils/autorizo.util';
+import {
+  EditarFondoRendirRequest,
+  EntregarFondoRendirRequest,
+  FondoRendirCuentas,
+} from '../../models/fondo-rendir.models';
+
+/** Sin datos: entregar un fondo nuevo. Con `fondo`: corregir esa entrega
+ *  (solo mientras siga PENDIENTE). */
+export interface FondoRendirFormDialogData {
+  fondo?: FondoRendirCuentas;
+}
 import { FondoRendirService } from '../../services/fondo-rendir.service';
 import { FechaInputDirective } from '../../../../shared/directives/fecha-input.directive';
 import { MontoInputDirective } from '../../../../shared/directives/monto-input.directive';
 import { MayusculasDirective } from '../../../../shared/directives/mayusculas.directive';
 import { PlanCuentasFieldComponent } from '../../components/plan-cuentas-field/plan-cuentas-field.component';
+import { ConceptoAutocompleteComponent } from '../../components/concepto-autocomplete/concepto-autocomplete.component';
+import { fechaPropuesta, fechaTrabajoIso } from 'src/app/services/hora-servidor.service';
+import { EnteroInputDirective } from 'src/app/shared/directives/entero-input.directive';
 
-type DestinatarioTipo = 'PERSONA' | 'ACTOR';
+/** EXTERNO: no está registrado; solo se escribe su nombre (Entregué fondos a). */
+type DestinatarioTipo = 'PERSONA' | 'ACTOR' | 'EXTERNO';
 
 /** Actor de la propia empresa (TINKURIKUNA): no es destinatario de fondos. */
 const ID_ACTOR_EMPRESA = '1';
@@ -74,6 +94,8 @@ interface CuentaOpcion {
   selector: 'app-fondo-rendir-form-dialog',
   standalone: true,
   imports: [
+    EnteroInputDirective,
+    ConceptoAutocompleteComponent,
     FechaInputDirective,
     MontoInputDirective,
     MayusculasDirective,
@@ -84,12 +106,14 @@ interface CuentaOpcion {
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
+    MatSlideToggleModule,
     MatButtonModule,
     MatButtonToggleModule,
     MatIconModule,
     MatAutocompleteModule,
     MatDatepickerModule,
     MatProgressSpinnerModule,
+    KardexBuscadorComponent,
   ],
   templateUrl: './fondo-rendir-form-dialog.component.html',
   styleUrl: './fondo-rendir-form-dialog.component.scss',
@@ -103,6 +127,15 @@ export class FondoRendirFormDialogComponent implements OnInit {
   private readonly personaService = inject(PersonaService);
   private readonly authService = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly datos = inject<FondoRendirFormDialogData | null>(MAT_DIALOG_DATA, {
+    optional: true,
+  });
+
+  /** Fondo PENDIENTE que se está corrigiendo (null = entrega nueva). */
+  readonly fondoEditado = this.datos?.fondo ?? null;
+  get esEdicion(): boolean {
+    return !!this.fondoEditado;
+  }
 
   readonly cargandoCatalogos = signal(true);
   readonly guardando = signal(false);
@@ -120,9 +153,18 @@ export class FondoRendirFormDialogComponent implements OnInit {
     }),
     personaDestinatario: new FormControl<PersonaControlValue>(null),
     idActorDestinatario: new FormControl<string | null>(null),
-    fecha: new FormControl<Date | null>(null, [Validators.required]),
+    /** Sin recibo: el egreso va directo a caja/banco y el respaldo es la
+     *  hoja de rendición de cuentas (su N° es el del fondo). */
+    emitirRecibo: new FormControl<boolean>(true, { nonNullable: true }),
+    /** Rendición POR REEMBOLSO: no se entrega nada al abrirla (monto 0). Traen
+     *  sus comprobantes y al final se les paga el total desde "Pagar rendición". */
+    porReembolso: new FormControl<boolean>(false, { nonNullable: true }),
+    // Migración: con fecha de trabajo, se propone esa.
+    fecha: new FormControl<Date | null>(fechaTrabajoIso() ? fechaPropuesta() : null, [Validators.required]),
     /** Migración: N° del recibo físico (vacío = lo asigna el sistema). */
     numeroRecibo: new FormControl<number | null>(null, [Validators.min(1), Validators.pattern(/^[0-9]+$/)]),
+    /** N° de la hoja física "RENDICIÓN DE CUENTAS N° X" (opcional). */
+    numeroHoja: new FormControl<number | null>(null, [Validators.min(1), Validators.pattern(/^[0-9]+$/)]),
     concepto: new FormControl('', [
       Validators.required,
       Validators.maxLength(255),
@@ -143,6 +185,12 @@ export class FondoRendirFormDialogComponent implements OnInit {
       Validators.required,
     ]),
     fechaLimite: new FormControl<Date | null>(null),
+    // Entregué fondos a: quien físicamente recibió la plata (texto libre).
+    // Se propone el nombre del destinatario.
+    nombreFisico: new FormControl<string | null>(null, [
+      Validators.required,
+      Validators.maxLength(255),
+    ]),
   });
 
   /** Migración: se teclea el N° del recibo físico. */
@@ -158,12 +206,6 @@ export class FondoRendirFormDialogComponent implements OnInit {
 
   /** Formas de pago que no pasan por banco: se entregan de la caja de flujo. */
   private readonly CODIGOS_SIN_BANCO = new Set(['EFECTIVO']);
-
-/** Efectivo o depósito en Bs: el monto se redondea a décimos (no hay
-   *  monedas de menos de 10 centavos). */
-  get redondeaEfectivo(): boolean {
-    return esFormaEnEfectivo(this.formaPagoSeleccionada());
-  }
 
   private formaPagoSeleccionada(): FormaPago | undefined {
     const id = this.f.idFormaPago.value;
@@ -202,6 +244,8 @@ export class FondoRendirFormDialogComponent implements OnInit {
 
     const { idCuentaBancaria, nroComprobante } = this.f;
     if (this.requiereCuentaBancaria) {
+      // Por nuestras cuentas autoriza siempre la representante legal.
+      fijarAutorizoBancario(this.f.idPersonaAutorizo, this.personasAutorizadas(), true);
       idCuentaBancaria.setValidators([Validators.required]);
       nroComprobante.setValidators([
         Validators.required,
@@ -224,6 +268,34 @@ export class FondoRendirFormDialogComponent implements OnInit {
     toObservable(this.personas),
   ]).pipe(map(([valor, lista]) => this.filtrarPersonas(valor, lista)));
 
+  /** Buscador único: personas y actores habilitados como destinatarios. */
+  readonly opcionesBuscador = computed<OpcionBuscadorKardex<PersonaCI | string>[]>(() => [
+    ...this.personas().map((p) => ({
+      tipo: 'PERSONA',
+      tipoLabel: 'Persona CI',
+      clave: `PERSONA:${p.id}`,
+      nombre: this.nombreCompleto(p).toUpperCase(),
+      detalle: p.numeroDocumento,
+      dato: p as PersonaCI | string,
+    })),
+    ...this.actores().map((a) => ({
+      tipo: 'ACTOR',
+      tipoLabel: 'Actor productivo',
+      clave: `ACTOR:${a.id}`,
+      nombre: (a.nombre ?? '').toUpperCase(),
+      dato: String(a.id) as PersonaCI | string,
+    })),
+  ]);
+
+  /** Elegido en el buscador: se marca su tipo (el botón) y se llena su campo. */
+  alElegirDelBuscador(o: OpcionBuscadorKardex<PersonaCI | string>): void {
+    const tipo = o.tipo as DestinatarioTipo;
+    // Cambiar el tipo limpia los campos (valueChanges), por eso va primero.
+    if (this.destinatarioTipo !== tipo) this.f.destinatarioTipo.setValue(tipo);
+    if (tipo === 'ACTOR') this.f.idActorDestinatario.setValue(o.dato as string);
+    else this.f.personaDestinatario.setValue(o.dato as PersonaCI);
+  }
+
   ngOnInit(): void {
     this.f.concepto.valueChanges.subscribe((v) => {
       if (typeof v !== 'string') return;
@@ -235,6 +307,18 @@ export class FondoRendirFormDialogComponent implements OnInit {
       this.f.personaDestinatario.setValue(null, { emitEvent: false });
       this.f.idActorDestinatario.setValue(null, { emitEvent: false });
       this.saldoFavor.set(0);
+    });
+    // Al elegir el destinatario se propone su nombre como "Entregué fondos a".
+    this.f.personaDestinatario.valueChanges.subscribe((p) => {
+      if (p && typeof p === 'object' && !(this.f.nombreFisico.value ?? '').trim()) {
+        this.f.nombreFisico.setValue(this.nombreCompleto(p).toUpperCase());
+      }
+    });
+    this.f.idActorDestinatario.valueChanges.subscribe((id) => {
+      const actor = this.actores().find((a) => String(a.id) === String(id));
+      if (actor && !(this.f.nombreFisico.value ?? '').trim()) {
+        this.f.nombreFisico.setValue(actor.nombre.toUpperCase());
+      }
     });
 
     // Al elegir el destinatario se consulta si tiene saldo a favor de fondos
@@ -251,6 +335,7 @@ export class FondoRendirFormDialogComponent implements OnInit {
     this.f.idFormaPago.valueChanges.subscribe(() =>
       this.sincronizarCamposBanco(),
     );
+    this.f.porReembolso.valueChanges.subscribe((r) => this.aplicarReembolso(r));
 
     forkJoin({
       personas: this.personaService.listarPersonas({
@@ -303,6 +388,7 @@ export class FondoRendirFormDialogComponent implements OnInit {
           this.personasAutorizadas(),
           this.authService.user(),
         );
+        this.precargarEdicion();
         this.cargandoCatalogos.set(false);
       },
       error: () => {
@@ -312,6 +398,51 @@ export class FondoRendirFormDialogComponent implements OnInit {
         });
       },
     });
+  }
+
+  /** Edición: carga la entrega tal cual. El medio (recibo, caja o banco) no
+   *  se cambia, por eso esos campos quedan fuera del formulario. */
+  private precargarEdicion(): void {
+    const f = this.fondoEditado;
+    if (!f) return;
+    const reembolso = Number(f.montoEntregado) === 0;
+    this.f.porReembolso.setValue(reembolso);
+    this.f.porReembolso.disable({ emitEvent: false });
+    this.f.emitirRecibo.setValue(false, { emitEvent: false });
+    [this.f.emitirRecibo, this.f.numeroRecibo, this.f.idFormaPago, this.f.idCuentaBancaria, this.f.nroComprobante]
+      .forEach((c) => c.disable({ emitEvent: false }));
+
+    if (f.idActorProductivoMinero) {
+      this.f.destinatarioTipo.setValue('ACTOR');
+      this.f.idActorDestinatario.setValue(String(f.idActorProductivoMinero));
+    } else if (f.idPersona) {
+      this.f.destinatarioTipo.setValue('PERSONA');
+      const persona = this.personas().find((p) => String(p.id) === String(f.idPersona));
+      if (persona) this.f.personaDestinatario.setValue(persona);
+    } else {
+      this.f.destinatarioTipo.setValue('EXTERNO');
+    }
+    const idAutorizo = f.personaAutorizo?.id ?? f.idPersonaAutorizo;
+    this.form.patchValue({
+      fecha: this.parseFecha(f.fecha),
+      concepto: f.concepto,
+      monto: reembolso ? '0' : String(Number(f.montoEntregado)),
+      numeroHoja: f.numeroHoja ?? null,
+      idPlanCuentas: f.idPlanCuentas ?? null,
+      idPersonaAutorizo: idAutorizo != null ? String(idAutorizo) : null,
+      fechaLimite: this.parseFecha(f.fechaLimite),
+      nombreFisico: f.nombresApellidos ?? null,
+    });
+    // En la edición no se vuelve a aplicar el saldo a favor: solo al entregar.
+    this.consultaSaldoFavor?.unsubscribe();
+    this.saldoFavor.set(0);
+  }
+
+  private parseFecha(valor?: string | null): Date | null {
+    if (!valor) return null;
+    const [anio, mes, dia] = valor.slice(0, 10).split('-').map(Number);
+    if (!anio || !mes || !dia) return null;
+    return new Date(anio, mes - 1, dia);
   }
 
   // ---------- Destinatario ----------
@@ -386,6 +517,12 @@ export class FondoRendirFormDialogComponent implements OnInit {
   private resolverDestinatario():
     | { idPersona?: string; idActorProductivoMinero?: string }
     | string {
+    // Externo: no está registrado; su nombre va en "Entregué fondos a".
+    if (this.destinatarioTipo === 'EXTERNO') {
+      return (this.f.nombreFisico.value ?? '').trim()
+        ? {}
+        : 'Escribe el nombre del externo en "Entregué fondos a"';
+    }
     if (this.destinatarioTipo === 'ACTOR') {
       const idActor = this.f.idActorDestinatario.value;
       return idActor
@@ -398,9 +535,36 @@ export class FondoRendirFormDialogComponent implements OnInit {
       : 'Elige la persona destinataria';
   }
 
+  /** Por reembolso: monto 0, sin recibo ni medio de pago (no sale dinero). */
+  private aplicarReembolso(reembolso: boolean): void {
+    const controles = [
+      this.f.monto,
+      this.f.emitirRecibo,
+      this.f.numeroRecibo,
+      this.f.idFormaPago,
+      this.f.idCuentaBancaria,
+      this.f.nroComprobante,
+    ];
+    if (reembolso) {
+      this.f.monto.setValue('0', { emitEvent: false });
+      this.f.emitirRecibo.setValue(false, { emitEvent: false });
+      controles.forEach((c) => c.disable({ emitEvent: false }));
+    } else {
+      this.f.monto.setValue(null, { emitEvent: false });
+      this.f.emitirRecibo.setValue(true, { emitEvent: false });
+      controles.forEach((c) => c.enable({ emitEvent: false }));
+      this.sincronizarCamposBanco();
+    }
+  }
+
+  get porReembolso(): boolean {
+    return this.f.porReembolso.value;
+  }
+
   guardar(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      avisarCamposPendientes(this.snackBar);
       return;
     }
     const destinatario = this.resolverDestinatario();
@@ -412,15 +576,54 @@ export class FondoRendirFormDialogComponent implements OnInit {
     this.guardando.set(true);
     const v = this.form.getRawValue();
 
+    if (this.fondoEditado) {
+      const edicion: EditarFondoRendirRequest = {
+        ...destinatario,
+        fecha: this.formatFecha(v.fecha!),
+        concepto: v.concepto!.trim(),
+        monto: v.porReembolso ? 0 : Number(v.monto),
+        ...(v.numeroHoja != null && String(v.numeroHoja).trim() !== ''
+          ? { numeroHoja: Number(v.numeroHoja) }
+          : {}),
+        idPersonaAutorizo: v.idPersonaAutorizo!,
+        nombresApellidos: (v.nombreFisico ?? '').trim().toUpperCase(),
+        ...(v.idPlanCuentas != null ? { idPlanCuentas: v.idPlanCuentas } : {}),
+        ...(v.fechaLimite ? { fechaLimite: this.formatFecha(v.fechaLimite) } : {}),
+      };
+      this.fondoRendirService.editar(this.fondoEditado.id, edicion).subscribe({
+        next: (fondo) => {
+          this.guardando.set(false);
+          this.snackBar.open('Fondo corregido: caja/banco recalculados', 'Cerrar', { duration: 4000 });
+          this.dialogRef.close(fondo ?? true);
+        },
+        error: (err) => {
+          this.guardando.set(false);
+          this.snackBar.open(err?.error?.message ?? 'No se pudo corregir el fondo', 'Cerrar', {
+            duration: 6000,
+          });
+        },
+      });
+      return;
+    }
+
     const request: EntregarFondoRendirRequest = {
       ...destinatario,
       fecha: this.formatFecha(v.fecha!),
       concepto: v.concepto!.trim(),
-      monto: Number(v.monto),
+      monto: v.porReembolso ? 0 : Number(v.monto),
+      ...(v.numeroHoja != null && String(v.numeroHoja).trim() !== ''
+        ? { numeroHoja: Number(v.numeroHoja) }
+        : {}),
       idPersonaAutorizo: v.idPersonaAutorizo!,
+      nombresApellidos: (v.nombreFisico ?? '').trim().toUpperCase(),
     };
+    if (v.porReembolso) {
+      // Nada sale al abrirla: ni recibo ni medio de pago.
+      request.emitirRecibo = false;
+    } else {
     request.idFormaPago = v.idFormaPago!;
-    if (this.numeroReciboManual && v.numeroRecibo != null && String(v.numeroRecibo).trim() !== '') {
+    request.emitirRecibo = v.emitirRecibo;
+    if (v.emitirRecibo && this.numeroReciboManual && v.numeroRecibo != null && String(v.numeroRecibo).trim() !== '') {
       request.numeroRecibo = Number(v.numeroRecibo);
     }
     // Con cuenta bancaria solo se debita la libreta de esa cuenta; sin ella,
@@ -429,13 +632,22 @@ export class FondoRendirFormDialogComponent implements OnInit {
       request.idCuentaBancaria = v.idCuentaBancaria!;
       request.nroComprobante = (v.nroComprobante ?? '').trim();
     }
+    }
     if (v.idPlanCuentas != null) request.idPlanCuentas = v.idPlanCuentas;
     if (v.fechaLimite) request.fechaLimite = this.formatFecha(v.fechaLimite);
 
     this.fondoRendirService.entregar(request).subscribe({
       next: (fondo) => {
         this.guardando.set(false);
-        this.snackBar.open('Fondo entregado', 'Cerrar', { duration: 3000 });
+        this.snackBar.open(
+          v.porReembolso
+            ? `Rendición por reembolso N° ${fondo?.id ?? ''} abierta: carga sus comprobantes y luego Pagar rendición`
+            : v.emitirRecibo
+            ? 'Fondo entregado'
+            : `Fondo entregado sin recibo: Rendición de cuentas N° ${fondo?.id ?? ''}`,
+          'Cerrar',
+          { duration: 4000 },
+        );
         this.dialogRef.close(fondo ?? true);
       },
       error: (err) => {

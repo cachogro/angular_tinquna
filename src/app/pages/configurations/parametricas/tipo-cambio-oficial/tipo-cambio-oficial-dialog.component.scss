@@ -1,0 +1,160 @@
+.subtitulo {
+    margin: 0 0 14px;
+    color: var(--tk-texto-tenue, #757575);
+}
+
+/*==========================
+VIGENTE HOY + TRAER DEL BCB
+===========================*/
+
+.cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.vigente {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--tk-verde, #2e7d32) 10%, transparent);
+    border-left: 4px solid var(--tk-verde, #2e7d32);
+
+    strong {
+        font-size: 22px;
+    }
+
+    small {
+        color: var(--tk-texto-tenue, #616161);
+    }
+}
+
+.vigente--falta {
+    background: color-mix(in srgb, #f57c00 12%, transparent);
+    border-left-color: #f57c00;
+}
+
+.etiqueta {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+.icono-aviso {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    vertical-align: middle;
+    color: #f57c00;
+}
+
+.spinner {
+    display: inline-block;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+
+/*==========================
+FORMULARIO
+===========================*/
+
+.tc-form {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(150px, 1fr));
+    gap: 14px;
+    margin-bottom: 10px;
+}
+
+.tc-form mat-form-field {
+    width: 100%;
+}
+
+.input-numero {
+    text-align: right;
+}
+
+.acciones {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+}
+
+.acciones button {
+    min-width: 170px;
+}
+
+/*==========================
+TABLA
+===========================*/
+
+.tabla-card {
+    margin-top: 8px;
+}
+
+.tabla-scroll {
+    overflow: auto;
+    max-height: 380px;
+}
+
+.tabla {
+    width: 100%;
+    min-width: 520px;
+}
+
+.mat-mdc-header-row {
+    background: var(--mat-sys-primary) !important;
+    height: 36px;
+}
+
+.mat-mdc-header-cell {
+    background: var(--mat-sys-primary) !important;
+    color: var(--mat-sys-on-primary);
+    font-weight: 600;
+    font-size: 12px;
+    letter-spacing: .3px;
+}
+
+.mat-mdc-row {
+    height: 34px;
+}
+
+.mat-mdc-row:hover {
+    background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
+}
+
+.mat-mdc-cell {
+    padding-top: 3px !important;
+    padding-bottom: 3px !important;
+    font-size: 12px;
+}
+
+.derecha {
+    text-align: right;
+}
+
+.sin-datos {
+    text-align: center;
+    color: var(--tk-texto-tenue, #757575);
+    padding: 16px 0;
+}
+
+@media (max-width: 800px) {
+    .tc-form {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 520px) {
+    .tc-form {
+        grid-template-columns: 1fr;
+    }
+}

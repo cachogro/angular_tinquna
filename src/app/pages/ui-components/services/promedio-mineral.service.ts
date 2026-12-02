@@ -5,6 +5,7 @@ import { Observable } from 'rxjs';
 import { APP_CONFIG } from 'src/app/config';
 import { aHttpParams } from 'src/app/shared/utils/http-params.util';
 import {
+  AnteriorDisponible,
   CodificacionLote,
   FiltrosDisponibles,
   FiltroReportePromedio,
@@ -37,6 +38,32 @@ export class PromedioMineralService {
       `${this.baseUrl}/disponibles`,
       { params: aHttpParams(filtros) },
     );
+  }
+
+  /** Valorizaciones anteriores al sistema que aún no están en un promedio
+   *  vigente (con idPromedio, también las de ese promedio). */
+  anterioresDisponibles(
+    busqueda?: string,
+    idPromedio?: string | null,
+    codificacion?: string | null,
+  ): Observable<AnteriorDisponible[]> {
+    return this.http.get<AnteriorDisponible[]>(
+      `${this.baseUrl}/anteriores_disponibles`,
+      {
+        params: aHttpParams({
+          busqueda,
+          idPromedio: idPromedio ?? undefined,
+          codificacion: codificacion ?? undefined,
+        }),
+      },
+    );
+  }
+
+  /** Código que tomará el próximo promedio de la codificación (vista previa). */
+  siguienteCodigo(idCodificacion: string): Observable<{ codigo: string }> {
+    return this.http.get<{ codigo: string }>(`${this.baseUrl}/siguiente_codigo`, {
+      params: aHttpParams({ idCodificacion }),
+    });
   }
 
   listar(filtros: FiltrosPromedio): Observable<PromediosPaginados> {
